@@ -357,8 +357,9 @@ func (h *PodHandler) ListFiles(c *gin.Context) {
 		return
 	}
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
+	user := c.MustGet("user").(model.User)
 	cmd := []string{"ls", "-lah", "--full-time", path}
-	stdout, stderr, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, cmd)
+	stdout, stderr, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), cmd)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") || strings.Contains(stderr, "not found") {
 			c.JSON(http.StatusBadRequest, gin.H{
@@ -432,6 +433,7 @@ func (h *PodHandler) PreviewFile(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	user := c.MustGet("user").(model.User)
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
 
 	cmd := []string{"cat", path}
@@ -447,6 +449,7 @@ func (h *PodHandler) PreviewFile(c *gin.Context) {
 		Namespace:     namespace,
 		PodName:       podName,
 		ContainerName: container,
+		UserKey:       user.Key(),
 		Command:       cmd,
 		Stdout:        c.Writer,
 		Stderr:        nil,
@@ -469,8 +472,9 @@ func (h *PodHandler) DownloadFile(c *gin.Context) {
 	}
 
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
+	user := c.MustGet("user").(model.User)
 
-	_, _, err = cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, []string{"test", "-d", path})
+	_, _, err = cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), []string{"test", "-d", path})
 	isDir := err == nil
 
 	var cmd []string
@@ -488,6 +492,7 @@ func (h *PodHandler) DownloadFile(c *gin.Context) {
 		Namespace:     namespace,
 		PodName:       podName,
 		ContainerName: container,
+		UserKey:       user.Key(),
 		Command:       cmd,
 		Stdout:        c.Writer,
 		Stderr:        nil,
@@ -508,6 +513,7 @@ func (h *PodHandler) UploadFile(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	user := c.MustGet("user").(model.User)
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
 
 	file, header, err := c.Request.FormFile("file")
@@ -534,6 +540,7 @@ func (h *PodHandler) UploadFile(c *gin.Context) {
 		Namespace:     namespace,
 		PodName:       podName,
 		ContainerName: container,
+		UserKey:       user.Key(),
 		Command:       cmd,
 		Stdin:         file, // Stream file content directly
 		Stdout:        nil,
