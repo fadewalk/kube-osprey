@@ -9,6 +9,8 @@ import (
 	"github.com/fadewalk/kube-osprey/pkg/cluster"
 	"github.com/fadewalk/kube-osprey/pkg/common"
 	"github.com/fadewalk/kube-osprey/pkg/kube"
+	"github.com/fadewalk/kube-osprey/pkg/model"
+	"github.com/fadewalk/kube-osprey/pkg/rbac"
 	"github.com/gin-gonic/gin"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -29,6 +31,12 @@ func (h *GenericResourceHandler[T, V]) Create(c *gin.Context) {
 		namespace := c.Param("namespace")
 		if namespace != "" && namespace != common.AllNamespaces {
 			resource.SetNamespace(namespace)
+		} else {
+			user := c.MustGet("user").(model.User)
+			if !rbac.CanAccess(user, h.name, string(common.VerbCreate), cs.Name, resource.GetNamespace()) {
+				c.JSON(http.StatusForbidden, gin.H{"error": rbac.NoAccess(user.Key(), string(common.VerbCreate), h.name, resource.GetNamespace(), cs.Name)})
+				return
+			}
 		}
 	}
 
