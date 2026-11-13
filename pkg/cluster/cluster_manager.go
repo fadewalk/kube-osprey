@@ -317,12 +317,11 @@ func syncClusters(cm *ClusterManager, readyCh chan<- struct{}) error {
 		err       error
 	}
 	buildQueue := make([]*model.Cluster, 0)
+	defaultContext := ""
 	for _, cluster := range clusters {
 		dbClusterMap[cluster.Name] = cluster
 		if cluster.IsDefault {
-			cm.mu.Lock()
-			cm.defaultContext = cluster.Name
-			cm.mu.Unlock()
+			defaultContext = cluster.Name
 		}
 		cm.mu.RLock()
 		current, currentExist := cm.clusters[cluster.Name]
@@ -398,6 +397,7 @@ func syncClusters(cm *ClusterManager, readyCh chan<- struct{}) error {
 		cm.mu.Unlock()
 	}
 	cm.mu.Lock()
+	cm.defaultContext = defaultContext
 	for name, clientSet := range cm.clusters {
 		if _, ok := dbClusterMap[name]; !ok {
 			delete(cm.clusters, name)
