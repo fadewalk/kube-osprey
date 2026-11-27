@@ -303,7 +303,7 @@ GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o /tmp/kite/kite .
 
 ### P1：可靠性和供应链
 
-1. Cluster Agent Token 轮换、吊销和过期；
+1. ~~Cluster Agent Token 轮换、吊销和过期~~ **已交付（2026-11-11，dev/main `8788214`）**：`POST /api/v1/admin/clusters/:id/token/{rotate,revoke}`（managed-section 门 + 非 agent 集群 400）、`ClusterAgentTokenExpiresAt/RevokedAt` 模型字段（GORM 自迁移）、`resolveToken` 单点门禁过期/吊销（connect/register/manifest 三面同时生效）、rotate 可带 `expiresInSeconds` 并换发 manifest grant、rotate/revoke 均 `Disconnect()` 在线会话、集群列表暴露令牌状态、UI 集群行操作「轮换令牌/吊销令牌」（en/zh i18n 对齐）。验证：autoresearch 行为探针 14/14（含 1s TTL 过期、吊销后 rotate 恢复、非 agent 400），go test/vet、tsc、pre-commit 全绿。**已知跟进**：浏览器级 token 对话框走查因本机 colima 端口转发断裂未做（设置外壳要求已连接集群；两 profile 均 Running 但 API 端口 refused），colima 恢复后补。
 2. Cluster Agent Manifest 镜像固定 digest；
 3. kubectl/node/Agent 镜像固定版本，不使用 `latest`；
 4. Passkey、Cluster Agent session 和 scheduler 的多副本共享存储；
