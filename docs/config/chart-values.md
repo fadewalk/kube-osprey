@@ -180,6 +180,11 @@ rbac:
 | -------------- | -------- | ----------- |
 | `service.type` | 服务类型 | `ClusterIP` |
 | `service.port` | 服务端口 | `8080`      |
+| `service.annotations` | Service 附加注解（如云厂商 LB 注解） | `{}` |
+| `service.labels` | 合并进 chart 标准标签的附加标签 | `{}` |
+| `service.ipDualStack.enabled` | 启用 IPv4/IPv6 双栈 | `false` |
+| `service.ipDualStack.ipFamilies` | IP 族列表（`IPv4`/`IPv6`），首项为主族 | `[]` |
+| `service.ipDualStack.ipFamilyPolicy` | `SingleStack` / `PreferDualStack` / `RequireDualStack` | `PreferDualStack` |
 
 ## Ingress 配置
 

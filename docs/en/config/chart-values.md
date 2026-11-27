@@ -192,6 +192,11 @@ rbac:
 | -------------- | ------------ | ----------- |
 | `service.type` | Service type | `ClusterIP` |
 | `service.port` | Service port | `8080`      |
+| `service.annotations` | Extra annotations for the service (e.g. cloud LB annotations) | `{}` |
+| `service.labels` | Extra labels merged into the chart's standard labels | `{}` |
+| `service.ipDualStack.enabled` | Enable IPv4/IPv6 dual-stack | `false` |
+| `service.ipDualStack.ipFamilies` | IP families (`IPv4`/`IPv6`); first entry is primary | `[]` |
+| `service.ipDualStack.ipFamilyPolicy` | `SingleStack` / `PreferDualStack` / `RequireDualStack` | `PreferDualStack` |
 
 ## Ingress Configuration
 
