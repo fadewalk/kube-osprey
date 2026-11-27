@@ -1684,7 +1684,10 @@
     },
     "messages": {
       "approved": "Plan approved",
-      "rejected": "Plan rejected"
+      "rejected": "Plan rejected",
+      "batchApproved": "Approved {{ok}} plan(s), {{fail}} failed",
+      "batchRejected": "Rejected {{ok}} plan(s), {{fail}} failed",
+      "batchFailHint": "{{count}} plan(s) failed — creators cannot approve their own plans, and already-reviewed plans are skipped."
     },
     "detail": {
       "title": "Change Plan #{{id}}",
@@ -1697,6 +1700,15 @@
     },
     "badge": {
       "pending": "{{count}} change plan(s) awaiting approval"
+    },
+    "batch": {
+      "selectAll": "Select all pending",
+      "selectRow": "Select plan #{{id}}",
+      "selected": "{{count}} selected",
+      "approve": "Approve selected",
+      "reject": "Reject selected",
+      "conflict": "{{count}} with conflicting targets",
+      "conflictBadge": "Target conflict"
     }
   },
   "topology": {

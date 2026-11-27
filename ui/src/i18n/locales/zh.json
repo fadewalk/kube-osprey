@@ -1766,7 +1766,10 @@
     },
     "messages": {
       "approved": "已批准",
-      "rejected": "已拒绝"
+      "rejected": "已拒绝",
+      "batchApproved": "已批准 {{ok}} 个，{{fail}} 个失败",
+      "batchRejected": "已拒绝 {{ok}} 个，{{fail}} 个失败",
+      "batchFailHint": "{{count}} 个计划处理失败——创建者不能审批自己的计划，已被他人处理的计划会跳过。"
     },
     "detail": {
       "title": "变更计划 #{{id}}",
@@ -1779,6 +1782,15 @@
     },
     "badge": {
       "pending": "{{count}} 个变更计划待审批"
+    },
+    "batch": {
+      "selectAll": "全选待审批",
+      "selectRow": "选择计划 #{{id}}",
+      "selected": "已选 {{count}} 个",
+      "approve": "批量批准",
+      "reject": "批量拒绝",
+      "conflict": "{{count}} 个存在目标冲突",
+      "conflictBadge": "目标冲突"
     }
   },
   "topology": {
