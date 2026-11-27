@@ -241,6 +241,10 @@ func respondInstalled(c *gin.Context, id string, status int) {
 
 func Delete(c *gin.Context) {
 	id := c.Param("id")
+	if !validPluginID(id) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid plugin id"})
+		return
+	}
 	mutationMu.Lock()
 	defer mutationMu.Unlock()
 	result := model.DB.Where("id = ?", id).Delete(&model.Plugin{})
