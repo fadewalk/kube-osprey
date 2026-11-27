@@ -549,6 +549,21 @@ Kuboard v4.3 走查加固：
 | 终端命令历史面板 | 判定 YAGNI：shell 自带历史（方向键）——**不再入队** |
 | 上游同步 | 单向同步：仅 `git fetch upstream` 拉取吸收，不回传 PR。**2026-10-29 起与上游彻底分叉**（module/环境变量/chart 全量改名），上游代码不再能盲合，每条改动需对照评估后移植。每周一 09:00 自动化只报告上游新提交（不合并） |
 
+### 上游吸收轮（2026-11-27，`0d0f457`）
+
+> 对照上游 11-10 以来的 31 个提交（含 v0.18.0），cherry-pick 了 15 个修复类提交到
+> `absorb/upstream-2026-11-27` 分支后 ff 进 dev/main；4 处冲突手工合并，决策如下：
+>
+> | 冲突 | 决策 |
+> | --- | --- |
+> | `pod_handler.go`（#790 file-browser 归属 vs 我们的 `validatePodPath`） | 保留 fork 的 `validatePodPath`（超集），补上 `user` 提取与 `ExecCommandBuffered` 新签名 `userKey` 参数 |
+> | `generic_resource_handler_write.go`（import 块） | 上游带 zxh326 路径 → 换 `fadewalk/kube-osprey` 补 `model`/`rbac` |
+> | `cluster_manager.go`（a728ac1 proxy 回退） | 上游 hunk 1（proxyTransport 回退）已由 fork 的 `monitoringRoundTripper` 等价实现 → 只取 hunk 2（defaultContext 陈旧默认重置） |
+> | `custom_type.go`（import 块） | 同上换模块路径并补 `gorm`/`schema` |
+>
+> **吸收清单（15）**：#802 Impersonate-\* 头剥离（**安全：防代理越权**）、#776 metrics 缓存隔离+标签转义、JWT 免重复签名、OAuth 身份隔离+过期 Cookie 清理、OAuth 跨 Provider 复用恢复、#790 file-browser exec 归属、命名空间边界+历史分页校验、删除等待+CR 成功返回、drain 前先 cordon、搜索前缀缓存按资源类型、pod/卷关系发现、集群陈旧默认重置、Helm 列表省略 values/manifest、终端输入超读缓冲、AI 工具上下文保存失败保留。
+> **未吸收（特性/生态，需产品决策）**：#755 pod 命令执行 API（此前判定 YAGNI）、npm 插件安装发现（#795）、侧边栏自定义（#807）、工作负载总览改镜像、chart service annotations/dual-stack（#742）、默认字体/90% 缩放、插件 SDK 0.18、desktop Linux CI。
+
 ### 上游吸收轮（2026-11-11，v0.19.1 已发布）
 
 > 本轮对照评估了上游 10-25 以来的 13 个提交，逐项结论：
