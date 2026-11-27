@@ -562,7 +562,13 @@ Kuboard v4.3 走查加固：
 > | `custom_type.go`（import 块） | 同上换模块路径并补 `gorm`/`schema` |
 >
 > **吸收清单（15）**：#802 Impersonate-\* 头剥离（**安全：防代理越权**）、#776 metrics 缓存隔离+标签转义、JWT 免重复签名、OAuth 身份隔离+过期 Cookie 清理、OAuth 跨 Provider 复用恢复、#790 file-browser exec 归属、命名空间边界+历史分页校验、删除等待+CR 成功返回、drain 前先 cordon、搜索前缀缓存按资源类型、pod/卷关系发现、集群陈旧默认重置、Helm 列表省略 values/manifest、终端输入超读缓冲、AI 工具上下文保存失败保留。
-> **未吸收（特性/生态，需产品决策）**：#755 pod 命令执行 API（此前判定 YAGNI）、npm 插件安装发现（#795）、侧边栏自定义（#807）、工作负载总览改镜像、chart service annotations/dual-stack（#742）、默认字体/90% 缩放、插件 SDK 0.18、desktop Linux CI。
+> ### 上游特性吸收补轮（2026-11-28，`4b911c5`）
+
+- **#742 chart service annotations/labels/dual-stack**（`ba9e22a`）：service 支持 `annotations`、`labels`（与 chart 标准标签合并）、`ipDualStack`（ipFamilies/ipFamilyPolicy）；helm lint/validate + 三开关渲染实测；chart-values 中英文档同步。
+- **#795 npm 插件安装/更新/发现**（`4d82e46` + 品牌清扫 `4b911c5`）：`pkg/plugins/npm.go`（npmjs+npmmirror 白名单、sha1 shasum 强制比对、严格 semver、升级 ID 匹配、SDK 兼容检查、2MiB 元数据上限），UI 插件页新增「从 npm 安装」+ 浏览器侧更新发现；`requires.kite`/`requires.kubeOsprey` 双键兼容保留（上游单键错误消息不带 host 版本，保留 fork 侧更详细的版本信息）；发布文档并入「发布到 npm」章节（en 直并、zh 全译）。**端到端实测**（8094 临时实例，已清理）：npmjs/npmmirror 双渠道安装 `@kite-dev/kite-demo-plugin` 均 201（manifest 解析、npm 字段回显、双键 `requires.kite >=0.16.0` 通过）、DELETE 200、重装 201、资产服务 `/plugin-assets/<id>/<ver>/<digest>/mf-manifest.json` 200。npm 上现仅 1 个真插件（demo）；6 个社区插件尚未上 npm，仍走目录渠道。
+- 品牌清扫注意：`kite-plugin` npm 关键字、`@kite-dev/plugin-sdk`、`kitehq.dev` 是生态契约不改；控制台指称（文档/i18n 错误消息/目录 UI）已全部 KubeOsprey 化。
+
+**未吸收（特性/生态，需产品决策）**：#755 pod 命令执行 API（此前判定 YAGNI）、侧边栏自定义（#807）、工作负载总览改镜像、默认字体/90% 缩放、插件 SDK 0.18、desktop Linux CI。（#742/#795 已于 2026-11-28 补轮吸收，见上节。）
 
 ### 上游吸收轮（2026-11-11，v0.19.1 已发布）
 
