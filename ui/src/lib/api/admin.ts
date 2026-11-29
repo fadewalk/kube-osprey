@@ -480,6 +480,8 @@ export interface GeneralSetting {
   nodeTerminalImage: string
   clusterAgentImage: string
   pluginCatalogUrl: string
+  allowedImageRegistriesManaged: boolean
+  allowedImageRegistries: string[]
   mcpEnabled: boolean
   mcpRateLimitPerMinute: number
   syncEngineEnabled: boolean
@@ -519,6 +521,7 @@ export interface GeneralSettingUpdateRequest {
   nodeTerminalImage?: string
   clusterAgentImage?: string
   pluginCatalogUrl?: string
+  allowedImageRegistries?: string[]
   mcpEnabled?: boolean
   mcpRateLimitPerMinute?: number
   syncEngineEnabled?: boolean
