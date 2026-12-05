@@ -32,10 +32,12 @@ const (
 )
 
 var (
-	Port      = "8080"
-	JwtSecret = DefaultJWTSecret
-	Host      = ""
-	Base      = ""
+	Port        = "8080"
+	TLSCertFile = ""
+	TLSKeyFile  = ""
+	JwtSecret   = DefaultJWTSecret
+	Host        = ""
+	Base        = ""
 
 	NodeTerminalImage    = "busybox:latest"
 	KubectlTerminalImage = "zzde/kubectl:latest"
@@ -194,6 +196,12 @@ func LoadEnvs() {
 
 	if port := os.Getenv("PORT"); port != "" {
 		Port = port
+	}
+
+	TLSCertFile = os.Getenv("TLS_CERT_FILE")
+	TLSKeyFile = os.Getenv("TLS_KEY_FILE")
+	if (TLSCertFile == "") != (TLSKeyFile == "") {
+		klog.Fatalf("TLS_CERT_FILE and TLS_KEY_FILE must be set together")
 	}
 
 	if ns := os.Getenv("NAMESPACE"); ns != "" {

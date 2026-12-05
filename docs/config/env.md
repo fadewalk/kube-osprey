@@ -42,9 +42,11 @@ KubeOsprey 默认支持一些环境变量，来改变一些配置项的默认值
 
 - **NODE_TERMINAL_IMAGE**: 用于生成 Node Terminal Agent 的 Docker 镜像，默认值为 `busybox:latest`。
 
-- **CLUSTER_AGENT_IMAGE**: 为 Cluster Agent 类型集群生成 Cluster Agent 部署清单时使用的 Docker 镜像，默认值为 `ghcr.io/kite-org/kite:latest`。
+- **CLUSTER_AGENT_IMAGE**: 为 Cluster Agent 类型集群生成 Cluster Agent 部署清单时使用的 Docker 镜像，默认值为 `ghcr.io/fadewalk/kube-osprey:latest`。
 
 - **PORT**：KubeOsprey 运行的端口，默认值为 `8080`。
+
+- **TLS_CERT_FILE** / **TLS_KEY_FILE**：PEM 证书与私钥路径。两者同时设置时，KubeOsprey 在 `PORT` 上直接提供 HTTPS，可用于反向代理后的重新加密；两者必须同时设置，证书变更会在新的 TLS 握手时自动加载。Helm Chart 通过 `tls.enabled` 和 `tls.secretName` 设置。
 
 - **KUBE_OSPREY_MCP_ENABLED**：内置 MCP 服务（`POST /api/v1/mcp`）的初始默认值，默认为 `false`。该值仅在首次运行时写入通用设置，之后管理员可在 设置 → 通用 中调整。
 - **KUBE_OSPREY_MCP_RATE_LIMIT_PER_MINUTE**：MCP 工具调用每用户每分钟的限流次数，默认值为 `60`。
