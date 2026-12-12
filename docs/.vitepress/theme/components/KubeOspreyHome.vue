@@ -67,7 +67,7 @@ const content = {
         description:
           "Real-time visibility into clusters, workloads, and performance—with the Alert Center, Health Diagnostics, and Log Center built in.",
         link: "Explore observability",
-        href: "/guide/monitoring",
+        href: "/en/guide/monitoring",
       },
       {
         icon: IconTerminal2,
@@ -75,7 +75,7 @@ const content = {
         description:
           "Deploy, troubleshoot, and scale with confidence. Batch image updates, restarts, and scaling across many workloads at once.",
         link: "Explore operations",
-        href: "/guide/batch-operations",
+        href: "/en/guide/batch-operations",
       },
       {
         icon: IconShieldLock,
@@ -83,7 +83,7 @@ const content = {
         description:
           "Access control, policies, and audit-ready workflows—with change plan approval gates, role expiry, and password policies built in.",
         link: "Explore governance",
-        href: "/config/rbac-config",
+        href: "/en/config/rbac-config",
       },
     ],
     proof: {
@@ -256,9 +256,20 @@ const content = {
 };
 
 const { lang } = useData();
-const copy = computed(() =>
-  lang.value.startsWith("zh") ? content.zh : content.en,
-);
+const copy = computed(() => {
+  const localized = lang.value.startsWith("zh") ? content.zh : content.en;
+  return {
+    ...localized,
+    homeHref: withBase(localized.homeHref),
+    docsHref: withBase(localized.docsHref),
+    pluginsHref: withBase(localized.pluginsHref),
+    installHref: withBase(localized.installHref),
+    features: localized.features.map((feature) => ({
+      ...feature,
+      href: withBase(feature.href),
+    })),
+  };
+});
 </script>
 
 <template>

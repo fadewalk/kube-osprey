@@ -1,6 +1,6 @@
 <script setup>
 import { IconChevronRight } from "@tabler/icons-vue";
-import { useData } from "vitepress";
+import { useData, withBase } from "vitepress";
 import DefaultTheme, { useSidebar } from "vitepress/theme";
 import { computed } from "vue";
 
@@ -19,7 +19,7 @@ const section = computed(() => {
   <DefaultTheme.Layout>
     <template #doc-before>
       <div class="kite-breadcrumb">
-        <a :href="home.link">{{ home.text }}</a>
+        <a :href="withBase(home.link)">{{ home.text }}</a>
         <IconChevronRight :size="14" aria-hidden="true" />
         <template v-if="section">
           <span>{{ section.text }}</span>
