@@ -186,7 +186,7 @@ const content = {
         description:
           "实时了解集群、工作负载和性能——内置告警中心、健康诊断与日志中心。",
         link: "了解可观测性",
-        href: "/zh/guide/monitoring",
+        href: "/guide/monitoring",
       },
       {
         icon: IconTerminal2,
@@ -194,7 +194,7 @@ const content = {
         description:
           "批量更新镜像、滚动重启与伸缩，在一个界面中完成 Kubernetes 日常运维的核心工作流。",
         link: "了解运维能力",
-        href: "/zh/guide/batch-operations",
+        href: "/guide/batch-operations",
       },
       {
         icon: IconShieldLock,
@@ -202,7 +202,7 @@ const content = {
         description:
           "访问控制、权限策略、变更计划审批与完整审计记录，保障平台安全与团队协作效率。",
         link: "了解权限治理",
-        href: "/zh/config/rbac-config",
+        href: "/config/rbac-config",
       },
     ],
     proof: {
