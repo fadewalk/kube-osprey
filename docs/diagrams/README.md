@@ -83,3 +83,8 @@ JWT 24 h / cookie 48 h, the one-minute cluster reconcile,
 `AuthorizeToolForUser`, permission profile names, the `kube-osprey` binary
 name, and the `ghcr.io/fadewalk/kube-osprey` image. When any of these change,
 update the spec and the surrounding prose in the Architecture pages together.
+
+The overall `kube-osprey-architecture` spec was refreshed on 2026-12-12
+against `main` at `1a046fa` and carries `sources` references for every
+component. Validate it with `--repo-root .` so the recorded paths and lines
+stay pinned to that revision.

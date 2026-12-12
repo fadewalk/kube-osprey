@@ -6,6 +6,11 @@
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "output": "kube-osprey-architecture.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "1a046fa2c8e5db6a2b6563283f3bebf3bb78c730"
+    },
     "views": [
       {
         "id": "request-path",
@@ -14,37 +19,43 @@
           "user",
           "spa",
           "gin",
-          "auth",
-          "rbac",
+          "guard",
           "resources",
           "clustermgr",
           "kubeapi"
         ],
-        "note": "从浏览器到 Kubernetes API 的完整调用链。"
+        "note": "从浏览器到目标集群 API 的完整调用链。"
       },
       {
-        "id": "cluster-access",
-        "label": "多集群接入",
+        "id": "ai-governance",
+        "label": "AI 与变更治理",
+        "focus": [
+          "mcpclient",
+          "gin",
+          "ai",
+          "govern",
+          "clustermgr",
+          "llm"
+        ],
+        "note": "AI 助手与外部 MCP 客户端共用 RBAC，写操作走变更计划审批。"
+      },
+      {
+        "id": "clusters-observability",
+        "label": "多集群与可观测",
         "focus": [
           "clustermgr",
           "kubeapi",
           "agent",
-          "prom"
+          "prom",
+          "obs",
+          "db"
         ],
-        "note": "三种集群接入模式与指标采集。"
-      },
-      {
-        "id": "ai-and-store",
-        "label": "AI 与存储",
-        "focus": [
-          "gin",
-          "ai",
-          "db",
-          "clustermgr"
-        ],
-        "note": "AI 会话、工具调用与持久化存储。"
+        "note": "三种接入模式、每分钟同步、指标查询与 informer 缓存。"
       }
     ]
+  },
+  "layout": {
+    "mode": "auto"
   },
   "components": [
     {
@@ -52,12 +63,33 @@
       "type": "external",
       "label": "用户",
       "sublabel": "浏览器",
-      "pos": [
-        40,
-        340
-      ],
       "size": [
         120,
+        60
+      ],
+      "pos": [
+        40,
+        300
+      ]
+    },
+    {
+      "id": "mcpclient",
+      "type": "external",
+      "label": "MCP 客户端",
+      "sublabel": "Claude Code · Cursor",
+      "sources": [
+        {
+          "path": "pkg/mcpserver/server.go",
+          "line": 1,
+          "end_line": 4
+        }
+      ],
+      "pos": [
+        40,
+        440
+      ],
+      "size": [
+        130,
         60
       ]
     },
@@ -65,13 +97,23 @@
       "id": "spa",
       "type": "frontend",
       "label": "React SPA",
-      "sublabel": "ui/src · 内嵌 static/",
+      "sublabel": "ui/src · REST / WS / SSE",
+      "sources": [
+        {
+          "path": "static.go",
+          "line": 15,
+          "end_line": 16
+        },
+        {
+          "path": "ui/src"
+        }
+      ],
       "pos": [
-        215,
-        340
+        200,
+        300
       ],
       "size": [
-        150,
+        145,
         60
       ]
     },
@@ -81,54 +123,151 @@
       "label": "Gin HTTP 服务",
       "sublabel": "routes.go · 中间件链",
       "tag": "单二进制 :8080",
+      "sources": [
+        {
+          "path": "app.go",
+          "line": 73,
+          "end_line": 92
+        },
+        {
+          "path": "routes.go",
+          "line": 36,
+          "end_line": 51
+        }
+      ],
       "pos": [
-        415,
-        336
+        390,
+        290
       ],
       "size": [
         160,
-        68
+        90
       ]
     },
     {
-      "id": "auth",
+      "id": "guard",
       "type": "security",
-      "label": "pkg/auth",
-      "sublabel": "JWT · OAuth · LDAP · Passkey",
+      "label": "认证与 RBAC",
+      "sublabel": "pkg/auth · pkg/rbac",
+      "sources": [
+        {
+          "path": "pkg/auth/middleware.go",
+          "line": 54
+        },
+        {
+          "path": "pkg/middleware/rbac.go",
+          "line": 15
+        }
+      ],
       "pos": [
-        385,
-        160
+        390,
+        120
       ],
       "size": [
-        160,
-        68
-      ]
-    },
-    {
-      "id": "rbac",
-      "type": "security",
-      "label": "pkg/rbac",
-      "sublabel": "KubeOsprey 自有角色模型",
-      "pos": [
-        640,
-        160
-      ],
-      "size": [
-        160,
-        68
+        190,
+        74
       ]
     },
     {
       "id": "resources",
       "type": "backend",
-      "label": "pkg/resources",
-      "sublabel": "约 80 种资源 API",
+      "label": "资源与运维",
+      "sublabel": "77 种资源 · Helm · 终端",
+      "sources": [
+        {
+          "path": "pkg/resources/handler.go",
+          "line": 209,
+          "end_line": 224
+        },
+        {
+          "path": "pkg/common/resource.go",
+          "line": 108
+        }
+      ],
       "pos": [
-        655,
-        340
+        680,
+        140
       ],
       "size": [
-        160,
+        165,
+        64
+      ]
+    },
+    {
+      "id": "ai",
+      "type": "backend",
+      "label": "AI 助手",
+      "sublabel": "pkg/ai · SSE 工具调用",
+      "sources": [
+        {
+          "path": "pkg/ai/agent.go",
+          "line": 95,
+          "end_line": 132
+        },
+        {
+          "path": "pkg/ai/agent.go",
+          "line": 354,
+          "end_line": 362
+        }
+      ],
+      "pos": [
+        680,
+        260
+      ],
+      "size": [
+        165,
+        64
+      ]
+    },
+    {
+      "id": "govern",
+      "type": "backend",
+      "label": "变更治理",
+      "sublabel": "changeplan · mcpserver",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 225,
+          "end_line": 245
+        },
+        {
+          "path": "pkg/mcpserver/server.go",
+          "line": 29,
+          "end_line": 45
+        }
+      ],
+      "pos": [
+        680,
+        380
+      ],
+      "size": [
+        165,
+        64
+      ]
+    },
+    {
+      "id": "obs",
+      "type": "backend",
+      "label": "可观测与缓存",
+      "sublabel": "metrics · syncengine",
+      "sources": [
+        {
+          "path": "pkg/syncengine/manager.go",
+          "line": 1,
+          "end_line": 9
+        },
+        {
+          "path": "pkg/metrics/handler.go",
+          "line": 20,
+          "end_line": 33
+        }
+      ],
+      "pos": [
+        900,
+        480
+      ],
+      "size": [
+        165,
         64
       ]
     },
@@ -137,13 +276,46 @@
       "type": "backend",
       "label": "ClusterManager",
       "sublabel": "pkg/cluster · ClientSet",
+      "sources": [
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 41,
+          "end_line": 48
+        },
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 515,
+          "end_line": 538
+        }
+      ],
       "pos": [
-        890,
-        336
+        900,
+        240
       ],
       "size": [
-        170,
-        72
+        175,
+        120
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "GORM 存储",
+      "sublabel": "SQLite · MySQL · Postgres",
+      "sources": [
+        {
+          "path": "pkg/model/model.go",
+          "line": 32,
+          "end_line": 77
+        }
+      ],
+      "pos": [
+        390,
+        560
+      ],
+      "size": [
+        160,
+        64
       ]
     },
     {
@@ -151,12 +323,19 @@
       "type": "cloud",
       "label": "Kubernetes API",
       "sublabel": "目标集群",
+      "sources": [
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 52,
+          "end_line": 59
+        }
+      ],
       "pos": [
-        1100,
-        220
+        1150,
+        160
       ],
       "size": [
-        150,
+        155,
         64
       ]
     },
@@ -164,13 +343,25 @@
       "id": "agent",
       "type": "backend",
       "label": "cluster-agent",
-      "sublabel": "同二进制子命令",
+      "sublabel": "同二进制 · 反向隧道",
+      "sources": [
+        {
+          "path": "pkg/clusteragent/run.go",
+          "line": 98,
+          "end_line": 108
+        },
+        {
+          "path": "pkg/clusteragent/manager.go",
+          "line": 48,
+          "end_line": 63
+        }
+      ],
       "pos": [
-        1100,
-        440
+        1150,
+        320
       ],
       "size": [
-        150,
+        155,
         72
       ]
     },
@@ -178,41 +369,41 @@
       "id": "prom",
       "type": "cloud",
       "label": "Prometheus",
-      "sublabel": "指标 · 自动发现",
+      "sublabel": "Alertmanager · 指标",
+      "sources": [
+        {
+          "path": "pkg/cluster/discovery.go",
+          "line": 54,
+          "end_line": 62
+        }
+      ],
       "pos": [
-        890,
-        560
+        1150,
+        480
       ],
       "size": [
-        150,
+        155,
         60
       ]
     },
     {
-      "id": "ai",
-      "type": "backend",
-      "label": "AI 助手",
-      "sublabel": "pkg/ai · SSE 工具调用",
+      "id": "llm",
+      "type": "cloud",
+      "label": "LLM 提供方",
+      "sublabel": "Anthropic · OpenAI 兼容",
+      "sources": [
+        {
+          "path": "pkg/ai/agent.go",
+          "line": 119,
+          "end_line": 132
+        }
+      ],
       "pos": [
-        655,
-        560
+        1130,
+        20
       ],
       "size": [
         150,
-        64
-      ]
-    },
-    {
-      "id": "db",
-      "type": "database",
-      "label": "GORM 存储",
-      "sublabel": "SQLite / MySQL / Postgres",
-      "pos": [
-        415,
-        560
-      ],
-      "size": [
-        160,
         64
       ]
     }
@@ -223,12 +414,13 @@
       "label": "KubeOsprey 单二进制（Go）",
       "wraps": [
         "gin",
-        "auth",
-        "rbac",
+        "guard",
         "resources",
         "ai",
-        "db",
-        "clustermgr"
+        "govern",
+        "obs",
+        "clustermgr",
+        "db"
       ]
     },
     {
@@ -246,57 +438,96 @@
       "id": "user-spa",
       "from": "user",
       "to": "spa",
-      "label": "HTTPS"
+      "label": "HTTPS",
+      "variant": "emphasis",
+      "labelDy": -22
     },
     {
       "id": "spa-gin",
       "from": "spa",
+      "to": "gin"
+    },
+    {
+      "id": "mcp-gin",
+      "from": "mcpclient",
       "to": "gin",
-      "label": "REST · WebSocket · SSE",
-      "labelDy": 58
+      "label": "MCP · API Key"
     },
     {
-      "id": "gin-auth",
+      "id": "gin-guard",
       "from": "gin",
-      "to": "auth",
+      "to": "guard",
       "label": "RequireAuth",
-      "variant": "security",
-      "fromSide": "top",
-      "toSide": "bottom"
+      "variant": "security"
     },
     {
-      "id": "auth-rbac",
-      "from": "auth",
-      "to": "rbac",
-      "label": "加载用户与角色"
-    },
-    {
-      "id": "rbac-res",
-      "from": "rbac",
+      "id": "guard-res",
+      "from": "guard",
       "to": "resources",
-      "label": "RBACMiddleware 放行",
-      "variant": "security",
-      "fromSide": "bottom",
-      "toSide": "top"
+      "label": "RBAC 放行",
+      "variant": "security"
+    },
+    {
+      "id": "gin-ai",
+      "from": "gin",
+      "to": "ai",
+      "label": "对话（SSE）"
+    },
+    {
+      "id": "gin-govern",
+      "from": "gin",
+      "to": "govern",
+      "label": "计划 · MCP 端点"
+    },
+    {
+      "id": "gin-obs",
+      "from": "gin",
+      "to": "obs",
+      "label": "监控 · 搜索 · 拓扑"
+    },
+    {
+      "id": "gin-db",
+      "from": "gin",
+      "to": "db",
+      "label": "GORM 读写",
+      "labelDy": 24
     },
     {
       "id": "res-cm",
       "from": "resources",
       "to": "clustermgr",
-      "label": "获取 ClientSet"
+      "label": "ClientSet"
+    },
+    {
+      "id": "ai-cm",
+      "from": "ai",
+      "to": "clustermgr",
+      "label": "工具调用"
+    },
+    {
+      "id": "govern-cm",
+      "from": "govern",
+      "to": "clustermgr",
+      "label": "审批后执行"
+    },
+    {
+      "id": "obs-cm",
+      "from": "obs",
+      "to": "clustermgr",
+      "label": "指标查询"
     },
     {
       "id": "cm-kube",
       "from": "clustermgr",
       "to": "kubeapi",
-      "label": "in-cluster / kubeconfig 直连",
+      "label": "直连集群",
       "variant": "emphasis"
     },
     {
       "id": "agent-cm",
       "from": "agent",
       "to": "clustermgr",
-      "label": "注册 + WebSocket 隧道"
+      "label": "注册 + 隧道"
     },
     {
       "id": "agent-kube",
@@ -309,28 +540,13 @@
       "id": "cm-prom",
       "from": "clustermgr",
       "to": "prom",
-      "label": "指标查询",
-      "fromSide": "bottom",
-      "toSide": "top"
+      "label": "指标查询"
     },
     {
-      "id": "gin-ai",
-      "from": "gin",
-      "to": "ai",
-      "label": "AI 会话（SSE）"
-    },
-    {
-      "id": "ai-cm",
+      "id": "ai-llm",
       "from": "ai",
-      "to": "clustermgr",
-      "label": "工具调用"
-    },
-    {
-      "id": "gin-db",
-      "from": "gin",
-      "to": "db",
-      "label": "GORM 读写",
-      "labelDy": 24
+      "to": "llm",
+      "label": "模型调用"
     }
   ],
   "cards": [
@@ -338,27 +554,27 @@
       "dot": "cyan",
       "title": "请求主路径",
       "items": [
-        "SPA 经中间件链访问资源 API",
-        "JWT cookie 或 API Key 认证",
-        "KubeOsprey RBAC 放行，非 K8s RBAC"
-      ]
-    },
-    {
-      "dot": "emerald",
-      "title": "多集群接入",
-      "items": [
-        "每集群独立 K8s 与指标客户端",
-        "直连 · kubeconfig · agent 三模式",
-        "集群配置每分钟热同步"
+        "SPA 与外部客户端共用 /api/v1，REST、WebSocket、SSE 同一端口",
+        "RequireAuth 校验 JWT cookie 或 API Key，RBACMiddleware 按角色放行",
+        "资源处理器从 ClusterManager 取对应集群的 ClientSet"
       ]
     },
     {
       "dot": "violet",
-      "title": "AI 与安全",
+      "title": "AI 与变更治理",
       "items": [
-        "AI 工具复用用户 RBAC 权限",
-        "变更操作强制人工确认",
-        "敏感配置 AES-GCM 落盘加密"
+        "AI 助手与 MCP 工具调用都复用发起用户自己的 RBAC 权限",
+        "写操作先落变更计划，创建者不能审批自己的计划，执行后可回滚",
+        "计划事件与告警按渠道推送到钉钉、企微、飞书或 Slack"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "多集群与可观测",
+      "items": [
+        "直连、kubeconfig、cluster-agent 反向隧道三种接入模式",
+        "ClusterManager 每分钟 reconcile 一次，配置变更立即触发",
+        "informer 缓存落库后，列表、全局搜索与拓扑查询不再回源 API"
       ]
     }
   ]
