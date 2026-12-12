@@ -8,6 +8,7 @@ import {
   IconPalette,
   IconPuzzle,
   IconRobot,
+  IconServer,
   IconSettings,
   IconTerminal2,
   IconWebhook,
