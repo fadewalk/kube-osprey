@@ -2,7 +2,7 @@
 
 [English](./README.md) · **简体中文**
 
-<img src="./docs/assets/logo.svg" alt="KubeOsprey Logo" width="128" height="128">
+<img src="./docs/assets/logo.svg" alt="KubeOsprey Logo" width="220">
 
 # KubeOsprey
 

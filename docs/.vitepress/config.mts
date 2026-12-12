@@ -26,7 +26,7 @@ export default defineConfig({
   // home page font preloads are emitted here from the normalized site base.
   transformHead: ({ pageData, siteConfig }) => {
     const base = siteConfig.site.base;
-    const head: HeadConfig[] = [["link", { rel: "icon", href: `${base}logo.svg` }]];
+    const head: HeadConfig[] = [["link", { rel: "icon", href: `${base}favicon.svg` }]];
     if (["index.md", "en/index.md"].includes(pageData.relativePath)) {
       for (const font of ["cormorant-garamond-latin-400-normal", "dm-mono-latin-400-normal", "dm-mono-latin-500-normal"]) {
         head.push([
