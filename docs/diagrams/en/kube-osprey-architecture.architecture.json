@@ -6,6 +6,11 @@
     "locale": "en",
     "quality_profile": "showcase",
     "output": "kube-osprey-architecture.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "1a046fa2c8e5db6a2b6563283f3bebf3bb78c730"
+    },
     "views": [
       {
         "id": "request-path",
@@ -14,37 +19,43 @@
           "user",
           "spa",
           "gin",
-          "auth",
-          "rbac",
+          "guard",
           "resources",
           "clustermgr",
           "kubeapi"
         ],
-        "note": "The full call chain from the browser to the Kubernetes API."
+        "note": "Browser to target cluster API, end to end."
       },
       {
-        "id": "cluster-access",
-        "label": "Multi-cluster access",
+        "id": "ai-governance",
+        "label": "AI & change governance",
+        "focus": [
+          "mcpclient",
+          "gin",
+          "ai",
+          "govern",
+          "clustermgr",
+          "llm"
+        ],
+        "note": "AI and MCP clients share RBAC; writes go through change plans."
+      },
+      {
+        "id": "clusters-observability",
+        "label": "Clusters & observability",
         "focus": [
           "clustermgr",
           "kubeapi",
           "agent",
-          "prom"
+          "prom",
+          "obs",
+          "db"
         ],
-        "note": "Three cluster access modes and metrics collection."
-      },
-      {
-        "id": "ai-and-store",
-        "label": "AI and storage",
-        "focus": [
-          "gin",
-          "ai",
-          "db",
-          "clustermgr"
-        ],
-        "note": "AI sessions, tool calls and persistent storage."
+        "note": "Three access modes, per-minute sync, metrics, informer cache."
       }
     ]
+  },
+  "layout": {
+    "mode": "auto"
   },
   "components": [
     {
@@ -52,12 +63,33 @@
       "type": "external",
       "label": "User",
       "sublabel": "Browser",
-      "pos": [
-        40,
-        340
-      ],
       "size": [
         120,
+        60
+      ],
+      "pos": [
+        40,
+        300
+      ]
+    },
+    {
+      "id": "mcpclient",
+      "type": "external",
+      "label": "MCP Client",
+      "sublabel": "Claude Code · Cursor",
+      "sources": [
+        {
+          "path": "pkg/mcpserver/server.go",
+          "line": 1,
+          "end_line": 4
+        }
+      ],
+      "pos": [
+        40,
+        440
+      ],
+      "size": [
+        130,
         60
       ]
     },
@@ -65,70 +97,177 @@
       "id": "spa",
       "type": "frontend",
       "label": "React SPA",
-      "sublabel": "ui/src · embedded static/",
+      "sublabel": "ui/src · REST / WS / SSE",
+      "sources": [
+        {
+          "path": "static.go",
+          "line": 15,
+          "end_line": 16
+        },
+        {
+          "path": "ui/src"
+        }
+      ],
       "pos": [
-        215,
-        340
+        200,
+        300
       ],
       "size": [
-        150,
+        145,
         60
       ]
     },
     {
       "id": "gin",
       "type": "backend",
-      "label": "Gin HTTP server",
-      "sublabel": "routes.go · middleware chain",
-      "tag": "Single binary :8080",
+      "label": "Gin HTTP Server",
+      "sublabel": "routes.go · middleware",
+      "tag": "single binary :8080",
+      "sources": [
+        {
+          "path": "app.go",
+          "line": 73,
+          "end_line": 92
+        },
+        {
+          "path": "routes.go",
+          "line": 36,
+          "end_line": 51
+        }
+      ],
       "pos": [
-        415,
-        336
+        390,
+        290
       ],
       "size": [
         160,
-        68
+        90
       ]
     },
     {
-      "id": "auth",
+      "id": "guard",
       "type": "security",
-      "label": "pkg/auth",
-      "sublabel": "JWT · OAuth · LDAP · Passkey",
+      "label": "Auth & RBAC",
+      "sublabel": "pkg/auth · pkg/rbac",
+      "sources": [
+        {
+          "path": "pkg/auth/middleware.go",
+          "line": 54
+        },
+        {
+          "path": "pkg/middleware/rbac.go",
+          "line": 15
+        }
+      ],
       "pos": [
-        385,
-        160
+        390,
+        120
       ],
       "size": [
-        160,
-        68
-      ]
-    },
-    {
-      "id": "rbac",
-      "type": "security",
-      "label": "pkg/rbac",
-      "sublabel": "KubeOsprey role model",
-      "pos": [
-        640,
-        160
-      ],
-      "size": [
-        160,
-        68
+        190,
+        74
       ]
     },
     {
       "id": "resources",
       "type": "backend",
-      "label": "pkg/resources",
-      "sublabel": "~80 resource APIs",
+      "label": "Resources & Ops",
+      "sublabel": "77 kinds · Helm · terminal",
+      "sources": [
+        {
+          "path": "pkg/resources/handler.go",
+          "line": 209,
+          "end_line": 224
+        },
+        {
+          "path": "pkg/common/resource.go",
+          "line": 108
+        }
+      ],
       "pos": [
-        655,
-        340
+        680,
+        140
       ],
       "size": [
-        160,
+        165,
+        64
+      ]
+    },
+    {
+      "id": "ai",
+      "type": "backend",
+      "label": "AI Assistant",
+      "sublabel": "pkg/ai · SSE tool calls",
+      "sources": [
+        {
+          "path": "pkg/ai/agent.go",
+          "line": 95,
+          "end_line": 132
+        },
+        {
+          "path": "pkg/ai/agent.go",
+          "line": 354,
+          "end_line": 362
+        }
+      ],
+      "pos": [
+        680,
+        260
+      ],
+      "size": [
+        165,
+        64
+      ]
+    },
+    {
+      "id": "govern",
+      "type": "backend",
+      "label": "Change Governance",
+      "sublabel": "changeplan · mcpserver",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 225,
+          "end_line": 245
+        },
+        {
+          "path": "pkg/mcpserver/server.go",
+          "line": 29,
+          "end_line": 45
+        }
+      ],
+      "pos": [
+        680,
+        380
+      ],
+      "size": [
+        165,
+        64
+      ]
+    },
+    {
+      "id": "obs",
+      "type": "backend",
+      "label": "Observability & Cache",
+      "sublabel": "metrics · syncengine",
+      "sources": [
+        {
+          "path": "pkg/syncengine/manager.go",
+          "line": 1,
+          "end_line": 9
+        },
+        {
+          "path": "pkg/metrics/handler.go",
+          "line": 20,
+          "end_line": 33
+        }
+      ],
+      "pos": [
+        900,
+        480
+      ],
+      "size": [
+        165,
         64
       ]
     },
@@ -137,26 +276,66 @@
       "type": "backend",
       "label": "ClusterManager",
       "sublabel": "pkg/cluster · ClientSet",
+      "sources": [
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 41,
+          "end_line": 48
+        },
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 515,
+          "end_line": 538
+        }
+      ],
       "pos": [
-        890,
-        336
+        900,
+        240
       ],
       "size": [
-        170,
-        72
+        175,
+        120
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "GORM Store",
+      "sublabel": "SQLite · MySQL · Postgres",
+      "sources": [
+        {
+          "path": "pkg/model/model.go",
+          "line": 32,
+          "end_line": 77
+        }
+      ],
+      "pos": [
+        390,
+        560
+      ],
+      "size": [
+        160,
+        64
       ]
     },
     {
       "id": "kubeapi",
       "type": "cloud",
       "label": "Kubernetes API",
-      "sublabel": "Target cluster",
+      "sublabel": "target clusters",
+      "sources": [
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 52,
+          "end_line": 59
+        }
+      ],
       "pos": [
-        1100,
-        220
+        1150,
+        160
       ],
       "size": [
-        150,
+        155,
         64
       ]
     },
@@ -164,13 +343,25 @@
       "id": "agent",
       "type": "backend",
       "label": "cluster-agent",
-      "sublabel": "Subcommand, same binary",
+      "sublabel": "same binary · tunnel",
+      "sources": [
+        {
+          "path": "pkg/clusteragent/run.go",
+          "line": 98,
+          "end_line": 108
+        },
+        {
+          "path": "pkg/clusteragent/manager.go",
+          "line": 48,
+          "end_line": 63
+        }
+      ],
       "pos": [
-        1100,
-        440
+        1150,
+        320
       ],
       "size": [
-        150,
+        155,
         72
       ]
     },
@@ -178,41 +369,41 @@
       "id": "prom",
       "type": "cloud",
       "label": "Prometheus",
-      "sublabel": "Metrics · auto-discovery",
+      "sublabel": "Alertmanager · metrics",
+      "sources": [
+        {
+          "path": "pkg/cluster/discovery.go",
+          "line": 54,
+          "end_line": 62
+        }
+      ],
       "pos": [
-        890,
-        560
+        1150,
+        480
       ],
       "size": [
-        150,
+        155,
         60
       ]
     },
     {
-      "id": "ai",
-      "type": "backend",
-      "label": "AI assistant",
-      "sublabel": "pkg/ai · SSE tool calls",
+      "id": "llm",
+      "type": "cloud",
+      "label": "LLM Provider",
+      "sublabel": "Anthropic · OpenAI API",
+      "sources": [
+        {
+          "path": "pkg/ai/agent.go",
+          "line": 119,
+          "end_line": 132
+        }
+      ],
       "pos": [
-        655,
-        560
+        1130,
+        20
       ],
       "size": [
         150,
-        64
-      ]
-    },
-    {
-      "id": "db",
-      "type": "database",
-      "label": "GORM store",
-      "sublabel": "SQLite / MySQL / Postgres",
-      "pos": [
-        415,
-        560
-      ],
-      "size": [
-        160,
         64
       ]
     }
@@ -223,17 +414,18 @@
       "label": "KubeOsprey single binary (Go)",
       "wraps": [
         "gin",
-        "auth",
-        "rbac",
+        "guard",
         "resources",
         "ai",
-        "db",
-        "clustermgr"
+        "govern",
+        "obs",
+        "clustermgr",
+        "db"
       ]
     },
     {
       "kind": "region",
-      "label": "Target Kubernetes cluster",
+      "label": "Target Kubernetes clusters",
       "wraps": [
         "kubeapi",
         "agent",
@@ -246,91 +438,115 @@
       "id": "user-spa",
       "from": "user",
       "to": "spa",
-      "label": "HTTPS"
+      "label": "HTTPS",
+      "variant": "emphasis",
+      "labelDy": -22
     },
     {
       "id": "spa-gin",
       "from": "spa",
+      "to": "gin"
+    },
+    {
+      "id": "mcp-gin",
+      "from": "mcpclient",
       "to": "gin",
-      "label": "REST · WebSocket · SSE",
-      "labelDy": 58
+      "label": "MCP · API key"
     },
     {
-      "id": "gin-auth",
+      "id": "gin-guard",
       "from": "gin",
-      "to": "auth",
+      "to": "guard",
       "label": "RequireAuth",
-      "variant": "security",
-      "fromSide": "top",
-      "toSide": "bottom"
+      "variant": "security"
     },
     {
-      "id": "auth-rbac",
-      "from": "auth",
-      "to": "rbac",
-      "label": "Load roles"
-    },
-    {
-      "id": "rbac-res",
-      "from": "rbac",
+      "id": "guard-res",
+      "from": "guard",
       "to": "resources",
-      "label": "RBACMiddleware allows",
-      "variant": "security",
-      "fromSide": "bottom",
-      "toSide": "top"
+      "label": "RBAC allow",
+      "variant": "security"
+    },
+    {
+      "id": "gin-ai",
+      "from": "gin",
+      "to": "ai",
+      "label": "chat (SSE)"
+    },
+    {
+      "id": "gin-govern",
+      "from": "gin",
+      "to": "govern",
+      "label": "plans · MCP"
+    },
+    {
+      "id": "gin-obs",
+      "from": "gin",
+      "to": "obs",
+      "label": "metrics · search · topology"
+    },
+    {
+      "id": "gin-db",
+      "from": "gin",
+      "to": "db",
+      "label": "GORM",
+      "labelDy": 24
     },
     {
       "id": "res-cm",
       "from": "resources",
       "to": "clustermgr",
-      "label": "Get ClientSet"
+      "label": "ClientSet"
+    },
+    {
+      "id": "ai-cm",
+      "from": "ai",
+      "to": "clustermgr",
+      "label": "tool calls"
+    },
+    {
+      "id": "govern-cm",
+      "from": "govern",
+      "to": "clustermgr",
+      "label": "after approval"
+    },
+    {
+      "id": "obs-cm",
+      "from": "obs",
+      "to": "clustermgr",
+      "label": "metrics query"
     },
     {
       "id": "cm-kube",
       "from": "clustermgr",
       "to": "kubeapi",
-      "label": "in-cluster / kubeconfig direct",
+      "label": "direct",
       "variant": "emphasis"
     },
     {
       "id": "agent-cm",
       "from": "agent",
       "to": "clustermgr",
-      "label": "Register + WebSocket tunnel"
+      "label": "register + tunnel"
     },
     {
       "id": "agent-kube",
       "from": "agent",
       "to": "kubeapi",
-      "label": "Local forwarding",
+      "label": "local forward",
       "variant": "dashed"
     },
     {
       "id": "cm-prom",
       "from": "clustermgr",
       "to": "prom",
-      "label": "Metrics queries",
-      "fromSide": "bottom",
-      "toSide": "top"
+      "label": "metrics"
     },
     {
-      "id": "gin-ai",
-      "from": "gin",
-      "to": "ai",
-      "label": "AI session (SSE)"
-    },
-    {
-      "id": "ai-cm",
+      "id": "ai-llm",
       "from": "ai",
-      "to": "clustermgr",
-      "label": "Tool calls"
-    },
-    {
-      "id": "gin-db",
-      "from": "gin",
-      "to": "db",
-      "label": "GORM read/write",
-      "labelDy": 24
+      "to": "llm",
+      "label": "model calls"
     }
   ],
   "cards": [
@@ -338,27 +554,27 @@
       "dot": "cyan",
       "title": "Request path",
       "items": [
-        "SPA reaches resource APIs via the middleware chain",
-        "JWT cookie or API key authentication",
-        "KubeOsprey RBAC decides, not K8s RBAC"
-      ]
-    },
-    {
-      "dot": "emerald",
-      "title": "Multi-cluster access",
-      "items": [
-        "Per-cluster K8s and metrics clients",
-        "Direct · kubeconfig · agent modes",
-        "Cluster config hot-synced every minute"
+        "SPA and external clients share /api/v1 over REST, WebSocket and SSE",
+        "RequireAuth accepts the JWT cookie or API key; RBAC decides what each role may do",
+        "Handlers fetch the target cluster's ClientSet from the ClusterManager"
       ]
     },
     {
       "dot": "violet",
-      "title": "AI and security",
+      "title": "AI & change governance",
       "items": [
-        "AI tools reuse the user's own RBAC",
-        "Mutations require human confirmation",
-        "Sensitive config encrypted at rest (AES-GCM)"
+        "AI and MCP tool calls run with the calling user's own RBAC permissions",
+        "Writes land in a change plan; creators cannot approve their own plan, and applied plans can roll back",
+        "Plan events and alerts go to DingTalk, WeCom, Feishu or Slack channels"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Clusters & observability",
+      "items": [
+        "Direct, kubeconfig or cluster-agent reverse tunnel",
+        "ClusterManager reconciles every minute and on configuration changes",
+        "Informer snapshots land in the store, so lists, search and topology skip the API server"
       ]
     }
   ]

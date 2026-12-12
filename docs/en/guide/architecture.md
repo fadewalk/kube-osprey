@@ -5,14 +5,14 @@ KubeOsprey ships as a single Go binary that embeds the React frontend. The diagr
 Every diagram is interactive. The inline view supports zoom, pan, and theme switching; use **Open full screen** to get guided views that walk through one path at a time, component search, and the summary cards.
 
 ::: tip Reading order
-Start with the [system architecture](#system-architecture) to build a mental model, then follow one call through the [request lifecycle](#resource-api-request-lifecycle). The remaining diagrams go deeper into multi-cluster access, the AI assistant, metrics, and the build, in whatever order matches your interest.
+Start with the [system architecture](#system-architecture) to build a mental model, then follow one call through the [request lifecycle](#resource-api-request-lifecycle). The remaining diagrams go deeper into multi-cluster access, AI and change governance, metrics, and the build, in whatever order matches your interest.
 :::
 
 ## System architecture
 
-The browser loads the React SPA, which talks to the Gin HTTP server over REST, WebSocket, and SSE. Each API request passes through `RequireAuth` and the RBAC middleware before it reaches a resource handler in `pkg/resources`, and the handler obtains a per-cluster `ClientSet` from the `ClusterManager`. Clusters are reached directly (in-cluster or kubeconfig) or through a [cluster agent](./cluster-agent) that opens a reverse tunnel from an isolated network. The AI assistant, Prometheus access, and the GORM-backed store all hang off the same server.
+The browser loads the embedded React SPA, while external MCP clients (Claude Code, Cursor, and others) connect through `/api/v1/mcp`; both share the same `/api/v1` entry point and authentication. Requests pass through `RequireAuth` and the RBAC middleware, then fan out to resources and operations, the AI assistant, change governance, and observability and caching. All cluster access goes through the `ClusterManager`, which keeps a `ClientSet` per cluster, either direct (in-cluster or kubeconfig) or through a [cluster agent](./cluster-agent) reverse tunnel. Metrics queries are routed to the cluster's Prometheus; informer snapshots land in the store so lists, global search, and topology queries can read the cache; AI and MCP tool calls reuse the calling user's own RBAC permissions, and writes wait in a change plan for approval.
 
-<DiagramFrame src="/diagrams/en/kube-osprey-architecture.html" title="KubeOsprey system architecture" :height="520" />
+<DiagramFrame src="/diagrams/en/kube-osprey-architecture.html" title="KubeOsprey system architecture" :height="480" />
 
 Authorization is decided by KubeOsprey's own role model stored in its database, not by Kubernetes RBAC. See [RBAC Configuration](\/en/config/rbac-config) for how roles map to resources and clusters.
 
@@ -60,6 +60,6 @@ See [Getting Started](./installation) for the Helm installation path.
 
 ## Scope and maintenance
 
-These diagrams cover the core request path, cluster access, the AI assistant, metrics, and the build. Feature modules such as the [Alert Center](./alert-center), [Log Center](./log-center), [Change Plans](./change-plans), and the [MCP Server](./mcp-server) sit on the same Gin → `ClusterManager` path and are described in their own guides.
+These diagrams cover the core request path, cluster access, AI and change governance, metrics, and the build. Feature modules such as the [Alert Center](./alert-center), [Log Center](./log-center), the [plugin system](/en/plugins/), and notification channels sit on the same Gin → `ClusterManager` path and are described in their own guides.
 
 Each diagram is generated from a spec in [`docs/diagrams/`](https://github.com/fadewalk/kube-osprey/tree/main/docs/diagrams) with [Archify](https://github.com/tt-a1i/archify). When the code structure changes, edit the spec and regenerate the HTML; the README in that directory lists the commands.
