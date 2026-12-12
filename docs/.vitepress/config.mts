@@ -28,7 +28,14 @@ export default defineConfig({
     const base = siteConfig.site.base;
     const head: HeadConfig[] = [["link", { rel: "icon", href: `${base}favicon.svg` }]];
     if (["index.md", "en/index.md"].includes(pageData.relativePath)) {
-      for (const font of ["cormorant-garamond-latin-400-normal", "dm-mono-latin-400-normal", "dm-mono-latin-500-normal"]) {
+      for (const font of [
+        "cormorant-garamond-latin-400-normal",
+        "dm-mono-latin-400-normal",
+        "dm-mono-latin-500-normal",
+        "ibm-plex-sans-latin-400-normal",
+        "ibm-plex-sans-latin-500-normal",
+        "ibm-plex-sans-latin-600-normal",
+      ]) {
         head.push([
           "link",
           { rel: "preload", href: `${base}assets/fonts/${font}.woff2`, as: "font", type: "font/woff2", crossorigin: "" },
