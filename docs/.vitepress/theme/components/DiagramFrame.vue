@@ -203,11 +203,18 @@ function closeExpanded() {
 
 <style scoped>
 .kite-diagram-frame {
-  margin: 16px 0 28px;
+  margin: 16px 0 30px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--vp-c-bg-soft);
+  box-shadow: 0 1px 2px rgba(23, 32, 43, 0.04);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.kite-diagram-frame:hover {
+  border-color: var(--vp-c-brand-1);
+  box-shadow: 0 10px 30px rgba(23, 105, 224, 0.07);
 }
 
 .kite-diagram-bar {
@@ -217,16 +224,28 @@ function closeExpanded() {
   gap: 16px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--vp-c-divider);
+  background: linear-gradient(180deg, var(--vp-c-bg-alt), transparent);
 }
 
 .kite-diagram-title {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  padding-left: 11px;
   color: var(--vp-c-text-1);
   font-size: 13px;
   font-weight: 600;
+}
+
+.kite-diagram-title::before {
+  position: absolute;
+  inset: 4px auto 4px 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--vp-c-brand-1);
+  content: "";
 }
 
 .kite-diagram-title small {
@@ -321,6 +340,11 @@ function closeExpanded() {
 }
 
 @media (max-width: 640px) {
+  .kite-diagram-frame {
+    margin: 12px 0 24px;
+    border-radius: 10px;
+  }
+
   .kite-diagram-bar {
     align-items: flex-start;
     flex-direction: column;

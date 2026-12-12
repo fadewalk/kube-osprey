@@ -1,4 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
-  <circle cx="256" cy="256" r="248" fill="#0A3BB2"/>
-  <path fill="#FFFFFF" d="M 22 160 C 96 158 172 186 214 218 C 224 226 230 230 236 226 C 242 216 248 210 256 210 C 264 210 270 216 276 226 C 282 230 288 226 298 218 C 340 186 416 158 490 160 C 478 216 424 264 330 296 C 308 304 298 312 290 326 C 284 344 280 366 276 392 C 292 386 310 386 326 398 C 314 426 290 446 256 452 C 222 446 198 426 186 398 C 202 386 220 386 236 392 C 232 366 228 344 222 326 C 214 312 204 304 182 296 C 88 264 34 216 22 160 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" role="img" aria-label="KubeOsprey">
+  <defs>
+    <linearGradient id="kubeOspreyBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071a2e"/>
+      <stop offset=".52" stop-color="#0b3f83"/>
+      <stop offset="1" stop-color="#0f61c9"/>
+    </linearGradient>
+    <linearGradient id="kubeOspreySheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".10"/>
+      <stop offset=".55" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#kubeOspreyBg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#kubeOspreySheen)"/>
+  <rect x="10" y="10" width="492" height="492" rx="116" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="4"/>
+  <circle cx="256" cy="256" r="164" fill="none" stroke="#ffffff" stroke-opacity=".17" stroke-width="10"/>
+  <g transform="translate(12 4)">
+    <path fill="#ffffff" d="M112 94h60c8 0 14 6 14 14v84l92-82c5-5 13-4 18 2l20 23c4 5 4 12-1 17l-76 68 80 74c5 5 5 12 1 17l-21 22c-5 5-12 5-17 1l-96-88v80c0 8-6 14-14 14h-60c-8 0-14-6-14-14V108c0-8 6-14 14-14z"/>
+  </g>
 </svg>

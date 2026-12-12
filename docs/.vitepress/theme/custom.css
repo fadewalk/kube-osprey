@@ -361,7 +361,7 @@
   }
 
   .Layout .VPDoc .aside {
-    flex: 0 0 208px;
+    flex: 0 0 224px;
     padding-left: 0;
   }
 
@@ -369,7 +369,7 @@
     top: calc(var(--vp-nav-height) + 20px);
     border-left: 1px solid var(--vp-c-divider);
     padding: 12px 0 32px 14px;
-    width: 208px;
+    width: 224px;
     height: calc(100dvh - var(--vp-nav-height) - 20px);
   }
 
@@ -428,4 +428,227 @@
     gap: 6px;
     font-size: 12px;
   }
+}
+
+/* Architecture page: editorial sectioning and a compact diagram map. */
+.arch-summary {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 24px 0 6px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--vp-c-bg-alt);
+}
+
+.arch-summary > div {
+  flex: 1 1 25%;
+  padding: 13px 16px 12px;
+  border-left: 1px solid var(--vp-c-divider);
+}
+
+.arch-summary > div:first-child {
+  border-left: 0;
+}
+
+.arch-summary strong {
+  display: block;
+  color: var(--vp-c-brand-1);
+  font-family: var(--vp-font-family-mono);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.arch-summary span {
+  display: block;
+  margin-top: 5px;
+  color: var(--vp-c-text-3);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.arch-map {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 10px;
+}
+
+.arch-map__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 15px 18px 14px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--vp-c-bg-alt), var(--vp-c-bg));
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.arch-map__card::before {
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--vp-c-brand-1);
+  opacity: 0.45;
+  content: "";
+}
+
+.arch-map__card:hover {
+  border-color: var(--vp-c-brand-1);
+  box-shadow: 0 8px 24px rgba(23, 105, 224, 0.08);
+  transform: translateY(-2px);
+}
+
+.arch-map__no {
+  color: var(--vp-c-brand-1);
+  font-family: var(--vp-font-family-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+}
+
+.arch-map__title {
+  margin-top: 4px;
+  color: var(--vp-c-text-1);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.arch-map__title:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.arch-map__card p {
+  flex: 1;
+  margin: 5px 0 10px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.arch-map__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.arch-map__links a {
+  padding: 2px 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-2);
+  font-size: 11px;
+  line-height: 18px;
+  text-decoration: none;
+}
+
+.arch-map__links a:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.arch-page h2 {
+  margin: 54px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-brand-1);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.arch-page h2 + p {
+  margin: 7px 0 16px;
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  line-height: 25px;
+}
+
+.arch-page h3 {
+  margin-top: 30px;
+  font-size: 20px;
+}
+
+.arch-source-table {
+  margin: 14px 0 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.arch-source-table table {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.arch-source-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--vp-c-bg-alt);
+}
+
+.arch-source-table td:first-child {
+  min-width: 150px;
+  color: var(--vp-c-text-1);
+  font-weight: 500;
+}
+
+@media (max-width: 767px) {
+  .arch-summary > div {
+    flex-basis: 50%;
+    border-top: 1px solid var(--vp-c-divider);
+  }
+
+  .arch-summary > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .arch-summary > div:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .arch-map {
+    grid-template-columns: 1fr;
+  }
+
+  .arch-map__card:hover {
+    transform: none;
+  }
+
+  .arch-page h2 {
+    margin-top: 40px;
+  }
+
+  .arch-source-table {
+    margin-top: 10px;
+  }
+}
+
+.arch-map__eyebrow {
+  margin: 26px 0 0;
+  color: var(--vp-c-text-3);
+  font-family: var(--vp-font-family-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+/* Long module names should wrap instead of disappearing behind an ellipsis. */
+.arch-page .VPDocAsideOutline .outline-link {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.5;
 }

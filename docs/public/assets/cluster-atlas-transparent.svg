@@ -4,12 +4,33 @@
       <stop offset="0" stop-color="#1769e0" stop-opacity="0.55"/>
       <stop offset="1" stop-color="#1769e0" stop-opacity="0.12"/>
     </linearGradient>
+    <linearGradient id="heroMarkBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071a2e"/>
+      <stop offset=".52" stop-color="#0b3f83"/>
+      <stop offset="1" stop-color="#0f61c9"/>
+    </linearGradient>
+    <linearGradient id="heroMarkSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".10"/>
+      <stop offset=".55" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="heroGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#1769e0" stop-opacity=".16"/>
+      <stop offset=".62" stop-color="#1769e0" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#1769e0" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="heroMarkShadow" x="-35%" y="-35%" width="170%" height="180%">
+      <feDropShadow dx="0" dy="18" stdDeviation="28" flood-color="#0b3f83" flood-opacity=".20"/>
+    </filter>
   </defs>
+
+  <circle cx="627" cy="627" r="356" fill="url(#heroGlow)"/>
+
   <g fill="none" stroke="url(#ringFade)">
     <ellipse cx="627" cy="627" rx="560" ry="225" transform="rotate(-18 627 627)" stroke-width="1.5"/>
     <ellipse cx="627" cy="627" rx="470" ry="330" transform="rotate(22 627 627)" stroke-width="1.5"/>
     <ellipse cx="627" cy="627" rx="330" ry="452" transform="rotate(-8 627 627)" stroke-width="1.5"/>
   </g>
+
   <g>
     <circle cx="180" cy="770" r="10" fill="#1769e0" opacity="0.8"/>
     <circle cx="1080" cy="420" r="8" fill="#1769e0" opacity="0.55"/>
@@ -19,15 +40,21 @@
     <rect x="1010" y="820" width="26" height="26" rx="4" fill="none" stroke="#1769e0" stroke-opacity="0.5" stroke-width="2"/>
     <rect x="240" y="540" width="20" height="20" rx="4" fill="none" stroke="#1769e0" stroke-opacity="0.4" stroke-width="2"/>
   </g>
+
   <g font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="26" letter-spacing="6" fill="#6d8fd1" opacity="0.75">
     <text x="150" y="960">NODES</text>
     <text x="990" y="250">PODS</text>
     <text x="120" y="300">SERVICES</text>
     <text x="900" y="1090">CLUSTERS</text>
   </g>
-  <g transform="translate(407 407) scale(0.86)">
-    <circle cx="256" cy="256" r="252" fill="#0A3BB2"/>
-    <circle cx="256" cy="256" r="252" fill="none" stroke="#1769e0" stroke-opacity="0.6" stroke-width="6"/>
-    <path fill="#FFFFFF" d="M 22 160 C 96 158 172 186 214 218 C 224 226 230 230 236 226 C 242 216 248 210 256 210 C 264 210 270 216 276 226 C 282 230 288 226 298 218 C 340 186 416 158 490 160 C 478 216 424 264 330 296 C 308 304 298 312 290 326 C 284 344 280 366 276 392 C 292 386 310 386 326 398 C 314 426 290 446 256 452 C 222 446 198 426 186 398 C 202 386 220 386 236 392 C 232 366 228 344 222 326 C 214 312 204 304 182 296 C 88 264 34 216 22 160 Z"/>
+
+  <g transform="translate(371 371)" filter="url(#heroMarkShadow)">
+    <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#heroMarkBg)"/>
+    <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#heroMarkSheen)"/>
+    <rect x="10" y="10" width="492" height="492" rx="116" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="4"/>
+    <circle cx="256" cy="256" r="164" fill="none" stroke="#ffffff" stroke-opacity=".17" stroke-width="10"/>
+    <g transform="translate(12 4)">
+      <path fill="#ffffff" d="M112 94h60c8 0 14 6 14 14v84l92-82c5-5 13-4 18 2l20 23c4 5 4 12-1 17l-76 68 80 74c5 5 5 12 1 17l-21 22c-5 5-12 5-17 1l-96-88v80c0 8-6 14-14 14h-60c-8 0-14-6-14-14V108c0-8 6-14 14-14z"/>
+    </g>
   </g>
 </svg>
