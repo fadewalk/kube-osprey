@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "MCP 客户端接入与工具调用",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "column_fit": "spread",
+    "viewBox": [
+      900,
+      550
+    ],
+    "output": "kube-osprey-mcp.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "handshake",
+        "label": "接入与限流",
+        "focus": [
+          "client",
+          "endpoint",
+          "tools"
+        ],
+        "note": "默认关闭，开启后每用户 60 次/分。"
+      },
+      {
+        "id": "read",
+        "label": "只读工具",
+        "focus": [
+          "tools",
+          "kube"
+        ],
+        "note": "只读工具按调用者 RBAC 逐次授权。"
+      },
+      {
+        "id": "plan",
+        "label": "计划工具",
+        "focus": [
+          "tools",
+          "plan",
+          "kube"
+        ],
+        "note": "写操作只能创建计划，apply 需要一次性 token。"
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "MCP 客户端",
+      "sublabel": "Claude Code / Cursor"
+    },
+    {
+      "id": "endpoint",
+      "type": "security",
+      "label": "MCP 端点",
+      "sublabel": "/api/v1/mcp · RequireAuth",
+      "sources": [
+        {
+          "path": "routes.go",
+          "line": 194,
+          "end_line": 196
+        },
+        {
+          "path": "pkg/mcpserver/server.go",
+          "line": 60,
+          "end_line": 87
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "工具分发",
+      "sublabel": "pkg/mcpserver · 只读 + 计划",
+      "sources": [
+        {
+          "path": "pkg/mcpserver/tools.go",
+          "line": 71,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "type": "security",
+      "label": "变更计划",
+      "sublabel": "pkg/changeplan",
+      "sources": [
+        {
+          "path": "pkg/mcpserver/plan_tools.go",
+          "line": 16,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "目标集群",
+      "sources": [
+        {
+          "path": "pkg/ai/tool_authorization.go",
+          "line": 206,
+          "end_line": 240
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 240,
+      "label": "接入"
+    },
+    {
+      "from": 245,
+      "to": 329,
+      "label": "只读工具"
+    },
+    {
+      "from": 337,
+      "to": 450,
+      "label": "计划工具"
+    }
+  ],
+  "messages": [
+    {
+      "id": "connect",
+      "from": "client",
+      "to": "endpoint",
+      "y": 165,
+      "label": "POST /api/v1/mcp",
+      "variant": "emphasis"
+    },
+    {
+      "id": "auth",
+      "from": "endpoint",
+      "to": "client",
+      "y": 193,
+      "label": "401 / 403 / 429（限流）",
+      "variant": "security"
+    },
+    {
+      "id": "list",
+      "from": "client",
+      "to": "endpoint",
+      "y": 221,
+      "label": "initialize / tools/list"
+    },
+    {
+      "id": "dispatch",
+      "from": "endpoint",
+      "to": "tools",
+      "y": 249,
+      "label": "dispatchTool"
+    },
+    {
+      "id": "read",
+      "from": "tools",
+      "to": "kube",
+      "y": 277,
+      "label": "get / list / logs / metrics"
+    },
+    {
+      "id": "read-result",
+      "from": "kube",
+      "to": "tools",
+      "y": 305,
+      "label": "结果",
+      "variant": "return"
+    },
+    {
+      "id": "plan-create",
+      "from": "tools",
+      "to": "plan",
+      "y": 333,
+      "label": "create / append / finalize",
+      "variant": "security"
+    },
+    {
+      "id": "plan-token",
+      "from": "plan",
+      "to": "tools",
+      "y": 361,
+      "label": "plan_id + approval_token",
+      "variant": "return"
+    },
+    {
+      "id": "plan-apply",
+      "from": "tools",
+      "to": "plan",
+      "y": 389,
+      "label": "apply_change_plan",
+      "variant": "security"
+    },
+    {
+      "id": "apply-kube",
+      "from": "plan",
+      "to": "kube",
+      "y": 417,
+      "label": "执行步骤",
+      "variant": "emphasis"
+    },
+    {
+      "id": "result",
+      "from": "endpoint",
+      "to": "client",
+      "y": 445,
+      "label": "JSON-RPC result",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "client",
+      "from": 160,
+      "to": 450,
+      "type": "external"
+    },
+    {
+      "participant": "endpoint",
+      "from": 162,
+      "to": 450,
+      "type": "security"
+    },
+    {
+      "participant": "tools",
+      "from": 246,
+      "to": 400,
+      "type": "backend"
+    },
+    {
+      "participant": "plan",
+      "from": 329,
+      "to": 400,
+      "type": "security"
+    },
+    {
+      "participant": "kube",
+      "from": 274,
+      "to": 312,
+      "type": "cloud"
+    },
+    {
+      "participant": "kube",
+      "from": 414,
+      "to": 450,
+      "type": "cloud"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "接入边界",
+      "items": [
+        "端点默认关闭，需在通用设置里打开 MCP",
+        "沿用 KubeOsprey 登录态，按用户 ID 做滑动窗口限流",
+        "限流默认 60 次/分，可在设置中调整"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "工具面",
+      "items": [
+        "只读：资源、工作负载、事件、日志、节点/Pod 指标、Prometheus 查询",
+        "计划：create / append / finalize / status / apply",
+        "每个工具声明所需权限，分发前按调用者 RBAC 逐项校验"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "写操作",
+      "items": [
+        "MCP 没有直接写工具，只能把变更追加到计划",
+        "approval_token 只在 create 时返回一次，apply 时消费",
+        "工具调用成功或失败都写审计日志"
+      ]
+    }
+  ]
+}

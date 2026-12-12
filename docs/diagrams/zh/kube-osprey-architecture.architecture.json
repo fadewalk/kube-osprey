@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/fadewalk/kube-osprey.git",
       "provider": "github",
-      "revision": "1a046fa2c8e5db6a2b6563283f3bebf3bb78c730"
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
     },
     "views": [
       {
@@ -51,6 +51,20 @@
           "db"
         ],
         "note": "三种接入模式、每分钟同步、指标查询与 informer 缓存。"
+      },
+      {
+        "id": "platform",
+        "label": "平台与通知",
+        "focus": [
+          "plugins",
+          "scheduler",
+          "notify",
+          "audit",
+          "db",
+          "spa",
+          "clustermgr"
+        ],
+        "note": "插件运行时、任务调度、通知轮询与操作审计。"
       }
     ]
   },
@@ -115,6 +129,13 @@
       "size": [
         145,
         60
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-request-sequence.html",
+          "label": "请求处理序列",
+          "diagram_type": "sequence"
+        }
       ]
     },
     {
@@ -166,6 +187,13 @@
       "size": [
         190,
         74
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-auth.html",
+          "label": "认证与权限判定",
+          "diagram_type": "sequence"
+        }
       ]
     },
     {
@@ -191,6 +219,23 @@
       "size": [
         165,
         64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-resource-write.html",
+          "label": "资源写路径",
+          "diagram_type": "workflow"
+        },
+        {
+          "href": "kube-osprey-logs-terminal.html",
+          "label": "日志与终端",
+          "diagram_type": "workflow"
+        },
+        {
+          "href": "kube-osprey-resource-sync.html",
+          "label": "资源同步与拓扑",
+          "diagram_type": "dataflow"
+        }
       ]
     },
     {
@@ -217,6 +262,18 @@
       "size": [
         165,
         64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-ai-toolcall.html",
+          "label": "AI 与变更治理",
+          "diagram_type": "sequence"
+        },
+        {
+          "href": "kube-osprey-mcp.html",
+          "label": "MCP 接入",
+          "diagram_type": "sequence"
+        }
       ]
     },
     {
@@ -243,6 +300,13 @@
       "size": [
         165,
         64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-changeplan.html",
+          "label": "变更计划生命周期",
+          "diagram_type": "lifecycle"
+        }
       ]
     },
     {
@@ -269,6 +333,23 @@
       "size": [
         165,
         64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-metrics-dataflow.html",
+          "label": "指标数据流",
+          "diagram_type": "dataflow"
+        },
+        {
+          "href": "kube-osprey-resource-sync.html",
+          "label": "资源同步与拓扑",
+          "diagram_type": "dataflow"
+        },
+        {
+          "href": "kube-osprey-health.html",
+          "label": "集群健康诊断",
+          "diagram_type": "workflow"
+        }
       ]
     },
     {
@@ -295,6 +376,18 @@
       "size": [
         175,
         120
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-cluster-sync.html",
+          "label": "集群同步",
+          "diagram_type": "workflow"
+        },
+        {
+          "href": "kube-osprey-cluster-agent.html",
+          "label": "Cluster Agent 隧道",
+          "diagram_type": "sequence"
+        }
       ]
     },
     {
@@ -363,6 +456,13 @@
       "size": [
         155,
         72
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-cluster-agent.html",
+          "label": "Cluster Agent 隧道",
+          "diagram_type": "sequence"
+        }
       ]
     },
     {
@@ -384,6 +484,13 @@
       "size": [
         155,
         60
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-metrics-dataflow.html",
+          "label": "指标数据流",
+          "diagram_type": "dataflow"
+        }
       ]
     },
     {
@@ -399,20 +506,145 @@
         }
       ],
       "pos": [
-        1130,
+        920,
         20
       ],
       "size": [
         150,
         64
       ]
+    },
+    {
+      "id": "plugins",
+      "type": "frontend",
+      "label": "插件运行时",
+      "sublabel": "pkg/plugins · Module Federation",
+      "sources": [
+        {
+          "path": "pkg/plugins/install.go",
+          "line": 1,
+          "end_line": 80
+        },
+        {
+          "path": "ui/src/plugins"
+        }
+      ],
+      "pos": [
+        200,
+        160
+      ],
+      "size": [
+        165,
+        64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-plugins.html",
+          "label": "插件安装与运行时",
+          "diagram_type": "workflow"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "security",
+      "label": "操作审计",
+      "sublabel": "pkg/audit · 操作日志",
+      "sources": [
+        {
+          "path": "pkg/audit/handler.go",
+          "line": 1,
+          "end_line": 95
+        },
+        {
+          "path": "pkg/middleware/operation_audit.go"
+        }
+      ],
+      "pos": [
+        200,
+        440
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-changeplan.html",
+          "label": "变更计划生命周期",
+          "diagram_type": "lifecycle"
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "type": "messagebus",
+      "label": "通知与告警",
+      "sublabel": "notifypoller · 钉钉/企微/飞书/Slack",
+      "sources": [
+        {
+          "path": "pkg/notify/dispatch.go",
+          "line": 1,
+          "end_line": 106
+        },
+        {
+          "path": "pkg/notify/notify.go"
+        }
+      ],
+      "pos": [
+        680,
+        640
+      ],
+      "size": [
+        175,
+        64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-notification.html",
+          "label": "告警采集与通知",
+          "diagram_type": "workflow"
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "type": "backend",
+      "label": "任务调度",
+      "sublabel": "pkg/scheduler · Helm 自动升级",
+      "sources": [
+        {
+          "path": "pkg/scheduler/scheduler.go",
+          "line": 1,
+          "end_line": 170
+        },
+        {
+          "path": "pkg/scheduler/helmrelease_auto_upgrade.go"
+        }
+      ],
+      "pos": [
+        900,
+        130
+      ],
+      "size": [
+        175,
+        64
+      ],
+      "drilldowns": [
+        {
+          "href": "kube-osprey-helm.html",
+          "label": "Helm 管理与升级",
+          "diagram_type": "workflow"
+        }
+      ]
     }
   ],
   "boundaries": [
     {
       "kind": "region",
-      "label": "KubeOsprey 单二进制（Go）",
+      "label": "KubeOsprey 进程（Go + 内置前端）",
       "wraps": [
+        "spa",
         "gin",
         "guard",
         "resources",
@@ -420,7 +652,11 @@
         "govern",
         "obs",
         "clustermgr",
-        "db"
+        "db",
+        "plugins",
+        "audit",
+        "notify",
+        "scheduler"
       ]
     },
     {
@@ -501,14 +737,12 @@
     {
       "id": "ai-cm",
       "from": "ai",
-      "to": "clustermgr",
-      "label": "工具调用"
+      "to": "clustermgr"
     },
     {
       "id": "govern-cm",
       "from": "govern",
-      "to": "clustermgr",
-      "label": "审批后执行"
+      "to": "clustermgr"
     },
     {
       "id": "obs-cm",
@@ -526,8 +760,7 @@
     {
       "id": "agent-cm",
       "from": "agent",
-      "to": "clustermgr",
-      "label": "注册 + 隧道"
+      "to": "clustermgr"
     },
     {
       "id": "agent-kube",
@@ -547,6 +780,50 @@
       "from": "ai",
       "to": "llm",
       "label": "模型调用"
+    },
+    {
+      "id": "spa-plugins",
+      "from": "spa",
+      "to": "plugins",
+      "label": "加载 remoteEntry",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gin-plugins",
+      "from": "gin",
+      "to": "plugins",
+      "label": "安装 / 启停"
+    },
+    {
+      "id": "gov-notify",
+      "from": "govern",
+      "to": "notify",
+      "label": "计划事件",
+      "variant": "security"
+    },
+    {
+      "id": "notify-cm",
+      "from": "notify",
+      "to": "clustermgr"
+    },
+    {
+      "id": "sched-cm",
+      "from": "scheduler",
+      "to": "clustermgr",
+      "label": "Helm 升级"
+    },
+    {
+      "id": "gin-audit",
+      "from": "gin",
+      "to": "audit",
+      "label": "OperationAudit",
+      "variant": "security"
+    },
+    {
+      "id": "audit-db",
+      "from": "audit",
+      "to": "db",
+      "label": "写日志"
     }
   ],
   "cards": [

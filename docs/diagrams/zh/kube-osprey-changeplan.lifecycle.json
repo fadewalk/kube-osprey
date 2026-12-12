@@ -1,0 +1,325 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "变更计划审批生命周期",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-changeplan.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "happy",
+        "label": "正常审批",
+        "focus": [
+          "created",
+          "pending",
+          "approved",
+          "applying",
+          "applied"
+        ],
+        "note": "AI/MCP 只能起草，人工批准后由创建者身份执行。"
+      },
+      {
+        "id": "exits",
+        "label": "拒绝与过期",
+        "focus": [
+          "pending",
+          "rejected",
+          "expired",
+          "failed"
+        ],
+        "note": "创建者不能自批；待审批 30 分钟后过期。"
+      },
+      {
+        "id": "rollback",
+        "label": "回滚",
+        "focus": [
+          "applied",
+          "rolling_back",
+          "rolled_back",
+          "rollback_failed"
+        ],
+        "note": "按 before 快照逆序还原，失败即停在 ROLLBACK_FAILED。"
+      }
+    ]
+  },
+  "mainPath": [
+    "created",
+    "pending",
+    "approved",
+    "applying",
+    "applied"
+  ],
+  "states": [
+    {
+      "id": "created",
+      "type": "start",
+      "label": "CREATED",
+      "sublabel": "草案",
+      "tag": "append + dry-run",
+      "step": "01",
+      "sources": [
+        {
+          "path": "pkg/model/change_plan.go",
+          "line": 7,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "type": "waiting",
+      "label": "PENDING",
+      "sublabel": "待审批",
+      "tag": "30 分钟 TTL",
+      "step": "02",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 177,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "approved",
+      "type": "decision",
+      "label": "APPROVED",
+      "sublabel": "审批人已签署",
+      "tag": "创建者 ≠ 审批人",
+      "step": "03",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 225,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "applying",
+      "type": "active",
+      "label": "APPLYING",
+      "sublabel": "顺序执行",
+      "tag": "一次性 token 已消费",
+      "step": "04",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 288,
+          "end_line": 317
+        }
+      ]
+    },
+    {
+      "id": "applied",
+      "type": "success",
+      "label": "APPLIED",
+      "sublabel": "全部步骤生效",
+      "tag": "可回滚",
+      "step": "05",
+      "sources": [
+        {
+          "path": "pkg/model/change_plan.go",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "type": "failure",
+      "label": "FAILED",
+      "sublabel": "任一步失败，后续 SKIPPED",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 343,
+          "end_line": 398
+        }
+      ]
+    },
+    {
+      "id": "rejected",
+      "type": "failure",
+      "label": "REJECTED",
+      "sublabel": "审批人拒绝",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 260,
+          "end_line": 286
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "type": "neutral",
+      "label": "EXPIRED",
+      "sublabel": "超过审批窗口",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 219,
+          "end_line": 223
+        }
+      ]
+    },
+    {
+      "id": "rolling_back",
+      "type": "active",
+      "label": "ROLLING_BACK",
+      "sublabel": "按 before 快照逆序还原",
+      "tag": "approve 权限",
+      "sources": [
+        {
+          "path": "pkg/changeplan/rollback.go",
+          "line": 47,
+          "end_line": 109
+        }
+      ]
+    },
+    {
+      "id": "rolled_back",
+      "type": "success",
+      "label": "ROLLED_BACK",
+      "sublabel": "对象恢复到变更前",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/rollback.go",
+          "line": 94,
+          "end_line": 108
+        }
+      ]
+    },
+    {
+      "id": "rollback_failed",
+      "type": "failure",
+      "label": "ROLLBACK_FAILED",
+      "sublabel": "逆序还原中断",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/rollback.go",
+          "line": 85,
+          "end_line": 97
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "created-pending",
+      "from": "created",
+      "to": "pending",
+      "label": "finalize",
+      "variant": "emphasis"
+    },
+    {
+      "id": "created-failed",
+      "from": "created",
+      "to": "failed",
+      "label": "dry-run / 参数校验失败",
+      "variant": "security"
+    },
+    {
+      "id": "pending-approved",
+      "from": "pending",
+      "to": "approved",
+      "label": "approve",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pending-rejected",
+      "from": "pending",
+      "to": "rejected",
+      "label": "reject",
+      "variant": "security"
+    },
+    {
+      "id": "pending-expired",
+      "from": "pending",
+      "to": "expired",
+      "label": "TTL 到期",
+      "variant": "dashed"
+    },
+    {
+      "id": "approved-applying",
+      "from": "approved",
+      "to": "applying",
+      "label": "apply",
+      "variant": "emphasis"
+    },
+    {
+      "id": "applying-applied",
+      "from": "applying",
+      "to": "applied",
+      "label": "全部成功"
+    },
+    {
+      "id": "applying-failed",
+      "from": "applying",
+      "to": "failed",
+      "label": "任一步失败",
+      "variant": "security"
+    },
+    {
+      "id": "applied-rolling",
+      "from": "applied",
+      "to": "rolling_back",
+      "label": "rollback",
+      "variant": "dashed"
+    },
+    {
+      "id": "rolling-rolled",
+      "from": "rolling_back",
+      "to": "rolled_back",
+      "label": "全部还原",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rolling-failed",
+      "from": "rolling_back",
+      "to": "rollback_failed",
+      "label": "还原失败",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "职责分离",
+      "items": [
+        "AI 助手与 MCP 客户端只能创建计划，不能直接写集群",
+        "审批人必须与创建者不同，approve/reject 都在服务端再校验一次",
+        "apply 使用一次性 approval token，与状态 CAS 在同一事务里消费"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "执行语义",
+      "items": [
+        "每个步骤在追加时立即做服务端 dry-run，并保存 before/after 快照",
+        "执行按 seq 升序，首个失败后其余步骤标记 SKIPPED",
+        "执行前重新检查创建者当下的 RBAC，权限变化会阻止执行"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "回滚边界",
+      "items": [
+        "只有 APPLIED 计划可以回滚，回滚需要 approve 权限",
+        "create→delete，delete→recreate，update→restore before 快照",
+        "回滚失败停在 ROLLBACK_FAILED，不会假装恢复到变更前"
+      ]
+    }
+  ]
+}

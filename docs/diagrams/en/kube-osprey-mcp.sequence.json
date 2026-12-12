@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "MCP client access and tool calls",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "column_fit": "spread",
+    "viewBox": [
+      900,
+      550
+    ],
+    "output": "kube-osprey-mcp.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "handshake",
+        "label": "Access and rate limiting",
+        "focus": [
+          "client",
+          "endpoint",
+          "tools"
+        ],
+        "note": "Off by default; when enabled, 60 requests/min per user."
+      },
+      {
+        "id": "read",
+        "label": "Read-only tools",
+        "focus": [
+          "tools",
+          "kube"
+        ],
+        "note": "Read tools are authorized per call against the caller RBAC."
+      },
+      {
+        "id": "plan",
+        "label": "Plan tools",
+        "focus": [
+          "tools",
+          "plan",
+          "kube"
+        ],
+        "note": "Writes can only create plans; apply needs a one-time token."
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "MCP client",
+      "sublabel": "Claude Code / Cursor"
+    },
+    {
+      "id": "endpoint",
+      "type": "security",
+      "label": "MCP endpoint",
+      "sublabel": "/api/v1/mcp · RequireAuth",
+      "sources": [
+        {
+          "path": "routes.go",
+          "line": 194,
+          "end_line": 196
+        },
+        {
+          "path": "pkg/mcpserver/server.go",
+          "line": 60,
+          "end_line": 87
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "Tool dispatch",
+      "sublabel": "pkg/mcpserver · read + plan",
+      "sources": [
+        {
+          "path": "pkg/mcpserver/tools.go",
+          "line": 71,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "type": "security",
+      "label": "Change plan",
+      "sublabel": "pkg/changeplan",
+      "sources": [
+        {
+          "path": "pkg/mcpserver/plan_tools.go",
+          "line": 16,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "Target cluster",
+      "sources": [
+        {
+          "path": "pkg/ai/tool_authorization.go",
+          "line": 206,
+          "end_line": 240
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 240,
+      "label": "Access"
+    },
+    {
+      "from": 245,
+      "to": 329,
+      "label": "Read-only tools"
+    },
+    {
+      "from": 337,
+      "to": 450,
+      "label": "Plan tools"
+    }
+  ],
+  "messages": [
+    {
+      "id": "connect",
+      "from": "client",
+      "to": "endpoint",
+      "y": 165,
+      "label": "POST /api/v1/mcp",
+      "variant": "emphasis"
+    },
+    {
+      "id": "auth",
+      "from": "endpoint",
+      "to": "client",
+      "y": 193,
+      "label": "401 / 403 / 429 (rate limit)",
+      "variant": "security"
+    },
+    {
+      "id": "list",
+      "from": "client",
+      "to": "endpoint",
+      "y": 221,
+      "label": "initialize / tools/list"
+    },
+    {
+      "id": "dispatch",
+      "from": "endpoint",
+      "to": "tools",
+      "y": 249,
+      "label": "dispatchTool"
+    },
+    {
+      "id": "read",
+      "from": "tools",
+      "to": "kube",
+      "y": 277,
+      "label": "get / list / logs / metrics"
+    },
+    {
+      "id": "read-result",
+      "from": "kube",
+      "to": "tools",
+      "y": 305,
+      "label": "Result",
+      "variant": "return"
+    },
+    {
+      "id": "plan-create",
+      "from": "tools",
+      "to": "plan",
+      "y": 333,
+      "label": "create / append / finalize",
+      "variant": "security"
+    },
+    {
+      "id": "plan-token",
+      "from": "plan",
+      "to": "tools",
+      "y": 361,
+      "label": "plan_id + approval_token",
+      "variant": "return"
+    },
+    {
+      "id": "plan-apply",
+      "from": "tools",
+      "to": "plan",
+      "y": 389,
+      "label": "apply_change_plan",
+      "variant": "security"
+    },
+    {
+      "id": "apply-kube",
+      "from": "plan",
+      "to": "kube",
+      "y": 417,
+      "label": "Execute steps",
+      "variant": "emphasis"
+    },
+    {
+      "id": "result",
+      "from": "endpoint",
+      "to": "client",
+      "y": 445,
+      "label": "JSON-RPC result",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "client",
+      "from": 160,
+      "to": 450,
+      "type": "external"
+    },
+    {
+      "participant": "endpoint",
+      "from": 162,
+      "to": 450,
+      "type": "security"
+    },
+    {
+      "participant": "tools",
+      "from": 246,
+      "to": 400,
+      "type": "backend"
+    },
+    {
+      "participant": "plan",
+      "from": 329,
+      "to": 400,
+      "type": "security"
+    },
+    {
+      "participant": "kube",
+      "from": 274,
+      "to": 312,
+      "type": "cloud"
+    },
+    {
+      "participant": "kube",
+      "from": 414,
+      "to": 450,
+      "type": "cloud"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Access boundary",
+      "items": [
+        "The endpoint is off by default; enable MCP in general settings",
+        "Reuses the KubeOsprey session and rate-limits per user ID with a sliding window",
+        "Default limit is 60 req/min and is configurable"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Tool surface",
+      "items": [
+        "Read: resources, workloads, events, logs, node/Pod metrics, Prometheus queries",
+        "Plan: create / append / finalize / status / apply",
+        "Every tool declares its permission; dispatch checks the caller RBAC item by item"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Writes",
+      "items": [
+        "MCP has no direct write tool; changes can only be appended to a plan",
+        "approval_token is returned once at create and consumed at apply",
+        "Tool calls are audited on success and failure"
+      ]
+    }
+  ]
+}

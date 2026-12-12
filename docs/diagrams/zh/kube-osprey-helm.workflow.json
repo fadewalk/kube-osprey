@@ -1,0 +1,341 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Helm 管理与自动升级",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-helm.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "manual",
+        "label": "手动发布",
+        "focus": [
+          "helmui",
+          "handler",
+          "helmutil",
+          "kube"
+        ],
+        "note": "安装、升级、回滚都经 helmutil 的 action.Configuration。"
+      },
+      {
+        "id": "auto",
+        "label": "自动升级",
+        "focus": [
+          "autoui",
+          "task",
+          "scheduler",
+          "helmutil"
+        ],
+        "note": "ScheduledTask 到期后比较 Chart 版本，只升不降。"
+      },
+      {
+        "id": "history",
+        "label": "版本与失败",
+        "focus": [
+          "helmutil",
+          "release",
+          "history"
+        ],
+        "note": "Helm release secret 保留版本，KubeOsprey 另记操作历史。"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "Helm 界面"
+    },
+    {
+      "id": "server",
+      "label": "服务端"
+    },
+    {
+      "id": "source",
+      "label": "Chart 来源"
+    },
+    {
+      "id": "sched",
+      "label": "调度"
+    },
+    {
+      "id": "cluster",
+      "label": "目标集群"
+    },
+    {
+      "id": "store",
+      "label": "持久化"
+    }
+  ],
+  "phases": [
+    {
+      "id": "config",
+      "label": "配置",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "run",
+      "label": "执行",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "record",
+      "label": "落库",
+      "fromCol": 3,
+      "toCol": 3
+    }
+  ],
+  "mainPath": [
+    "helmui",
+    "handler",
+    "helmutil",
+    "kube"
+  ],
+  "nodes": [
+    {
+      "id": "helmui",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "Helm 管理",
+      "sublabel": "仓库 / Chart / Release",
+      "sources": [
+        {
+          "path": "ui/src/pages/helmrelease-list-page.tsx"
+        }
+      ]
+    },
+    {
+      "id": "autoui",
+      "lane": "ui",
+      "col": 1,
+      "type": "frontend",
+      "label": "自动升级配置",
+      "sublabel": "间隔 / 时间点 / 失败回滚",
+      "sources": [
+        {
+          "path": "ui/src/pages/helmrelease-auto-upgrade-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "server",
+      "col": 1,
+      "type": "backend",
+      "label": "HelmHandler",
+      "sublabel": "pkg/helm · values / release",
+      "sources": [
+        {
+          "path": "pkg/helm/handler.go",
+          "line": 1,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "lane": "source",
+      "col": 0,
+      "type": "external",
+      "label": "Chart 仓库",
+      "sublabel": "HTTP index / OCI / Artifact Hub",
+      "sources": [
+        {
+          "path": "pkg/helmutil/catalog.go",
+          "line": 16,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "helmutil",
+      "lane": "server",
+      "col": 2,
+      "type": "backend",
+      "label": "helmutil",
+      "sublabel": "Install / Upgrade / Rollback",
+      "sources": [
+        {
+          "path": "pkg/helmutil/release_action.go",
+          "line": 75,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "lane": "sched",
+      "col": 1,
+      "type": "backend",
+      "label": "Scheduler",
+      "sublabel": "每分钟扫描 · 10 分钟锁",
+      "sources": [
+        {
+          "path": "pkg/scheduler/scheduler.go",
+          "line": 14,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "task",
+      "lane": "store",
+      "col": 1,
+      "type": "database",
+      "label": "scheduled_tasks",
+      "sublabel": "helm_release_auto_upgrade",
+      "sources": [
+        {
+          "path": "pkg/model/scheduled_task.go",
+          "line": 10,
+          "end_line": 29
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "lane": "cluster",
+      "col": 3,
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "apply / delete / rollback",
+      "sources": [
+        {
+          "path": "pkg/helmutil/action_config.go",
+          "line": 26,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "lane": "store",
+      "col": 3,
+      "type": "database",
+      "label": "Helm Release Secret",
+      "sublabel": "sh.helm.release.v1.*",
+      "sources": [
+        {
+          "path": "pkg/helmutil/action_config.go",
+          "line": 35,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "lane": "store",
+      "col": 2,
+      "type": "database",
+      "label": "release history",
+      "sublabel": "操作者 / 前后版本 / 结果",
+      "sources": [
+        {
+          "path": "pkg/helmutil/history.go",
+          "line": 10,
+          "end_line": 43
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ui-handler",
+      "from": "helmui",
+      "to": "handler",
+      "label": "安装 / 升级 / 回滚",
+      "variant": "emphasis"
+    },
+    {
+      "id": "handler-catalog",
+      "from": "handler",
+      "to": "catalog",
+      "label": "拉取 index / chart"
+    },
+    {
+      "id": "handler-helmutil",
+      "from": "handler",
+      "to": "helmutil",
+      "label": "执行 Helm action"
+    },
+    {
+      "id": "helmutil-kube",
+      "from": "helmutil",
+      "to": "kube",
+      "label": "apply manifests",
+      "variant": "emphasis"
+    },
+    {
+      "id": "kube-release",
+      "from": "kube",
+      "to": "release",
+      "label": "写 release 记录"
+    },
+    {
+      "id": "helmutil-history",
+      "from": "helmutil",
+      "to": "history",
+      "label": "记录版本与结果",
+      "variant": "dashed"
+    },
+    {
+      "id": "autoui-task",
+      "from": "autoui",
+      "to": "task",
+      "label": "保存调度"
+    },
+    {
+      "id": "scheduler-task",
+      "from": "scheduler",
+      "to": "task",
+      "label": "取到期任务",
+      "variant": "dashed"
+    },
+    {
+      "id": "task-helmutil",
+      "from": "task",
+      "to": "helmutil",
+      "label": "auto upgrade",
+      "variant": "emphasis",
+      "toSide": "bottom"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Chart 来源",
+      "items": [
+        "支持经典 HTTP 仓库、OCI 仓库与 Artifact Hub 索引",
+        "安装前解析 values schema，升级默认 reset-then-reuse-values",
+        "Chart 版本比较只允许更高版本，不自动降级"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "自动升级",
+      "items": [
+        "任务写入 scheduled_tasks，支持 interval 与每日时间点",
+        "调度器每分钟取到期任务，10 分钟锁避免并发执行",
+        "失败可按配置自动回滚到上一个 release，并记录 lastError"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "发布记录",
+      "items": [
+        "Helm 自身把 release 版本写在 Secret 里",
+        "KubeOsprey 另记操作者、来源 manual/auto、前后版本与错误",
+        "回滚复用 Helm rollback，不重建 release"
+      ]
+    }
+  ]
+}

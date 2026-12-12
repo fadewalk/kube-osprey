@@ -1,0 +1,224 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Cluster health diagnostics",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-health.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "checks",
+        "label": "Four checks",
+        "focus": [
+          "handler",
+          "checks",
+          "kube"
+        ],
+        "note": "Node, Pod, PVC, and control-plane checks run in parallel"
+      },
+      {
+        "id": "usage",
+        "label": "Usage Top",
+        "focus": [
+          "checks",
+          "prom"
+        ],
+        "note": "Top nodes and Pods are queried only when Prometheus is available"
+      },
+      {
+        "id": "score",
+        "label": "Score",
+        "focus": [
+          "handler",
+          "healthui"
+        ],
+        "note": "critical/warning deduct points and return stable check IDs for UI localization."
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "Health page"
+    },
+    {
+      "id": "server",
+      "label": "Server"
+    },
+    {
+      "id": "cluster",
+      "label": "Target cluster"
+    },
+    {
+      "id": "metrics",
+      "label": "Metrics source"
+    }
+  ],
+  "phases": [
+    {
+      "id": "request",
+      "label": "Request",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "check",
+      "label": "Parallel checks",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "emphasis"
+    }
+  ],
+  "mainPath": [
+    "healthui",
+    "handler",
+    "checks",
+    "kube"
+  ],
+  "nodes": [
+    {
+      "id": "healthui",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "Health page",
+      "sublabel": "score / risks / Top lists",
+      "sources": [
+        {
+          "path": "ui/src/pages/health-diagnostics-page.tsx"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "server",
+      "col": 1,
+      "type": "backend",
+      "label": "GetHealthReport",
+      "sublabel": "pkg/system · /overview/health-report",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 61,
+          "end_line": 135
+        }
+      ]
+    },
+    {
+      "id": "checks",
+      "lane": "server",
+      "col": 2,
+      "type": "backend",
+      "label": "errgroup parallel checks",
+      "sublabel": "node · pod · pvc · control-plane",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 76,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "lane": "cluster",
+      "col": 2,
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "List / get nodes and workloads",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 150,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "prom",
+      "lane": "metrics",
+      "col": 1,
+      "type": "external",
+      "label": "Prometheus",
+      "sublabel": "topk CPU / memory · 15s timeout",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 94,
+          "end_line": 110
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ui-handler",
+      "from": "healthui",
+      "to": "handler",
+      "label": "GET /overview/health-report",
+      "variant": "emphasis"
+    },
+    {
+      "id": "handler-checks",
+      "from": "handler",
+      "to": "checks",
+      "label": "Start four goroutines"
+    },
+    {
+      "id": "checks-kube",
+      "from": "checks",
+      "to": "kube",
+      "label": "list / get resources"
+    },
+    {
+      "id": "checks-prom",
+      "from": "checks",
+      "to": "prom",
+      "label": "Top usage query",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-ui",
+      "from": "handler",
+      "to": "healthui",
+      "label": "score + checks + topLists",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Checks",
+      "items": [
+        "Node: NotReady, MemoryPressure, DiskPressure, PIDPressure, kubelet drift",
+        "Workloads: not Running/Ready, restarts, failed Jobs, insufficient replicas",
+        "Storage: PVC Pending, Lost, near capacity",
+        "Control plane: ready replicas of apiserver/controller-manager/scheduler/etcd"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Scoring and output",
+      "items": [
+        "critical and warning deduct points, info does not, floor at 0",
+        "Check IDs are stable; the UI localizes text and advice by ID",
+        "Returns counts and sample object names, never full objects"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Prometheus boundary",
+      "items": [
+        "Without Prometheus, only prometheus_not_configured is set; other checks still run",
+        "A failed query sets prometheus_unavailable and leaves Top lists empty",
+        "Each query times out at 15s and does not block the four base checks"
+      ]
+    }
+  ]
+}

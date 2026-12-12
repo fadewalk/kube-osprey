@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Authentication, identity, and authorization",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "column_fit": "spread",
+    "viewBox": [
+      1085,
+      695
+    ],
+    "output": "kube-osprey-auth.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "login",
+        "label": "Login and identity sources",
+        "focus": [
+          "user",
+          "gin",
+          "idp"
+        ],
+        "note": "Local password, LDAP, OAuth/OIDC, and Passkey; TOTP can layer on password login."
+      },
+      {
+        "id": "session",
+        "label": "Session and tokens",
+        "focus": [
+          "gin",
+          "session",
+          "rbac"
+        ],
+        "note": "A successful login issues an HttpOnly cookie; later requests validate JWT or API key."
+      },
+      {
+        "id": "request",
+        "label": "Authorization and audit",
+        "focus": [
+          "user",
+          "gin",
+          "rbac",
+          "audit"
+        ],
+        "note": "RBAC is evaluated per request; operations are written to operation_logs."
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "User",
+      "sublabel": "Browser / API client"
+    },
+    {
+      "id": "gin",
+      "type": "backend",
+      "label": "Auth routes",
+      "sublabel": "pkg/auth · /api/auth",
+      "sources": [
+        {
+          "path": "routes.go",
+          "line": 71,
+          "end_line": 82
+        }
+      ]
+    },
+    {
+      "id": "idp",
+      "type": "security",
+      "label": "Identity + MFA",
+      "sublabel": "Password / LDAP / OAuth / keys",
+      "sources": [
+        {
+          "path": "pkg/auth/login_handler.go",
+          "line": 50,
+          "end_line": 197
+        },
+        {
+          "path": "pkg/auth/oauth_manager.go",
+          "line": 78,
+          "end_line": 130
+        },
+        {
+          "path": "pkg/mfa/totp.go",
+          "line": 19,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "rbac",
+      "type": "security",
+      "label": "RBAC decision",
+      "sublabel": "pkg/rbac · pkg/middleware",
+      "sources": [
+        {
+          "path": "pkg/rbac/manager.go"
+        },
+        {
+          "path": "pkg/middleware/rbac.go",
+          "line": 15,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "type": "backend",
+      "label": "Session and JWT",
+      "sublabel": "auth_token / API key",
+      "sources": [
+        {
+          "path": "pkg/auth/middleware.go",
+          "line": 54,
+          "end_line": 120
+        },
+        {
+          "path": "pkg/auth/oauth_manager.go",
+          "line": 78,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "database",
+      "label": "Audit and users",
+      "sublabel": "operation_logs · users",
+      "sources": [
+        {
+          "path": "pkg/middleware/operation_audit.go",
+          "line": 172
+        },
+        {
+          "path": "pkg/model/operation_log.go",
+          "line": 13,
+          "end_line": 33
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 320,
+      "label": "Login and identity verification"
+    },
+    {
+      "from": 330,
+      "to": 420,
+      "label": "Session issue"
+    },
+    {
+      "from": 430,
+      "to": 545,
+      "label": "Per-request authorization and audit"
+    }
+  ],
+  "messages": [
+    {
+      "id": "enter",
+      "from": "user",
+      "to": "gin",
+      "y": 165,
+      "label": "Submit credentials / SSO / Passkey",
+      "variant": "emphasis"
+    },
+    {
+      "id": "verify",
+      "from": "gin",
+      "to": "idp",
+      "y": 193,
+      "label": "Password / LDAP bind / OAuth code / WebAuthn",
+      "variant": "security",
+      "note": "When MFA is on for password login, verify a 6-digit TOTP"
+    },
+    {
+      "id": "identity",
+      "from": "idp",
+      "to": "gin",
+      "y": 255,
+      "label": "Identity + external groups / mfa_required",
+      "variant": "return"
+    },
+    {
+      "id": "roles",
+      "from": "gin",
+      "to": "rbac",
+      "y": 283,
+      "label": "GetUserRoles(user)"
+    },
+    {
+      "id": "roles-result",
+      "from": "rbac",
+      "to": "gin",
+      "y": 311,
+      "label": "Role list (empty means deny)",
+      "variant": "return"
+    },
+    {
+      "id": "issue",
+      "from": "gin",
+      "to": "session",
+      "y": 339,
+      "label": "GenerateJWT + Set-Cookie",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cookie",
+      "from": "session",
+      "to": "user",
+      "y": 367,
+      "label": "auth_token · HttpOnly · SameSite",
+      "variant": "return"
+    },
+    {
+      "id": "api-call",
+      "from": "user",
+      "to": "gin",
+      "y": 395,
+      "label": "Subsequent /api/v1 requests",
+      "variant": "emphasis",
+      "note": "Authorization: kubeosprey-<id>-<key> may replace the cookie"
+    },
+    {
+      "id": "validate",
+      "from": "gin",
+      "to": "session",
+      "y": 450,
+      "label": "ValidateJWT / RefreshJWT / API Key"
+    },
+    {
+      "id": "claims",
+      "from": "session",
+      "to": "gin",
+      "y": 478,
+      "label": "claims → user + roles",
+      "variant": "return"
+    },
+    {
+      "id": "rbac-check",
+      "from": "gin",
+      "to": "rbac",
+      "y": 506,
+      "label": "RBACMiddleware：verb + resource + namespace",
+      "variant": "security"
+    },
+    {
+      "id": "rbac-result",
+      "from": "rbac",
+      "to": "gin",
+      "y": 534,
+      "label": "allow / 403",
+      "variant": "return"
+    },
+    {
+      "id": "audit-write",
+      "from": "gin",
+      "to": "audit",
+      "y": 562,
+      "label": "OperationAudit record",
+      "variant": "dashed"
+    },
+    {
+      "id": "response",
+      "from": "gin",
+      "to": "user",
+      "y": 590,
+      "label": "JSON / SSE / WebSocket",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "user",
+      "from": 160,
+      "to": 590,
+      "type": "external"
+    },
+    {
+      "participant": "gin",
+      "from": 162,
+      "to": 590,
+      "type": "backend"
+    },
+    {
+      "participant": "idp",
+      "from": 190,
+      "to": 264,
+      "type": "security"
+    },
+    {
+      "participant": "rbac",
+      "from": 280,
+      "to": 320,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 336,
+      "to": 376,
+      "type": "backend"
+    },
+    {
+      "participant": "session",
+      "from": 454,
+      "to": 494,
+      "type": "backend"
+    },
+    {
+      "participant": "rbac",
+      "from": 510,
+      "to": 550,
+      "type": "security"
+    },
+    {
+      "participant": "audit",
+      "from": 566,
+      "to": 590,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Four identity entries",
+      "items": [
+        "Local password, LDAP, OAuth/OIDC, and Passkey share one login route and session issuer",
+        "The OAuth callback checks the state cookie and maps external groups to roles",
+        "Passkey uses a WebAuthn assertion and must finish the challenge within 5 minutes"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "MFA and failure throttling",
+      "items": [
+        "TOTP only layers on password login; OAuth/Passkey do not ask again",
+        "Repeated failures from one IP trigger a short ban; a successful login clears it",
+        "An empty role list or a disabled user is rejected at login"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Session and per-request authorization",
+      "items": [
+        "Login writes an HttpOnly, SameSite=Lax auth_token cookie",
+        "RequireAuth refreshes an expired JWT; API keys use the kubeosprey- prefix",
+        "RBAC does not cache decisions; every request recomputes verb/resource/namespace"
+      ]
+    }
+  ]
+}

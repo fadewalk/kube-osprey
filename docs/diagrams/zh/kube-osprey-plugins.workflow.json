@@ -1,0 +1,310 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "插件安装与前端运行时",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-plugins.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "install",
+        "label": "安装与校验",
+        "focus": [
+          "page",
+          "handler",
+          "installer",
+          "assets"
+        ],
+        "note": "tar.gz 上传、Catalog 下载与 npm 安装共用同一套 manifest 校验。"
+      },
+      {
+        "id": "load",
+        "label": "前端加载",
+        "focus": [
+          "spa",
+          "assets",
+          "federation",
+          "db"
+        ],
+        "note": "SPA 先读启用列表，再从 /plugin-assets 加载 remoteEntry。"
+      },
+      {
+        "id": "govern",
+        "label": "启停与留痕",
+        "focus": [
+          "page",
+          "handler",
+          "db",
+          "audit"
+        ],
+        "note": "禁用只改记录，不删除文件；卸载才清理插件目录。"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "插件管理"
+    },
+    {
+      "id": "server",
+      "label": "服务端"
+    },
+    {
+      "id": "store",
+      "label": "存储"
+    },
+    {
+      "id": "runtime",
+      "label": "浏览器运行时"
+    }
+  ],
+  "phases": [
+    {
+      "id": "install",
+      "label": "安装与校验",
+      "fromCol": 0,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "load",
+      "label": "加载与注入",
+      "fromCol": 3,
+      "toCol": 4
+    }
+  ],
+  "mainPath": [
+    "page",
+    "handler",
+    "installer",
+    "assets"
+  ],
+  "nodes": [
+    {
+      "id": "page",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "插件管理",
+      "sublabel": "上传 / Catalog / npm",
+      "sources": [
+        {
+          "path": "ui/src/pages/plugins.tsx"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "server",
+      "col": 1,
+      "type": "backend",
+      "label": "PluginsHandler",
+      "sublabel": "pkg/plugins · 启停 / 卸载",
+      "sources": [
+        {
+          "path": "pkg/plugins/handler.go",
+          "line": 1,
+          "end_line": 100
+        }
+      ]
+    },
+    {
+      "id": "installer",
+      "lane": "server",
+      "col": 2,
+      "type": "security",
+      "label": "安装校验",
+      "sublabel": "manifest · SDK 兼容 · SHA256",
+      "sources": [
+        {
+          "path": "pkg/plugins/install.go",
+          "line": 31,
+          "end_line": 100
+        },
+        {
+          "path": "pkg/plugins/manifest.go",
+          "line": 20,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "lane": "store",
+      "col": 1,
+      "type": "database",
+      "label": "plugins 表",
+      "sublabel": "版本 / 启用状态 / 来源",
+      "sources": [
+        {
+          "path": "pkg/model/plugin.go",
+          "line": 1,
+          "end_line": 13
+        }
+      ]
+    },
+    {
+      "id": "assets",
+      "lane": "store",
+      "col": 3,
+      "type": "database",
+      "label": "插件目录",
+      "sublabel": "PluginDir · /plugin-assets",
+      "sources": [
+        {
+          "path": "pkg/plugins/handler.go",
+          "line": 30,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "spa",
+      "lane": "runtime",
+      "col": 3,
+      "type": "frontend",
+      "label": "React SPA",
+      "sublabel": "路由 / 侧边栏 / 资源页",
+      "sources": [
+        {
+          "path": "ui/src/plugins/plugin-runtime.tsx",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "federation",
+      "lane": "runtime",
+      "col": 4,
+      "type": "frontend",
+      "label": "Module Federation",
+      "sublabel": "remoteEntry · 共享 React",
+      "sources": [
+        {
+          "path": "ui/src/plugins/federation-host.ts",
+          "line": 27,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "lane": "store",
+      "col": 2,
+      "type": "database",
+      "label": "操作留痕",
+      "sublabel": "安装 / 启停 / 卸载",
+      "sources": [
+        {
+          "path": "pkg/middleware/operation_audit.go",
+          "line": 172
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "page-handler",
+      "from": "page",
+      "to": "handler",
+      "label": "上传 / 选择版本",
+      "variant": "emphasis"
+    },
+    {
+      "id": "handler-installer",
+      "from": "handler",
+      "to": "installer",
+      "label": "校验并安装"
+    },
+    {
+      "id": "installer-assets",
+      "from": "installer",
+      "to": "assets",
+      "label": "解压 dist",
+      "variant": "emphasis"
+    },
+    {
+      "id": "installer-db",
+      "from": "installer",
+      "to": "db",
+      "label": "写插件记录"
+    },
+    {
+      "id": "page-toggle",
+      "from": "page",
+      "to": "handler",
+      "label": "启用 / 禁用 / 卸载",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-db",
+      "from": "handler",
+      "to": "db",
+      "label": "更新状态"
+    },
+    {
+      "id": "spa-assets",
+      "from": "spa",
+      "to": "assets",
+      "label": "GET /plugin-assets/*"
+    },
+    {
+      "id": "spa-federation",
+      "from": "spa",
+      "to": "federation",
+      "label": "加载 remoteEntry",
+      "variant": "emphasis"
+    },
+    {
+      "id": "federation-spa",
+      "from": "federation",
+      "to": "spa",
+      "label": "routes / menus / slots",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-audit",
+      "from": "handler",
+      "to": "audit",
+      "label": "安装与启停留痕",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "三种安装来源",
+      "items": [
+        "上传 tar.gz：限制 50 MiB、解压后 200 MiB、最多 10000 个条目",
+        "Catalog：从配置的索引拉取，校验 URL 与 SHA256",
+        "npm：按包名与 registry 下载 tarball，再走同一套 manifest 校验"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Manifest 约束",
+      "items": [
+        "plugin.json 必须位于包根、dist 或 package 目录，且不超过 1 MiB",
+        "ID 只允许小写字母/数字/连字符；SDK 版本必须满足 >=0.0.6",
+        "entry、styles、themes 的资产路径逐项校验，拒绝路径穿越"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "运行时边界",
+      "items": [
+        "SPA 先读启用列表，未启用插件不会加载 remoteEntry",
+        "Module Federation 共享 React、Router、Query 等单例，避免双 React",
+        "插件只能通过 SDK 暴露的 API/UI/导航钩子接入，不能直接改宿主代码"
+      ]
+    }
+  ]
+}

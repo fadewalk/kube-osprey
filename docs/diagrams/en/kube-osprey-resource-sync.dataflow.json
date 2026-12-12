@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Resource sync, search, and topology",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-resource-sync.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "ingest",
+        "label": "Ingest",
+        "focus": [
+          "cm",
+          "kube",
+          "setting",
+          "reflector"
+        ],
+        "note": "One reflector per resource kind, filtering watches by cluster and namespace."
+      },
+      {
+        "id": "store",
+        "label": "Store",
+        "focus": [
+          "reflector",
+          "store"
+        ],
+        "note": "Only fields needed for display and search; Secret content is never copied."
+      },
+      {
+        "id": "consume",
+        "label": "Three consumers",
+        "focus": [
+          "store",
+          "list",
+          "search",
+          "topo",
+          "ui"
+        ],
+        "note": "Lists, global search, and topology share one snapshot."
+      }
+    ]
+  },
+  "stages": [
+    {
+      "label": "Sources"
+    },
+    {
+      "label": "Ingest"
+    },
+    {
+      "label": "Store & fallback"
+    },
+    {
+      "label": "Query"
+    },
+    {
+      "label": "Consume"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cm",
+      "type": "backend",
+      "label": "ClusterManager",
+      "sublabel": "ClientSet per cluster",
+      "stage": 0,
+      "sources": [
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 403,
+          "end_line": 420
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "list / watch",
+      "stage": 0,
+      "sources": [
+        {
+          "path": "pkg/syncengine/reflector.go",
+          "line": 1,
+          "end_line": 70
+        }
+      ]
+    },
+    {
+      "id": "setting",
+      "type": "backend",
+      "label": "Sync switches",
+      "sublabel": "general settings",
+      "stage": 0,
+      "sources": [
+        {
+          "path": "pkg/syncengine/manager.go",
+          "line": 1,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "reflector",
+      "type": "backend",
+      "label": "Reflector",
+      "sublabel": "pkg/syncengine",
+      "stage": 1,
+      "sources": [
+        {
+          "path": "pkg/syncengine/reflector.go",
+          "line": 42,
+          "end_line": 140
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "sync_objects",
+      "sublabel": "GORM · snapshot",
+      "stage": 2,
+      "sources": [
+        {
+          "path": "pkg/syncengine/store.go",
+          "line": 1,
+          "end_line": 80
+        },
+        {
+          "path": "pkg/model/sync.go",
+          "line": 1,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "direct",
+      "type": "backend",
+      "label": "Direct API",
+      "sublabel": "Uncovered kinds",
+      "stage": 2,
+      "sources": [
+        {
+          "path": "pkg/resources/generic_resource_handler_list.go",
+          "line": 80,
+          "end_line": 100
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "type": "backend",
+      "label": "List & detail",
+      "sublabel": "pkg/resources",
+      "stage": 3,
+      "sources": [
+        {
+          "path": "pkg/resources/generic_resource_handler_list.go",
+          "line": 25,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "type": "backend",
+      "label": "Global search",
+      "sublabel": "pkg/search",
+      "stage": 3,
+      "sources": [
+        {
+          "path": "pkg/search/handler.go",
+          "line": 1,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "topo",
+      "type": "backend",
+      "label": "Topology",
+      "sublabel": "ownerRef / selector",
+      "stage": 3,
+      "sources": [
+        {
+          "path": "pkg/syncengine/store.go",
+          "line": 243,
+          "end_line": 320
+        }
+      ]
+    },
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "Resource UI",
+      "sublabel": "React SPA",
+      "stage": 4,
+      "sources": [
+        {
+          "path": "ui/src/pages/topology.tsx"
+        },
+        {
+          "path": "ui/src/components/global-search.tsx"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "cm-reflector",
+      "from": "cm",
+      "to": "reflector",
+      "label": "Start per cluster"
+    },
+    {
+      "id": "kube-reflector",
+      "from": "kube",
+      "to": "reflector",
+      "label": "list/watch events",
+      "variant": "emphasis"
+    },
+    {
+      "id": "setting-reflector",
+      "from": "setting",
+      "to": "reflector",
+      "label": "Enabled + namespace",
+      "variant": "security"
+    },
+    {
+      "id": "reflector-store",
+      "from": "reflector",
+      "to": "store",
+      "label": "upsert snapshot",
+      "variant": "emphasis"
+    },
+    {
+      "id": "store-list",
+      "from": "store",
+      "to": "list",
+      "label": "Paged reads",
+      "variant": "emphasis"
+    },
+    {
+      "id": "store-search",
+      "from": "store",
+      "to": "search",
+      "label": "Field match"
+    },
+    {
+      "id": "store-topo",
+      "from": "store",
+      "to": "topo",
+      "label": "ownerRef edges"
+    },
+    {
+      "id": "list-ui",
+      "from": "list",
+      "to": "ui",
+      "label": "Resource list",
+      "variant": "emphasis"
+    },
+    {
+      "id": "search-ui",
+      "from": "search",
+      "to": "ui",
+      "label": "Search results"
+    },
+    {
+      "id": "topo-ui",
+      "from": "topo",
+      "to": "ui",
+      "label": "Nodes and edges"
+    },
+    {
+      "id": "kube-direct",
+      "from": "kube",
+      "to": "direct",
+      "label": "Not synced",
+      "variant": "dashed"
+    },
+    {
+      "id": "direct-list",
+      "from": "direct",
+      "to": "list",
+      "label": "Live list",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Sync scope",
+      "items": [
+        "Reflectors exist only for supported kinds; off by default and enabled per kind",
+        "Only list/search/topology fields are kept; Secret content never enters snapshots",
+        "Informer events are keyed by cluster + kind + namespace to prevent cross-cluster mixing"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Read-path choice",
+      "items": [
+        "With sync on and the kind covered, list/detail/search read the snapshot",
+        "Sync off, label queries, or missing records fall back to a live API read",
+        "Fallback is decided per request; there is no global rate limit or circuit breaker"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Topology edges",
+      "items": [
+        "Workload→Pod uses ownerReference; Service→Pod uses selectors",
+        "Ingress→Service and PVC→Pod are joined by namespace at query time",
+        "Topology reads only the snapshot and never calls the cluster"
+      ]
+    }
+  ]
+}

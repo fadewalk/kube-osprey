@@ -1,0 +1,312 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "告警采集与通知分发",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-notification.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "alerts",
+        "label": "告警链路",
+        "focus": [
+          "alertmanager",
+          "poller",
+          "notify",
+          "channels"
+        ],
+        "note": "每分钟增量轮询 Alertmanager，新指纹才推送。"
+      },
+      {
+        "id": "events",
+        "label": "事件与计划",
+        "focus": [
+          "events",
+          "changeplan",
+          "poller",
+          "notify"
+        ],
+        "note": "K8s Warning 事件与变更计划生命周期共用通知分发。"
+      },
+      {
+        "id": "control",
+        "label": "告警中心",
+        "focus": [
+          "alertcenter",
+          "alertmanager",
+          "db"
+        ],
+        "note": "告警中心直接查询/静默 Alertmanager，不走通知链路。"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "alerts",
+      "label": "告警源"
+    },
+    {
+      "id": "events",
+      "label": "事件源"
+    },
+    {
+      "id": "plans",
+      "label": "变更计划"
+    },
+    {
+      "id": "poll",
+      "label": "轮询与配置"
+    },
+    {
+      "id": "dispatch",
+      "label": "分发"
+    },
+    {
+      "id": "deliver",
+      "label": "触达与记录"
+    },
+    {
+      "id": "console",
+      "label": "控制台"
+    }
+  ],
+  "phases": [
+    {
+      "id": "collect",
+      "label": "采集",
+      "fromCol": 0,
+      "toCol": 0
+    },
+    {
+      "id": "dispatch",
+      "label": "分发",
+      "fromCol": 1,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "deliver",
+      "label": "触达",
+      "fromCol": 3,
+      "toCol": 3
+    }
+  ],
+  "mainPath": [
+    "alertmanager",
+    "poller",
+    "notify",
+    "channels"
+  ],
+  "nodes": [
+    {
+      "id": "alertmanager",
+      "lane": "alerts",
+      "col": 0,
+      "type": "external",
+      "label": "Alertmanager",
+      "sublabel": "每集群 AlertClient",
+      "sources": [
+        {
+          "path": "pkg/alertmanager/client.go",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "lane": "events",
+      "col": 0,
+      "type": "cloud",
+      "label": "K8s Warning 事件",
+      "sublabel": "最近 5 分钟",
+      "sources": [
+        {
+          "path": "pkg/notifypoller/poller.go",
+          "line": 120,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "changeplan",
+      "lane": "plans",
+      "col": 2,
+      "type": "backend",
+      "label": "变更计划事件",
+      "sublabel": "pending / applied / failed",
+      "sources": [
+        {
+          "path": "pkg/notify/dispatch.go",
+          "line": 75,
+          "end_line": 106
+        }
+      ]
+    },
+    {
+      "id": "poller",
+      "lane": "poll",
+      "col": 1,
+      "type": "backend",
+      "label": "notifypoller",
+      "sublabel": "每分钟 · 指纹 TTL 24h",
+      "sources": [
+        {
+          "path": "pkg/notifypoller/poller.go",
+          "line": 27,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "lane": "dispatch",
+      "col": 2,
+      "type": "backend",
+      "label": "通知分发",
+      "sublabel": "pkg/notify · 按订阅过滤",
+      "sources": [
+        {
+          "path": "pkg/notify/dispatch.go",
+          "line": 24,
+          "end_line": 106
+        }
+      ]
+    },
+    {
+      "id": "channels",
+      "lane": "deliver",
+      "col": 3,
+      "type": "external",
+      "label": "通知渠道",
+      "sublabel": "钉钉 / 企微 / 飞书 / Slack / Webhook",
+      "sources": [
+        {
+          "path": "pkg/notify/notify.go",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "lane": "poll",
+      "col": 2,
+      "type": "database",
+      "label": "notification_channels",
+      "sublabel": "订阅 + 最近投递状态",
+      "sources": [
+        {
+          "path": "pkg/model/notification_channel.go",
+          "line": 1,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "alertcenter",
+      "lane": "console",
+      "col": 1,
+      "type": "frontend",
+      "label": "告警中心",
+      "sublabel": "查询 / 静默 / 批量处理",
+      "sources": [
+        {
+          "path": "ui/src/pages/alert-center-page.tsx"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "am-poller",
+      "from": "alertmanager",
+      "to": "poller",
+      "label": "active 告警（静默跳过）",
+      "variant": "emphasis"
+    },
+    {
+      "id": "events-poller",
+      "from": "events",
+      "to": "poller",
+      "label": "Warning 事件"
+    },
+    {
+      "id": "plan-notify",
+      "from": "changeplan",
+      "to": "notify",
+      "label": "计划生命周期事件",
+      "variant": "dashed"
+    },
+    {
+      "id": "poller-notify",
+      "from": "poller",
+      "to": "notify",
+      "label": "Dispatch(event, title, text)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "notify-channels",
+      "from": "notify",
+      "to": "channels",
+      "label": "按订阅发送",
+      "variant": "emphasis"
+    },
+    {
+      "id": "notify-db",
+      "from": "notify",
+      "to": "db",
+      "label": "记录投递状态",
+      "variant": "dashed"
+    },
+    {
+      "id": "db-poller",
+      "from": "db",
+      "to": "poller",
+      "label": "HasSubscriber 预检",
+      "variant": "security"
+    },
+    {
+      "id": "center-am",
+      "from": "alertcenter",
+      "to": "alertmanager",
+      "label": "查询 / 创建静默",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "去重与预热",
+      "items": [
+        "告警按 cluster + labels 生成指纹，事件按 UID/时间生成指纹",
+        "指纹 TTL 24 小时；进程重启后的第一次轮询只预热不推送",
+        "没有渠道订阅该事件时，轮询直接跳过，不访问集群"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "渠道与订阅",
+      "items": [
+        "每个渠道独立订阅 alert_firing / event_warning / plan_pending / plan_applied / plan_failed",
+        "发送失败写回渠道的最近错误，不阻塞其他渠道",
+        "告警中心直接查 Alertmanager，静默状态会反过来抑制通知"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "边界",
+      "items": [
+        "通知是进程内异步分发，没有持久队列，重启会丢失未发送事件",
+        "Alertmanager 不可达时只记录日志，不影响主控制面",
+        "Webhook 使用通用 JSON，IM 渠道各自适配消息格式"
+      ]
+    }
+  ]
+}

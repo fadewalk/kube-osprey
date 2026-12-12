@@ -1,0 +1,341 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Helm management and auto-upgrade",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-helm.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "manual",
+        "label": "Manual release",
+        "focus": [
+          "helmui",
+          "handler",
+          "helmutil",
+          "kube"
+        ],
+        "note": "Install, upgrade, and rollback all go through helmutil action.Configuration."
+      },
+      {
+        "id": "auto",
+        "label": "Auto-upgrade",
+        "focus": [
+          "autoui",
+          "task",
+          "scheduler",
+          "helmutil"
+        ],
+        "note": "When a ScheduledTask is due, compare chart versions and only move higher."
+      },
+      {
+        "id": "history",
+        "label": "Versions and failures",
+        "focus": [
+          "helmutil",
+          "release",
+          "history"
+        ],
+        "note": "The Helm release Secret keeps revisions; KubeOsprey separately records operation history."
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "Helm UI"
+    },
+    {
+      "id": "server",
+      "label": "Server"
+    },
+    {
+      "id": "source",
+      "label": "Chart sources"
+    },
+    {
+      "id": "sched",
+      "label": "Scheduler"
+    },
+    {
+      "id": "cluster",
+      "label": "Target cluster"
+    },
+    {
+      "id": "store",
+      "label": "Persistence"
+    }
+  ],
+  "phases": [
+    {
+      "id": "config",
+      "label": "Configure",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "run",
+      "label": "Execute",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "record",
+      "label": "Persist",
+      "fromCol": 3,
+      "toCol": 3
+    }
+  ],
+  "mainPath": [
+    "helmui",
+    "handler",
+    "helmutil",
+    "kube"
+  ],
+  "nodes": [
+    {
+      "id": "helmui",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "Helm management",
+      "sublabel": "Repo / chart / release",
+      "sources": [
+        {
+          "path": "ui/src/pages/helmrelease-list-page.tsx"
+        }
+      ]
+    },
+    {
+      "id": "autoui",
+      "lane": "ui",
+      "col": 1,
+      "type": "frontend",
+      "label": "Auto-upgrade settings",
+      "sublabel": "Interval / time / rollback",
+      "sources": [
+        {
+          "path": "ui/src/pages/helmrelease-auto-upgrade-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "server",
+      "col": 1,
+      "type": "backend",
+      "label": "HelmHandler",
+      "sublabel": "pkg/helm · values / release",
+      "sources": [
+        {
+          "path": "pkg/helm/handler.go",
+          "line": 1,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "lane": "source",
+      "col": 0,
+      "type": "external",
+      "label": "Chart repository",
+      "sublabel": "HTTP index / OCI / Artifact Hub",
+      "sources": [
+        {
+          "path": "pkg/helmutil/catalog.go",
+          "line": 16,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "helmutil",
+      "lane": "server",
+      "col": 2,
+      "type": "backend",
+      "label": "helmutil",
+      "sublabel": "Install / Upgrade / Rollback",
+      "sources": [
+        {
+          "path": "pkg/helmutil/release_action.go",
+          "line": 75,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "lane": "sched",
+      "col": 1,
+      "type": "backend",
+      "label": "Scheduler",
+      "sublabel": "Every minute · 10-min lock",
+      "sources": [
+        {
+          "path": "pkg/scheduler/scheduler.go",
+          "line": 14,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "task",
+      "lane": "store",
+      "col": 1,
+      "type": "database",
+      "label": "scheduled_tasks",
+      "sublabel": "helm_release_auto_upgrade",
+      "sources": [
+        {
+          "path": "pkg/model/scheduled_task.go",
+          "line": 10,
+          "end_line": 29
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "lane": "cluster",
+      "col": 3,
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "apply / delete / rollback",
+      "sources": [
+        {
+          "path": "pkg/helmutil/action_config.go",
+          "line": 26,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "lane": "store",
+      "col": 3,
+      "type": "database",
+      "label": "Helm Release Secret",
+      "sublabel": "sh.helm.release.v1.*",
+      "sources": [
+        {
+          "path": "pkg/helmutil/action_config.go",
+          "line": 35,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "lane": "store",
+      "col": 2,
+      "type": "database",
+      "label": "release history",
+      "sublabel": "actor / versions / result",
+      "sources": [
+        {
+          "path": "pkg/helmutil/history.go",
+          "line": 10,
+          "end_line": 43
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ui-handler",
+      "from": "helmui",
+      "to": "handler",
+      "label": "Install / upgrade / rollback",
+      "variant": "emphasis"
+    },
+    {
+      "id": "handler-catalog",
+      "from": "handler",
+      "to": "catalog",
+      "label": "Fetch index / chart"
+    },
+    {
+      "id": "handler-helmutil",
+      "from": "handler",
+      "to": "helmutil",
+      "label": "Run Helm action"
+    },
+    {
+      "id": "helmutil-kube",
+      "from": "helmutil",
+      "to": "kube",
+      "label": "apply manifests",
+      "variant": "emphasis"
+    },
+    {
+      "id": "kube-release",
+      "from": "kube",
+      "to": "release",
+      "label": "Write release record"
+    },
+    {
+      "id": "helmutil-history",
+      "from": "helmutil",
+      "to": "history",
+      "label": "Record version and result",
+      "variant": "dashed"
+    },
+    {
+      "id": "autoui-task",
+      "from": "autoui",
+      "to": "task",
+      "label": "Save schedule"
+    },
+    {
+      "id": "scheduler-task",
+      "from": "scheduler",
+      "to": "task",
+      "label": "Claim due task",
+      "variant": "dashed"
+    },
+    {
+      "id": "task-helmutil",
+      "from": "task",
+      "to": "helmutil",
+      "label": "auto upgrade",
+      "variant": "emphasis",
+      "toSide": "bottom"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Chart sources",
+      "items": [
+        "Supports classic HTTP repos, OCI registries, and Artifact Hub indexes",
+        "Values schema is resolved before install; upgrade defaults to reset-then-reuse-values",
+        "Chart versions may only move higher; no automatic downgrade"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Auto-upgrade",
+      "items": [
+        "Tasks are stored in scheduled_tasks with interval or daily time",
+        "The scheduler claims due tasks every minute with a 10-minute lock",
+        "On failure it can auto-rollback to the previous release and record lastError"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Release records",
+      "items": [
+        "Helm stores the release revision in a Secret",
+        "KubeOsprey separately records actor, manual/auto source, versions, and errors",
+        "Rollback reuses Helm rollback without recreating the release"
+      ]
+    }
+  ]
+}

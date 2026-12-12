@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "认证、身份与权限判定",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "column_fit": "spread",
+    "viewBox": [
+      1085,
+      695
+    ],
+    "output": "kube-osprey-auth.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "login",
+        "label": "登录与身份源",
+        "focus": [
+          "user",
+          "gin",
+          "idp"
+        ],
+        "note": "本地密码、LDAP、OAuth/OIDC、Passkey 四条入口，密码可叠加 TOTP。"
+      },
+      {
+        "id": "session",
+        "label": "会话与令牌",
+        "focus": [
+          "gin",
+          "session",
+          "rbac"
+        ],
+        "note": "登录成功签发 HttpOnly Cookie；后续请求校验 JWT 或 API Key。"
+      },
+      {
+        "id": "request",
+        "label": "鉴权与留痕",
+        "focus": [
+          "user",
+          "gin",
+          "rbac",
+          "audit"
+        ],
+        "note": "RBAC 逐请求判定，操作写入 operation_logs。"
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "浏览器 / API 客户端"
+    },
+    {
+      "id": "gin",
+      "type": "backend",
+      "label": "认证路由",
+      "sublabel": "pkg/auth · /api/auth",
+      "sources": [
+        {
+          "path": "routes.go",
+          "line": 71,
+          "end_line": 82
+        }
+      ]
+    },
+    {
+      "id": "idp",
+      "type": "security",
+      "label": "身份源 + MFA",
+      "sublabel": "密码 / LDAP / OAuth / 密钥",
+      "sources": [
+        {
+          "path": "pkg/auth/login_handler.go",
+          "line": 50,
+          "end_line": 197
+        },
+        {
+          "path": "pkg/auth/oauth_manager.go",
+          "line": 78,
+          "end_line": 130
+        },
+        {
+          "path": "pkg/mfa/totp.go",
+          "line": 19,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "rbac",
+      "type": "security",
+      "label": "RBAC 判定",
+      "sublabel": "pkg/rbac · pkg/middleware",
+      "sources": [
+        {
+          "path": "pkg/rbac/manager.go"
+        },
+        {
+          "path": "pkg/middleware/rbac.go",
+          "line": 15,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "type": "backend",
+      "label": "会话与 JWT",
+      "sublabel": "auth_token / API Key",
+      "sources": [
+        {
+          "path": "pkg/auth/middleware.go",
+          "line": 54,
+          "end_line": 120
+        },
+        {
+          "path": "pkg/auth/oauth_manager.go",
+          "line": 78,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "database",
+      "label": "审计与用户库",
+      "sublabel": "operation_logs · users",
+      "sources": [
+        {
+          "path": "pkg/middleware/operation_audit.go",
+          "line": 172
+        },
+        {
+          "path": "pkg/model/operation_log.go",
+          "line": 13,
+          "end_line": 33
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 320,
+      "label": "登录与身份校验"
+    },
+    {
+      "from": 330,
+      "to": 420,
+      "label": "会话建立"
+    },
+    {
+      "from": 430,
+      "to": 545,
+      "label": "逐请求鉴权与留痕"
+    }
+  ],
+  "messages": [
+    {
+      "id": "enter",
+      "from": "user",
+      "to": "gin",
+      "y": 165,
+      "label": "登录页提交凭据 / SSO / Passkey",
+      "variant": "emphasis"
+    },
+    {
+      "id": "verify",
+      "from": "gin",
+      "to": "idp",
+      "y": 193,
+      "label": "密码 / LDAP bind / OAuth code / WebAuthn",
+      "variant": "security",
+      "note": "密码登录且开启 MFA 时，再校验 6 位 TOTP"
+    },
+    {
+      "id": "identity",
+      "from": "idp",
+      "to": "gin",
+      "y": 255,
+      "label": "身份结果 + 外部组 / mfa_required",
+      "variant": "return"
+    },
+    {
+      "id": "roles",
+      "from": "gin",
+      "to": "rbac",
+      "y": 283,
+      "label": "GetUserRoles(user)"
+    },
+    {
+      "id": "roles-result",
+      "from": "rbac",
+      "to": "gin",
+      "y": 311,
+      "label": "角色列表（为空则拒绝）",
+      "variant": "return"
+    },
+    {
+      "id": "issue",
+      "from": "gin",
+      "to": "session",
+      "y": 339,
+      "label": "GenerateJWT + Set-Cookie",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cookie",
+      "from": "session",
+      "to": "user",
+      "y": 367,
+      "label": "auth_token · HttpOnly · SameSite",
+      "variant": "return"
+    },
+    {
+      "id": "api-call",
+      "from": "user",
+      "to": "gin",
+      "y": 395,
+      "label": "后续 /api/v1 请求",
+      "variant": "emphasis",
+      "note": "Authorization: kubeosprey-<id>-<key> 可代替 Cookie"
+    },
+    {
+      "id": "validate",
+      "from": "gin",
+      "to": "session",
+      "y": 450,
+      "label": "ValidateJWT / RefreshJWT / API Key"
+    },
+    {
+      "id": "claims",
+      "from": "session",
+      "to": "gin",
+      "y": 478,
+      "label": "claims → user + roles",
+      "variant": "return"
+    },
+    {
+      "id": "rbac-check",
+      "from": "gin",
+      "to": "rbac",
+      "y": 506,
+      "label": "RBACMiddleware：verb + resource + namespace",
+      "variant": "security"
+    },
+    {
+      "id": "rbac-result",
+      "from": "rbac",
+      "to": "gin",
+      "y": 534,
+      "label": "allow / 403",
+      "variant": "return"
+    },
+    {
+      "id": "audit-write",
+      "from": "gin",
+      "to": "audit",
+      "y": 562,
+      "label": "OperationAudit 记录",
+      "variant": "dashed"
+    },
+    {
+      "id": "response",
+      "from": "gin",
+      "to": "user",
+      "y": 590,
+      "label": "JSON / SSE / WebSocket",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "user",
+      "from": 160,
+      "to": 590,
+      "type": "external"
+    },
+    {
+      "participant": "gin",
+      "from": 162,
+      "to": 590,
+      "type": "backend"
+    },
+    {
+      "participant": "idp",
+      "from": 190,
+      "to": 264,
+      "type": "security"
+    },
+    {
+      "participant": "rbac",
+      "from": 280,
+      "to": 320,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 336,
+      "to": 376,
+      "type": "backend"
+    },
+    {
+      "participant": "session",
+      "from": 454,
+      "to": 494,
+      "type": "backend"
+    },
+    {
+      "participant": "rbac",
+      "from": 510,
+      "to": 550,
+      "type": "security"
+    },
+    {
+      "participant": "audit",
+      "from": 566,
+      "to": 590,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "四条身份入口",
+      "items": [
+        "本地密码、LDAP、OAuth/OIDC、Passkey 共用同一套登录路由与会话签发",
+        "OAuth 回调校验 state Cookie，并按外部组映射角色",
+        "Passkey 使用 WebAuthn 断言，5 分钟内完成挑战"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "MFA 与失败限流",
+      "items": [
+        "TOTP 只叠加在密码登录上，OAuth/Passkey 不重复要求",
+        "同一 IP 连续失败会进入短时封禁，成功登录清零",
+        "角色为空或用户被禁用时，登录直接拒绝"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "会话与逐请求鉴权",
+      "items": [
+        "登录成功写 HttpOnly + SameSite=Lax 的 auth_token Cookie",
+        "JWT 过期时 RequireAuth 自动刷新；API Key 走 kubeosprey- 前缀",
+        "RBAC 不缓存判定结果，每个请求按 verb/resource/namespace 重新计算"
+      ]
+    }
+  ]
+}

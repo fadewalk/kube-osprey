@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "日志中心、Web 终端与代理",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-logs-terminal.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "logs",
+        "label": "日志流",
+        "focus": ["logcenter", "stream", "kube", "pod"],
+        "note": "单 Pod、多 Pod 聚合与 previous 日志都走同一 WebSocket。"
+      },
+      {
+        "id": "terminal",
+        "label": "终端",
+        "focus": ["terminal", "stream", "kube", "pod"],
+        "note": "Pod exec 走 remotecommand；节点终端是单独的特权入口。"
+      },
+      {
+        "id": "proxy",
+        "label": "代理",
+        "focus": ["proxyui", "proxy", "apiserver"],
+        "note": "只允许 Pod/Service 的 proxy 子资源，按 get 权限校验。"
+      }
+    ]
+  },
+  "lanes": [
+    { "id": "ui", "label": "用户界面" },
+    { "id": "server", "label": "KubeOsprey 服务端" },
+    { "id": "cluster", "label": "目标集群" }
+  ],
+  "phases": [
+    { "id": "connect", "label": "建立连接", "fromCol": 0, "toCol": 1 },
+    { "id": "stream", "label": "流式传输", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "close", "label": "关闭与回收", "fromCol": 4, "toCol": 4 }
+  ],
+  "mainPath": ["logcenter", "stream", "kube", "pod"],
+  "nodes": [
+    {
+      "id": "logcenter", "lane": "ui", "col": 0, "type": "frontend", "label": "日志中心", "sublabel": "多 Pod 聚合 / 下载",
+      "sources": [{ "path": "ui/src/pages/log-center-page.tsx" }]
+    },
+    {
+      "id": "terminal", "lane": "ui", "col": 1, "type": "frontend", "label": "Web 终端", "sublabel": "xterm.js · 容器选择",
+      "sources": [{ "path": "ui/src/components/terminal.tsx" }]
+    },
+    {
+      "id": "proxyui", "lane": "ui", "col": 3, "type": "frontend", "label": "代理入口", "sublabel": "Pod / Service 详情页",
+      "sources": [{ "path": "ui/src/pages/service-detail.tsx" }]
+    },
+    {
+      "id": "stream", "lane": "server", "col": 2, "type": "backend", "label": "流式会话处理", "sublabel": "LogsHandler · TerminalHandler · wsutil",
+      "sources": [
+        { "path": "pkg/resources/logs_handler.go", "line": 29, "end_line": 120 },
+        { "path": "pkg/terminal/terminal_handler.go", "line": 29, "end_line": 70 }
+      ]
+    },
+    {
+      "id": "proxy", "lane": "server", "col": 3, "type": "backend", "label": "ProxyHandler", "sublabel": "pkg/proxy · get 权限",
+      "sources": [{ "path": "pkg/proxy/handler.go", "line": 20, "end_line": 39 }]
+    },
+    {
+      "id": "kube", "lane": "cluster", "col": 2, "type": "cloud", "label": "Kubernetes API", "sublabel": "GetLogs · exec · proxy",
+      "sources": [{ "path": "pkg/kube/log.go", "line": 1, "end_line": 80 }]
+    },
+    {
+      "id": "pod", "lane": "cluster", "col": 3, "type": "cloud", "label": "Pod / 容器", "sublabel": "stdout / stderr / shell",
+      "sources": [{ "path": "pkg/kube/terminal.go", "line": 1, "end_line": 80 }]
+    },
+    {
+      "id": "apiserver", "lane": "cluster", "col": 4, "type": "cloud", "label": "API Server Proxy", "sublabel": "pods/proxy · services/proxy",
+      "sources": [{ "path": "pkg/kube/proxy.go", "line": 1, "end_line": 80 }]
+    }
+  ],
+  "edges": [
+    { "id": "log-stream", "from": "logcenter", "to": "stream", "label": "WS /logs?follow", "variant": "emphasis" },
+    { "id": "term-stream", "from": "terminal", "to": "stream", "label": "WS /terminal" },
+    { "id": "stream-kube", "from": "stream", "to": "kube", "label": "GetLogs / exec", "variant": "emphasis" },
+    { "id": "kube-pod", "from": "kube", "to": "pod", "label": "日志流 / shell" },
+    { "id": "stream-ui", "from": "stream", "to": "logcenter", "label": "日志帧 / 结束标记", "variant": "dashed" },
+    { "id": "proxy-click", "from": "proxyui", "to": "proxy", "label": "GET /proxy/*" },
+    { "id": "proxy-forward", "from": "proxy", "to": "apiserver", "label": "转发 HTTP", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "日志流",
+      "items": [
+        "tailLines / sinceSeconds / timestamps / previous 都映射到 PodLogOptions",
+        "namespace=_all 时列出 Running Pod，逐个 GetLogs 并在同一连接多路复用",
+        "日志不落库，浏览器只保留当前会话缓冲"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "终端边界",
+      "items": [
+        "Pod 终端要求 pods/exec；attach=true 时等待 debug container 就绪",
+        "节点终端只对 admin 开放，且需在设置里显式启用；它创建特权 Pod 做 nsenter",
+        "终端关闭时回收 remotecommand 流与 debug Pod"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "代理限制",
+      "items": [
+        "只允许 pods 与 services 两种 Kind 的 proxy 子资源",
+        "按 get 权限校验，不额外放大到 create/update",
+        "路径原样转发给 API Server，不缓存响应"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,312 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Alert collection and notification delivery",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-notification.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "alerts",
+        "label": "Alert path",
+        "focus": [
+          "alertmanager",
+          "poller",
+          "notify",
+          "channels"
+        ],
+        "note": "Poll Alertmanager incrementally every minute and push only new fingerprints."
+      },
+      {
+        "id": "events",
+        "label": "Events & plans",
+        "focus": [
+          "events",
+          "changeplan",
+          "poller",
+          "notify"
+        ],
+        "note": "K8s Warning events and change plan lifecycles share the notifier."
+      },
+      {
+        "id": "control",
+        "label": "Alert Center",
+        "focus": [
+          "alertcenter",
+          "alertmanager",
+          "db"
+        ],
+        "note": "Alert Center queries/silences Alertmanager directly, bypassing the notifier."
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "alerts",
+      "label": "Alert source"
+    },
+    {
+      "id": "events",
+      "label": "Event source"
+    },
+    {
+      "id": "plans",
+      "label": "Change plan"
+    },
+    {
+      "id": "poll",
+      "label": "Polling & config"
+    },
+    {
+      "id": "dispatch",
+      "label": "Dispatch"
+    },
+    {
+      "id": "deliver",
+      "label": "Deliver & record"
+    },
+    {
+      "id": "console",
+      "label": "Console"
+    }
+  ],
+  "phases": [
+    {
+      "id": "collect",
+      "label": "Collect",
+      "fromCol": 0,
+      "toCol": 0
+    },
+    {
+      "id": "dispatch",
+      "label": "Dispatch",
+      "fromCol": 1,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "deliver",
+      "label": "Deliver",
+      "fromCol": 3,
+      "toCol": 3
+    }
+  ],
+  "mainPath": [
+    "alertmanager",
+    "poller",
+    "notify",
+    "channels"
+  ],
+  "nodes": [
+    {
+      "id": "alertmanager",
+      "lane": "alerts",
+      "col": 0,
+      "type": "external",
+      "label": "Alertmanager",
+      "sublabel": "AlertClient per cluster",
+      "sources": [
+        {
+          "path": "pkg/alertmanager/client.go",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "lane": "events",
+      "col": 0,
+      "type": "cloud",
+      "label": "K8s Warning events",
+      "sublabel": "last 5 minutes",
+      "sources": [
+        {
+          "path": "pkg/notifypoller/poller.go",
+          "line": 120,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "changeplan",
+      "lane": "plans",
+      "col": 2,
+      "type": "backend",
+      "label": "Change plan events",
+      "sublabel": "pending / applied / failed",
+      "sources": [
+        {
+          "path": "pkg/notify/dispatch.go",
+          "line": 75,
+          "end_line": 106
+        }
+      ]
+    },
+    {
+      "id": "poller",
+      "lane": "poll",
+      "col": 1,
+      "type": "backend",
+      "label": "notifypoller",
+      "sublabel": "Every minute · TTL 24h",
+      "sources": [
+        {
+          "path": "pkg/notifypoller/poller.go",
+          "line": 27,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "lane": "dispatch",
+      "col": 2,
+      "type": "backend",
+      "label": "Notification dispatch",
+      "sublabel": "pkg/notify · subscription filter",
+      "sources": [
+        {
+          "path": "pkg/notify/dispatch.go",
+          "line": 24,
+          "end_line": 106
+        }
+      ]
+    },
+    {
+      "id": "channels",
+      "lane": "deliver",
+      "col": 3,
+      "type": "external",
+      "label": "Notification channels",
+      "sublabel": "DingTalk / WeCom / Feishu / Slack / Webhook",
+      "sources": [
+        {
+          "path": "pkg/notify/notify.go",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "lane": "poll",
+      "col": 2,
+      "type": "database",
+      "label": "notification_channels",
+      "sublabel": "subscriptions + last delivery",
+      "sources": [
+        {
+          "path": "pkg/model/notification_channel.go",
+          "line": 1,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "alertcenter",
+      "lane": "console",
+      "col": 1,
+      "type": "frontend",
+      "label": "Alert Center",
+      "sublabel": "query / silence / batch",
+      "sources": [
+        {
+          "path": "ui/src/pages/alert-center-page.tsx"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "am-poller",
+      "from": "alertmanager",
+      "to": "poller",
+      "label": "active alerts (silent skip)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "events-poller",
+      "from": "events",
+      "to": "poller",
+      "label": "Warning events"
+    },
+    {
+      "id": "plan-notify",
+      "from": "changeplan",
+      "to": "notify",
+      "label": "Plan lifecycle events",
+      "variant": "dashed"
+    },
+    {
+      "id": "poller-notify",
+      "from": "poller",
+      "to": "notify",
+      "label": "Dispatch(event, title, text)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "notify-channels",
+      "from": "notify",
+      "to": "channels",
+      "label": "Send per subscription",
+      "variant": "emphasis"
+    },
+    {
+      "id": "notify-db",
+      "from": "notify",
+      "to": "db",
+      "label": "Record delivery status",
+      "variant": "dashed"
+    },
+    {
+      "id": "db-poller",
+      "from": "db",
+      "to": "poller",
+      "label": "HasSubscriber precheck",
+      "variant": "security"
+    },
+    {
+      "id": "center-am",
+      "from": "alertcenter",
+      "to": "alertmanager",
+      "label": "Query / create silence",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Deduplication and warm-up",
+      "items": [
+        "Alerts fingerprint by cluster + labels; events fingerprint by UID/time",
+        "Fingerprint TTL is 24h; the first poll after a restart only warms up",
+        "If no channel subscribes, the poller skips the event without calling the cluster"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Channels and subscriptions",
+      "items": [
+        "Each channel subscribes independently to alert_firing / event_warning / plan_pending / plan_applied / plan_failed",
+        "A send failure writes the latest error to that channel without blocking others",
+        "Alert Center queries Alertmanager directly; silences suppress notifications"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Boundaries",
+      "items": [
+        "Notifications are in-process and async; there is no durable queue, so a restart loses unsent events",
+        "When Alertmanager is unreachable it only logs; the main control plane is unaffected",
+        "Webhook uses generic JSON; IM channels adapt the message format themselves"
+      ]
+    }
+  ]
+}

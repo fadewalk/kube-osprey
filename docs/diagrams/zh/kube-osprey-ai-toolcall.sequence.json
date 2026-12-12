@@ -2,258 +2,121 @@
   "schema_version": 1,
   "diagram_type": "sequence",
   "meta": {
-    "title": "AI 会话与工具调用",
+    "title": "AI 助手与变更治理",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "column_fit": "spread",
-    "viewBox": [
-      1080,
-      560
-    ],
+    "viewBox": [900, 580],
     "output": "kube-osprey-ai-toolcall.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
     "views": [
       {
-        "id": "agent-loop",
-        "label": "Agent 循环",
-        "focus": [
-          "user",
-          "chat",
-          "llm",
-          "agent"
-        ],
-        "note": "SSE 对话与 LLM 工具调用循环。"
+        "id": "read",
+        "label": "只读工具",
+        "focus": ["user", "chat", "agent", "kube"],
+        "note": "只读工具按用户 RBAC 直接执行，结果脱敏。"
       },
       {
-        "id": "authorization",
-        "label": "授权与确认",
-        "focus": [
-          "agent",
-          "authz",
-          "chat"
-        ],
-        "note": "工具授权映射用户 RBAC，变更操作需确认。"
+        "id": "plan",
+        "label": "写操作转计划",
+        "focus": ["agent", "plan", "chat"],
+        "note": "写工具不直接执行，转成待审批计划。"
       },
       {
-        "id": "execution",
-        "label": "工具执行",
-        "focus": [
-          "agent",
-          "exec",
-          "kube"
-        ],
-        "note": "经集群 ClientSet 执行并脱敏返回。"
+        "id": "apply",
+        "label": "审批与执行",
+        "focus": ["chat", "plan", "kube"],
+        "note": "人工批准后按步骤执行，token 一次性消费。"
       }
     ]
   },
   "participants": [
+    { "id": "user", "type": "external", "label": "用户", "sublabel": "对话 / 审批" },
     {
-      "id": "user",
-      "type": "external",
-      "label": "用户",
-      "sublabel": "运维提问"
+      "id": "chat", "type": "frontend", "label": "AI 对话框", "sublabel": "SSE + 计划卡片",
+      "sources": [{ "path": "ui/src/components/ai-chat" }]
     },
     {
-      "id": "chat",
-      "type": "frontend",
-      "label": "AI 对话框",
-      "sublabel": "ai-chat 组件"
+      "id": "agent", "type": "backend", "label": "Agent 循环", "sublabel": "pkg/ai · 工具授权",
+      "sources": [
+        { "path": "pkg/ai/agent.go", "line": 256, "end_line": 330 },
+        { "path": "pkg/ai/tool_authorization.go", "line": 206, "end_line": 240 }
+      ]
     },
     {
-      "id": "llm",
-      "type": "external",
-      "label": "LLM 提供方",
-      "sublabel": "Anthropic / OpenAI"
+      "id": "llm", "type": "external", "label": "LLM 提供方", "sublabel": "Anthropic / OpenAI 兼容",
+      "sources": [{ "path": "pkg/ai/config.go", "line": 44, "end_line": 95 }]
     },
     {
-      "id": "agent",
-      "type": "backend",
-      "label": "Agent 循环",
-      "sublabel": "pkg/ai"
+      "id": "plan", "type": "security", "label": "变更计划", "sublabel": "changeplan · 审批 / 执行",
+      "sources": [
+        { "path": "pkg/changeplan/chat_router.go", "line": 1, "end_line": 80 },
+        { "path": "pkg/changeplan/service.go", "line": 225, "end_line": 317 }
+      ]
     },
     {
-      "id": "authz",
-      "type": "security",
-      "label": "工具授权",
-      "sublabel": "AuthorizeToolForUser"
-    },
-    {
-      "id": "exec",
-      "type": "backend",
-      "label": "工具执行",
-      "sublabel": "ClientSet"
-    },
-    {
-      "id": "kube",
-      "type": "cloud",
-      "label": "Kubernetes API",
-      "sublabel": "目标集群"
+      "id": "kube", "type": "cloud", "label": "Kubernetes API", "sublabel": "目标集群",
+      "sources": [{ "path": "pkg/ai/tool_authorization.go", "line": 288, "end_line": 320 }]
     }
+  ],
+  "segments": [
+    { "from": 150, "to": 315, "label": "对话与只读工具" },
+    { "from": 320, "to": 425, "label": "写操作转计划" },
+    { "from": 430, "to": 480, "label": "审批执行" }
   ],
   "messages": [
-    {
-      "id": "ask",
-      "from": "user",
-      "to": "chat",
-      "y": 165,
-      "label": "描述运维意图"
-    },
-    {
-      "id": "sse-open",
-      "from": "chat",
-      "to": "agent",
-      "y": 193,
-      "label": "POST /api/v1/ai/chat（SSE）",
-      "variant": "emphasis",
-      "note": "中断后续接：POST /api/v1/ai/continue"
-    },
-    {
-      "id": "llm-call",
-      "from": "agent",
-      "to": "llm",
-      "y": 221,
-      "label": "上下文 + 工具定义"
-    },
-    {
-      "id": "tool-call",
-      "from": "llm",
-      "to": "agent",
-      "y": 249,
-      "label": "工具调用（get/list/exec/mutate）",
-      "variant": "return"
-    },
-    {
-      "id": "authorize",
-      "from": "agent",
-      "to": "authz",
-      "y": 277,
-      "label": "AuthorizeToolForUser",
-      "variant": "security",
-      "note": "映射到当前用户自身的 KubeOsprey RBAC 权限"
-    },
-    {
-      "id": "authz-result",
-      "from": "authz",
-      "to": "agent",
-      "y": 305,
-      "label": "允许 / 拒绝",
-      "variant": "return"
-    },
-    {
-      "id": "confirm-card",
-      "from": "agent",
-      "to": "chat",
-      "y": 333,
-      "label": "变更类工具下发确认卡片",
-      "variant": "dashed",
-      "note": "request_choice / request_form 交互"
-    },
-    {
-      "id": "user-confirm",
-      "from": "chat",
-      "to": "agent",
-      "y": 361,
-      "label": "用户确认后继续",
-      "variant": "security"
-    },
-    {
-      "id": "execute",
-      "from": "agent",
-      "to": "exec",
-      "y": 389,
-      "label": "执行工具",
-      "variant": "emphasis"
-    },
-    {
-      "id": "kube-call",
-      "from": "exec",
-      "to": "kube",
-      "y": 417,
-      "label": "K8sClient 调用"
-    },
-    {
-      "id": "kube-result",
-      "from": "kube",
-      "to": "exec",
-      "y": 445,
-      "label": "结果 · 敏感字段脱敏",
-      "variant": "return"
-    },
-    {
-      "id": "stream-reply",
-      "from": "agent",
-      "to": "chat",
-      "y": 475,
-      "label": "SSE 流式回答 + ResourceHistory",
-      "variant": "return"
-    }
+    { "id": "ask", "from": "user", "to": "chat", "y": 165, "label": "描述运维意图", "variant": "emphasis" },
+    { "id": "sse", "from": "chat", "to": "agent", "y": 193, "label": "POST /api/v1/ai/chat（SSE）", "variant": "emphasis" },
+    { "id": "llm-call", "from": "agent", "to": "llm", "y": 221, "label": "上下文 + 工具定义" },
+    { "id": "tool-call", "from": "llm", "to": "agent", "y": 249, "label": "tool_call", "variant": "return" },
+    { "id": "read-kube", "from": "agent", "to": "kube", "y": 277, "label": "只读工具：get/list/logs" },
+    { "id": "read-result", "from": "kube", "to": "agent", "y": 305, "label": "结果 · 敏感字段脱敏", "variant": "return" },
+    { "id": "submit-plan", "from": "agent", "to": "plan", "y": 333, "label": "写工具 → SubmitMutation", "variant": "security" },
+    { "id": "plan-created", "from": "plan", "to": "agent", "y": 361, "label": "plan_id + 待审批", "variant": "return" },
+    { "id": "plan-card", "from": "agent", "to": "chat", "y": 389, "label": "SSE：计划已创建", "variant": "dashed" },
+    { "id": "approve", "from": "chat", "to": "plan", "y": 417, "label": "用户在变更中心批准", "variant": "security" },
+    { "id": "apply", "from": "plan", "to": "kube", "y": 445, "label": "apply + 一次性 token", "variant": "emphasis" },
+    { "id": "apply-result", "from": "kube", "to": "plan", "y": 473, "label": "每步结果 / 回滚快照", "variant": "return" }
   ],
   "activations": [
-    {
-      "participant": "user",
-      "from": 160,
-      "to": 480,
-      "type": "external"
-    },
-    {
-      "participant": "chat",
-      "from": 163,
-      "to": 480,
-      "type": "frontend"
-    },
-    {
-      "participant": "llm",
-      "from": 219,
-      "to": 255,
-      "type": "external"
-    },
-    {
-      "participant": "agent",
-      "from": 191,
-      "to": 480,
-      "type": "backend"
-    },
-    {
-      "participant": "authz",
-      "from": 275,
-      "to": 311,
-      "type": "security"
-    },
-    {
-      "participant": "exec",
-      "from": 387,
-      "to": 451,
-      "type": "backend"
-    },
-    {
-      "participant": "kube",
-      "from": 415,
-      "to": 451,
-      "type": "cloud"
-    }
+    { "participant": "user", "from": 160, "to": 480, "type": "external" },
+    { "participant": "chat", "from": 162, "to": 480, "type": "frontend" },
+    { "participant": "agent", "from": 190, "to": 400, "type": "backend" },
+    { "participant": "llm", "from": 218, "to": 256, "type": "external" },
+    { "participant": "plan", "from": 330, "to": 480, "type": "security" },
+    { "participant": "kube", "from": 274, "to": 312, "type": "cloud" },
+    { "participant": "kube", "from": 442, "to": 480, "type": "cloud" }
   ],
   "cards": [
     {
-      "dot": "emerald",
-      "title": "会话通道",
+      "dot": "cyan",
+      "title": "只读路径",
       "items": [
-        "POST /api/v1/ai/chat 建立 SSE 流",
-        "中断后经 /api/v1/ai/continue 续接"
+        "get/list/describe/logs 等只读工具直接执行",
+        "每次调用按用户自身 RBAC 判定，不共享服务账号权限",
+        "结果脱敏后进入 SSE，前端不额外持久化"
       ]
     },
     {
       "dot": "rose",
-      "title": "权限与确认",
+      "title": "写操作闸门",
       "items": [
-        "工具授权映射用户自身 RBAC 权限",
-        "变更类工具强制人工确认"
+        "计划模式开启时，create/apply/update/patch/delete 不再直接执行",
+        "Agent 只能创建计划并追加步骤，不能审批",
+        "创建者不能审批；执行前重新检查创建者当下 RBAC"
       ]
     },
     {
-      "dot": "cyan",
-      "title": "执行与留痕",
+      "dot": "amber",
+      "title": "审批与执行",
       "items": [
-        "执行经集群 ClientSet 访问 K8s",
-        "结果脱敏并写入 ResourceHistory"
+        "计划在变更中心展示 diff、dry-run 与风险等级",
+        "apply 使用一次性 approval token，与状态 CAS 同事务消费",
+        "失败步骤标记 FAILED，其余 SKIPPED，可按快照回滚"
       ]
     }
   ]

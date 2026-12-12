@@ -1,20 +1,22 @@
 # Architecture
 
-KubeOsprey ships as a single Go binary that embeds the React frontend. The diagrams on this page show how a request travels through that binary, how it reaches your clusters, and how the AI assistant, metrics pipeline, and build fit around it.
+KubeOsprey ships as a single Go binary that embeds the React frontend. This page starts from the system overview and then walks through requests and identity, cluster access, resource operations, AI and change governance, notifications and plugins, and finally metrics and the build.
 
-Every diagram is interactive. The inline view supports zoom, pan, and theme switching; use **Open full screen** to get guided views that walk through one path at a time, component search, and the summary cards.
+Every diagram is an interactive Archify view: it plays the data-flow motion by default and supports wheel zoom, drag pan, and double-click drilling. Use the toolbar above each diagram to pause the motion, expand it in-page, or open it in a new tab. Components in the overview carry drilldown passports, so a double-click opens the matching module diagram.
 
 ::: tip Reading order
-Start with the [system architecture](#system-architecture) to build a mental model, then follow one call through the [request lifecycle](#resource-api-request-lifecycle). The remaining diagrams go deeper into multi-cluster access, AI and change governance, metrics, and the build, in whatever order matches your interest.
+Start with the [system architecture](#system-architecture) to build a mental model, then follow one call through the [resource API request lifecycle](#resource-api-request-lifecycle) and [authentication and authorization](#authentication-and-authorization). After that, read the cluster, resource operations, AI and change governance, and notification and plugin sections in any order. The [diagram index](#diagram-index) lists every diagram and its source entry point.
 :::
 
 ## System architecture
 
-The browser loads the embedded React SPA, while external MCP clients (Claude Code, Cursor, and others) connect through `/api/v1/mcp`; both share the same `/api/v1` entry point and authentication. Requests pass through `RequireAuth` and the RBAC middleware, then fan out to resources and operations, the AI assistant, change governance, and observability and caching. All cluster access goes through the `ClusterManager`, which keeps a `ClientSet` per cluster, either direct (in-cluster or kubeconfig) or through a [cluster agent](./cluster-agent) reverse tunnel. Metrics queries are routed to the cluster's Prometheus; informer snapshots land in the store so lists, global search, and topology queries can read the cache; AI and MCP tool calls reuse the calling user's own RBAC permissions, and writes wait in a change plan for approval.
+The browser loads the embedded React SPA, while external MCP clients (Claude Code, Cursor, and others) connect through `/api/v1/mcp`; both share the same `/api/v1` entry point and authentication. Requests pass through `RequireAuth` and the RBAC middleware, then fan out to resources and operations, the AI assistant, change governance, observability and caching, the plugin runtime, the task scheduler, notifications, and operation audit.
 
-<DiagramFrame src="/diagrams/en/kube-osprey-architecture.html" title="KubeOsprey system architecture" :height="480" />
+All cluster access goes through the `ClusterManager`, which keeps a `ClientSet` per cluster, either direct (in-cluster or kubeconfig) or through a [cluster agent](./cluster-agent) reverse tunnel. Metrics queries are routed to the cluster's Prometheus; informer snapshots land in the store so lists, global search, and topology queries can read the cache; AI and MCP tool calls reuse the calling user's own RBAC permissions, and writes wait in a change plan for approval.
 
-Authorization is decided by KubeOsprey's own role model stored in its database, not by Kubernetes RBAC. See [RBAC Configuration](\/en/config/rbac-config) for how roles map to resources and clusters.
+<DiagramFrame src="/diagrams/en/kube-osprey-architecture.html" title="KubeOsprey system architecture" :height="540" />
+
+The overview now covers 19 components and 25 relationships, with four guided views: request path, AI and change governance, clusters and observability, and platform and notifications.
 
 ## Resource API request lifecycle
 
@@ -22,13 +24,21 @@ A list request such as `GET /api/v1/pods?namespace=_all` authenticates with the 
 
 <DiagramFrame src="/diagrams/en/kube-osprey-request-sequence.html" title="Resource API request lifecycle" :height="520" />
 
-The JWT itself lives for 24 hours and the cookie for 48, which is the window in which a silent refresh can succeed. API key format and refresh behavior are documented under [Authentication](\/en/api/authentication).
+The JWT itself lives for 24 hours and the cookie for 48, which is the window in which a silent refresh can succeed. API key format and refresh behavior are documented under [Authentication](/en/api/authentication).
+
+## Authentication and authorization
+
+`RequireAuth` accepts three identity sources: the JWT cookie, an `Authorization: Bearer` API key, and a cluster agent registration credential. Authentication answers "who"; `pkg/rbac` answers "what may they do" by combining user, role, resource verb, and cluster scope before the handler runs. OIDC login, first-admin bootstrap, and API key rotation all feed the same user model, so there is no bypass path.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-auth.html" title="Authentication, identity, and authorization" :height="540" />
+
+The key boundary: KubeOsprey's role model is independent of Kubernetes RBAC, and AI or MCP never borrow a service account. Every tool call is checked again against the calling user's current permissions.
 
 ## Cluster client sync lifecycle
 
 The `ClusterManager` reconciles every cluster record once a minute and whenever `TriggerClusterSync` is called after a change. For each cluster it builds a `ClientSet` from the configured credential source, picks the access mode, and discovers a Prometheus URL when one is available. A failed build is recoverable and is retried on the next round; deleting or disabling a cluster removes its client.
 
-<DiagramFrame src="/diagrams/en/kube-osprey-cluster-sync.html" title="Cluster client sync lifecycle" :height="580" />
+<DiagramFrame src="/diagrams/en/kube-osprey-cluster-sync.html" title="Cluster client sync lifecycle" :height="520" />
 
 ## cluster-agent registration and reverse tunnel
 
@@ -38,15 +48,79 @@ For clusters that the server cannot reach directly, an administrator adds the cl
 
 Setup steps and permission profiles are covered in [KubeOsprey Cluster Agent](./cluster-agent).
 
+## Resource sync, search, and topology
+
+`syncengine` creates reflectors only for supported resource kinds; sync is off by default and enabled per kind. Lists, detail, global search, and topology read the `sync_objects` snapshot first; uncovered kinds or live label queries fall back to the Kubernetes API. Secret content never enters the snapshot, only metadata. Topology joins workloads, Services, Ingresses, and storage by namespace at query time, while search groups results by kind and namespace.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-resource-sync.html" title="Resource sync, search, and topology" :height="520" />
+
+The cache is not a strongly consistent copy: sync lag, uncovered kinds, and live label queries all take the fallback path. When a page disagrees with the cluster, first check whether that resource kind has sync enabled.
+
+## Resource writes, batch operations, and history
+
+Write requests pass RBAC and enter the resource handler, which dispatches `create`, `update`, `patch`, and `delete` through the `ClusterManager`'s `ClientSet` to the target cluster. Batch operations split multiple targets into per-item tasks and record each success or failure; before deleting, KubeOsprey captures an object snapshot and writes it to resource history for comparison and rollback reference. Namespace deletion, node cordon/drain, and other high-risk actions have separate confirmation and protection logic.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-resource-write.html" title="Resource writes, batch operations, and history" :height="760" />
+
+## Log Center, web terminal, and proxy
+
+Log Center streams logs per Pod and container with keyword filtering, time ranges, and download; the web terminal forwards stdin/stdout between the browser and kubelet over the `exec` subprotocol and is gated by `pods/exec` RBAC. When a cluster is not directly reachable, both paths reuse the `ClusterManager` dialer and reach the API Server through the cluster-agent tunnel.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-logs-terminal.html" title="Log Center, web terminal, and proxy" :height="500" />
+
+Terminal sessions are audited; log streams are not persisted and end when the page closes. In production, pair this with operation audit to answer who ran which command and when.
+
+## Helm management and auto-upgrade
+
+The Helm page reads releases, revision history, and values, and supports install, upgrade, rollback, and uninstall. Auto-upgrade is owned by `pkg/scheduler`: it scans enabled tasks every minute and uses a 10-minute lock so replicas do not run the same task twice. The task type is `helm_release_auto_upgrade`; it only moves to higher versions and can roll back on failure. Release history is stored both in the Kubernetes Secret and in KubeOsprey's own history table.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-helm.html" title="Helm management and auto-upgrade" :height="660" />
+
+## Cluster health diagnostics
+
+Health diagnostics uses `errgroup` to check nodes, Pods, PVCs, and the control plane in parallel; Prometheus Top queries have a 15-second timeout. Each check has a stable ID and the frontend localizes its text. `critical` and `warning` deduct weighted points, producing a cluster health score with expandable findings. Diagnostics are read-only and never mutate the cluster.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-health.html" title="Cluster health diagnostics" :height="560" />
+
 ## AI session and tool calls
 
-The [AI Assistant](./ai-assistant) opens an SSE stream with `POST /api/v1/ai/chat` and runs an agent loop against the configured LLM provider. Each tool call the model proposes goes through `AuthorizeToolForUser`, which maps it onto the requesting user's own RBAC permissions, so the assistant can never do more than the person using it. Mutating tools additionally pause for a confirmation card in the chat; once confirmed, the tool executes through the cluster `ClientSet`, sensitive fields are redacted from the result, and the change is written to [Resource History](./resource-history).
+The [AI Assistant](./ai-assistant) opens an SSE stream with `POST /api/v1/ai/chat` and runs an agent loop against the configured LLM provider. Each tool call the model proposes goes through `AuthorizeToolForUser`, which maps it onto the requesting user's own RBAC permissions, so the assistant can never do more than the person using it. Read tools execute directly and redact results; write tools no longer land directly, but become change plans that a human approves in Change Center.
 
-<DiagramFrame src="/diagrams/en/kube-osprey-ai-toolcall.html" title="AI session and tool calls" :height="500" />
+<DiagramFrame src="/diagrams/en/kube-osprey-ai-toolcall.html" title="AI assistant and change governance" :height="540" />
+
+## MCP client access
+
+The MCP endpoint is off by default. When enabled, external clients connect through `/api/v1/mcp` over Streamable HTTP, reuse the KubeOsprey session, and are rate-limited per user with a sliding window (60 requests/min by default). The tool surface has two groups: read tools cover resources, workloads, events, logs, node/Pod metrics, and Prometheus queries; plan tools cover create, append, finalize, status, and apply. MCP has no direct write tool, and `apply_change_plan` must carry the one-time `approval_token` returned when the plan was created.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-mcp.html" title="MCP client access and tool calls" :height="500" />
+
+## Change plan approval lifecycle
+
+A change plan separates "what should happen" from "may it run". A plan moves from `CREATED` to `PENDING` and waits for someone with approval permission; the creator cannot approve their own plan. Once approved it enters `APPLYING` and runs steps in order, storing a before-snapshot for each step. All steps succeeding yields `APPLIED`, a failure yields `FAILED`, and the remaining steps are marked `SKIPPED`. `PENDING` expires after 30 minutes by default. Rollback restores snapshots in reverse, moving through `ROLLING_BACK` to `ROLLED_BACK` or `ROLLBACK_FAILED`. Apply uses a one-time token consumed in the same transaction as the state CAS, preventing double execution.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-changeplan.html" title="Change plan approval lifecycle" :height="520" />
+
+State machine, approval rules, and rollback semantics are detailed in [Change Plans](./change-plans).
+
+## Alert collection and notification delivery
+
+`notifypoller` polls every minute. The first poll only warms up, so existing alerts are not all sent at once; the event window is 5 minutes and the fingerprint TTL is 24 hours, so the same fingerprint notifies only once per window. Alerts with no subscribers are skipped. Channels include DingTalk, WeCom, Feishu, Slack, and generic webhooks; delivery results are written back to the channel and failures can be retried by policy.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-notification.html" title="Alert collection and notification delivery" :height="760" />
+
+Configuration and channel templates are in [Alert Center](./alert-center).
+
+## Plugin installation and frontend runtime
+
+Plugins support three sources: `tar.gz` upload, Catalog, and npm. The server limits packages to 50 MiB, extracted content to 200 MiB, at most 10,000 entries, and manifests to 1 MiB; SDK must be `>=0.0.6`. After installation the frontend loads plugins through Module Federation with the host name fixed to `kite`; plugins can register pages, navigation items, and settings panels, while the backend mounts APIs and permissions declared in the manifest.
+
+<DiagramFrame src="/diagrams/en/kube-osprey-plugins.html" title="Plugin installation and frontend runtime" :height="560" />
+
+Plugin development and manifest fields are covered in [Plugin System](/en/plugins/).
 
 ## Monitoring metrics data flow
 
-Metrics for the [Monitoring](./monitoring) views come from the cluster's Prometheus, which KubeOsprey discovers automatically or takes from [Prometheus Setup](\/en/config/prometheus-setup). Queries are routed per cluster: in-cluster URLs go through the Kubernetes API proxy, agent-mode clusters dial through the tunnel, and everything else connects directly. `pkg/prometheus` issues `Query` and `QueryRange` calls, `pkg/metrics` exposes them under `/api/v1/prometheus/*` with RBAC filtering, and live Pod metrics fall back to `metrics-server` when Prometheus is unavailable.
+Metrics for the [Monitoring](./monitoring) views come from the cluster's Prometheus, which KubeOsprey discovers automatically or takes from [Prometheus Setup](/en/config/prometheus-setup). Queries are routed per cluster: in-cluster URLs go through the Kubernetes API proxy, agent-mode clusters dial through the tunnel, and everything else connects directly. `pkg/prometheus` issues `Query` and `QueryRange` calls, `pkg/metrics` exposes them under `/api/v1/prometheus/*` with RBAC filtering, and live Pod metrics fall back to `metrics-server` when Prometheus is unavailable.
 
 <DiagramFrame src="/diagrams/en/kube-osprey-metrics-dataflow.html" title="Monitoring metrics data flow" :height="470" />
 
@@ -58,8 +132,26 @@ Metrics for the [Monitoring](./monitoring) views come from the cluster's Prometh
 
 See [Getting Started](./installation) for the Helm installation path.
 
-## Scope and maintenance
+## Diagram index
 
-These diagrams cover the core request path, cluster access, AI and change governance, metrics, and the build. Feature modules such as the [Alert Center](./alert-center), [Log Center](./log-center), the [plugin system](/en/plugins/), and notification channels sit on the same Gin → `ClusterManager` path and are described in their own guides.
+| Diagram | Focus | Main source entry |
+| --- | --- | --- |
+| System architecture | Component boundaries, request path, AI and governance, platform | `routes.go`, `pkg/cluster`, `pkg/ai` |
+| Resource API request lifecycle | Auth, RBAC, cache read, fallback | `routes.go`, `pkg/rbac`, `pkg/syncengine` |
+| Authentication and authorization | JWT / API key / agent credential, role bindings | `pkg/auth`, `pkg/rbac` |
+| Cluster client sync lifecycle | Per-minute reconcile, access modes, Prometheus discovery | `pkg/cluster` |
+| cluster-agent registration and tunnel | Registration, NaCl-box, remotedialer | `pkg/cluster/agent`, `cmd` |
+| Resource sync, search, and topology | Reflectors, `sync_objects`, fallback, topology | `pkg/syncengine` |
+| Resource writes, batch operations, and history | Write verbs, batch tasks, snapshots and history | `pkg/resources`, `pkg/history` |
+| Log Center, web terminal, and proxy | Log streams, exec, tunnel dialing | `pkg/logs`, `pkg/terminal` |
+| Helm management and auto-upgrade | Release actions, scheduler lock, upgrade/rollback | `pkg/helm`, `pkg/scheduler` |
+| Cluster health diagnostics | Parallel checks, scoring, Prometheus Top | `pkg/health` |
+| AI assistant and change governance | Agent loop, tool authorization, plan gate | `pkg/ai`, `pkg/changeplan` |
+| MCP client access | Handshake, rate limit, tool surface, one-time token | `pkg/mcpserver`, `routes.go` |
+| Change plan approval lifecycle | State machine, approval, apply, rollback | `pkg/changeplan` |
+| Alert collection and notification delivery | Polling, fingerprints, channel delivery | `pkg/notify` |
+| Plugin installation and frontend runtime | Three sources, package limits, Module Federation | `pkg/plugins`, `ui/src/plugins` |
+| Monitoring metrics data flow | Prometheus routing, queries, fallback | `pkg/prometheus`, `pkg/metrics` |
+| Build and delivery pipeline | Frontend build, embed, image and Helm | `Makefile`, `static.go`, `Dockerfile` |
 
-Each diagram is generated from a spec in [`docs/diagrams/`](https://github.com/fadewalk/kube-osprey/tree/main/docs/diagrams) with [Archify](https://github.com/tt-a1i/archify). When the code structure changes, edit the spec and regenerate the HTML; the README in that directory lists the commands.
+Each diagram is generated from a spec in [`docs/diagrams/`](https://github.com/fadewalk/kube-osprey/tree/main/docs/diagrams) with [Archify](https://github.com/tt-a1i/archify). When the code structure changes, edit the spec and regenerate the HTML; the README in that directory lists the commands and quality gates.

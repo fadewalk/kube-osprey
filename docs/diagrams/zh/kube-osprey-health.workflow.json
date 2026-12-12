@@ -1,0 +1,224 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "集群健康诊断",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-health.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "checks",
+        "label": "四类检查",
+        "focus": [
+          "handler",
+          "checks",
+          "kube"
+        ],
+        "note": "节点、Pod、PVC、控制面四组检查并行执行。"
+      },
+      {
+        "id": "usage",
+        "label": "用量 Top",
+        "focus": [
+          "checks",
+          "prom"
+        ],
+        "note": "Prometheus 可用时才查询 Top 节点与 Top Pod。"
+      },
+      {
+        "id": "score",
+        "label": "评分",
+        "focus": [
+          "handler",
+          "healthui"
+        ],
+        "note": "critical/warning 扣分，返回稳定的 check ID 供前端本地化。"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "健康诊断页"
+    },
+    {
+      "id": "server",
+      "label": "服务端"
+    },
+    {
+      "id": "cluster",
+      "label": "目标集群"
+    },
+    {
+      "id": "metrics",
+      "label": "指标源"
+    }
+  ],
+  "phases": [
+    {
+      "id": "request",
+      "label": "请求",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "check",
+      "label": "并行检查",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "emphasis"
+    }
+  ],
+  "mainPath": [
+    "healthui",
+    "handler",
+    "checks",
+    "kube"
+  ],
+  "nodes": [
+    {
+      "id": "healthui",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "健康诊断页",
+      "sublabel": "评分 / 风险项 / Top 列表",
+      "sources": [
+        {
+          "path": "ui/src/pages/health-diagnostics-page.tsx"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "server",
+      "col": 1,
+      "type": "backend",
+      "label": "GetHealthReport",
+      "sublabel": "pkg/system · /overview/health-report",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 61,
+          "end_line": 135
+        }
+      ]
+    },
+    {
+      "id": "checks",
+      "lane": "server",
+      "col": 2,
+      "type": "backend",
+      "label": "errgroup 并行检查",
+      "sublabel": "node · pod · pvc · control-plane",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 76,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "lane": "cluster",
+      "col": 2,
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "List / Get 节点与工作负载",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 150,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "prom",
+      "lane": "metrics",
+      "col": 1,
+      "type": "external",
+      "label": "Prometheus",
+      "sublabel": "topk CPU / 内存 · 15s 超时",
+      "sources": [
+        {
+          "path": "pkg/system/health.go",
+          "line": 94,
+          "end_line": 110
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ui-handler",
+      "from": "healthui",
+      "to": "handler",
+      "label": "GET /overview/health-report",
+      "variant": "emphasis"
+    },
+    {
+      "id": "handler-checks",
+      "from": "handler",
+      "to": "checks",
+      "label": "启动四组 goroutine"
+    },
+    {
+      "id": "checks-kube",
+      "from": "checks",
+      "to": "kube",
+      "label": "list / get 资源"
+    },
+    {
+      "id": "checks-prom",
+      "from": "checks",
+      "to": "prom",
+      "label": "Top 用量查询",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-ui",
+      "from": "handler",
+      "to": "healthui",
+      "label": "score + checks + topLists",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "检查项",
+      "items": [
+        "节点：NotReady、MemoryPressure、DiskPressure、PIDPressure、kubelet 版本偏差",
+        "工作负载：非 Running/Ready、反复重启、Job 失败、副本不足",
+        "存储：PVC Pending、Lost、容量接近上限",
+        "控制面：apiserver/controller-manager/scheduler/etcd 就绪副本"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "评分与输出",
+      "items": [
+        "critical 与 warning 分别扣分，info 不扣分，最低 0 分",
+        "check ID 稳定，前端按 ID 做中英文案与建议",
+        "只返回计数与样例对象名，不返回完整对象"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Prometheus 边界",
+      "items": [
+        "未配置 Prometheus 时只标记 prometheus_not_configured，不影响其他检查",
+        "查询失败标记 prometheus_unavailable，Top 列表为空",
+        "单次查询 15 秒超时，不阻塞四组基础检查"
+      ]
+    }
+  ]
+}

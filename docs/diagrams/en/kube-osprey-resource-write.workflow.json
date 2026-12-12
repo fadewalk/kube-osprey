@@ -1,0 +1,326 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Resource writes, batch ops, and history",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-resource-write.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "single",
+        "label": "Single-resource writes",
+        "focus": [
+          "editor",
+          "gin",
+          "handler",
+          "kube",
+          "history"
+        ],
+        "note": "Form/YAML writes go straight through RBAC to the ClientSet."
+      },
+      {
+        "id": "batch",
+        "label": "Batch operations",
+        "focus": [
+          "batch",
+          "gin",
+          "apply",
+          "kube"
+        ],
+        "note": "Each target checks Kind/namespace permission and reports failures separately"
+      },
+      {
+        "id": "history",
+        "label": "History and rollback",
+        "focus": [
+          "history",
+          "revisions",
+          "kube"
+        ],
+        "note": "Every change stores before/after; workloads can roll back by revision"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "UI"
+    },
+    {
+      "id": "ops",
+      "label": "Batch & node ops"
+    },
+    {
+      "id": "guard",
+      "label": "Access & audit"
+    },
+    {
+      "id": "svc",
+      "label": "Resource service"
+    },
+    {
+      "id": "cluster",
+      "label": "Target cluster"
+    },
+    {
+      "id": "store",
+      "label": "Persistence"
+    }
+  ],
+  "phases": [
+    {
+      "id": "entry",
+      "label": "Edit & submit",
+      "fromCol": 0,
+      "toCol": 0
+    },
+    {
+      "id": "authorize",
+      "label": "Authorize",
+      "fromCol": 1,
+      "toCol": 1,
+      "variant": "security"
+    },
+    {
+      "id": "apply",
+      "label": "Execute",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "record",
+      "label": "Record & roll back",
+      "fromCol": 4,
+      "toCol": 4
+    }
+  ],
+  "mainPath": [
+    "editor",
+    "gin",
+    "handler",
+    "kube"
+  ],
+  "nodes": [
+    {
+      "id": "editor",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "Form / YAML editor",
+      "sublabel": "Detail · create page",
+      "sources": [
+        {
+          "path": "ui/src/components/simple-yaml-editor.tsx"
+        }
+      ]
+    },
+    {
+      "id": "batch",
+      "lane": "ops",
+      "col": 0,
+      "type": "frontend",
+      "label": "Multi-select batch",
+      "sublabel": "Image / restart / scale",
+      "sources": [
+        {
+          "path": "ui/src/components/resource-batch-action-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "gin",
+      "lane": "guard",
+      "col": 1,
+      "type": "security",
+      "label": "Auth + RBAC + audit",
+      "sublabel": "RequireAuth · RBACMiddleware",
+      "sources": [
+        {
+          "path": "pkg/middleware/rbac.go",
+          "line": 15,
+          "end_line": 50
+        },
+        {
+          "path": "pkg/middleware/operation_audit.go",
+          "line": 172
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "svc",
+      "col": 2,
+      "type": "backend",
+      "label": "Resource handler",
+      "sublabel": "CRUD · Apply · workload-ops",
+      "sources": [
+        {
+          "path": "pkg/resources/generic_resource_handler.go",
+          "line": 90,
+          "end_line": 140
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "lane": "cluster",
+      "col": 3,
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "ClientSet · dynamic client",
+      "sources": [
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 403,
+          "end_line": 420
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "lane": "store",
+      "col": 2,
+      "type": "database",
+      "label": "ResourceHistory",
+      "sublabel": "before / after snapshot",
+      "sources": [
+        {
+          "path": "pkg/model/resource_history.go",
+          "line": 1,
+          "end_line": 40
+        },
+        {
+          "path": "pkg/resources/generic_resource_handler_history.go",
+          "line": 17,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "revisions",
+      "lane": "store",
+      "col": 3,
+      "type": "backend",
+      "label": "Workload revision",
+      "sublabel": "ReplicaSet / ControllerRevision",
+      "sources": [
+        {
+          "path": "pkg/resources/workload_revisions.go"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "lane": "store",
+      "col": 1,
+      "type": "database",
+      "label": "operation_logs",
+      "sublabel": "Sensitive fields redacted",
+      "sources": [
+        {
+          "path": "pkg/model/operation_log.go",
+          "line": 13,
+          "end_line": 33
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "editor-gin",
+      "from": "editor",
+      "to": "gin",
+      "label": "POST/PUT/PATCH/DELETE",
+      "variant": "emphasis"
+    },
+    {
+      "id": "batch-gin",
+      "from": "batch",
+      "to": "gin",
+      "label": "POST /workload-ops/*"
+    },
+    {
+      "id": "gin-handler",
+      "from": "gin",
+      "to": "handler",
+      "label": "RBAC allow"
+    },
+    {
+      "id": "handler-kube",
+      "from": "handler",
+      "to": "kube",
+      "label": "Write object",
+      "variant": "emphasis"
+    },
+    {
+      "id": "kube-handler",
+      "from": "kube",
+      "to": "handler",
+      "label": "Object / conflict / deny",
+      "variant": "default"
+    },
+    {
+      "id": "gin-audit",
+      "from": "gin",
+      "to": "audit",
+      "label": "OperationAudit",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-revisions",
+      "from": "handler",
+      "to": "revisions",
+      "label": "Read history"
+    },
+    {
+      "id": "revisions-kube",
+      "from": "revisions",
+      "to": "kube",
+      "label": "Roll back revision",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-history",
+      "from": "handler",
+      "to": "history",
+      "label": "Record change",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Single-resource writes",
+      "items": [
+        "Create/update go straight to the dynamic client, bypassing change plans",
+        "YAML apply uses server-side apply; conflicts return 409",
+        "Delete cascades in the foreground by default; Terminating is visible on detail"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Batch operations",
+      "items": [
+        "Each target checks update permission for its Kind + namespace",
+        "A partial failure does not roll back successful objects; errors are returned per item",
+        "Node cordon/uncordon/drain use the same batch entry"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "History and audit",
+      "items": [
+        "ResourceHistory records actor, method, path, and before/after",
+        "Workload revision comes from ReplicaSet/ControllerRevision",
+        "Audit redacts Secret/Token and other sensitive fields"
+      ]
+    }
+  ]
+}

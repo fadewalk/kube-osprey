@@ -2,14 +2,14 @@
   "schema_version": 2,
   "diagram_type": "workflow",
   "meta": {
-    "title": "cluster-agent 注册与反向隧道",
-    "locale": "zh-CN",
+    "title": "cluster-agent registration and reverse tunnel",
+    "locale": "en",
     "quality_profile": "showcase",
     "output": "kube-osprey-cluster-agent.html",
     "views": [
       {
         "id": "happy-path",
-        "label": "接入主路径",
+        "label": "Registration path",
         "focus": [
           "admin",
           "manifest",
@@ -20,56 +20,56 @@
           "clientset",
           "kubeapi"
         ],
-        "note": "从管理员添加集群到经隧道读写 K8s API。"
+        "note": "From adding a cluster to reading the K8s API through the tunnel."
       },
       {
         "id": "security-gate",
-        "label": "安全与重试",
+        "label": "Security and retry",
         "focus": [
           "verify",
           "rejected",
           "deploy"
         ],
-        "note": "Token 校验失败时的处理与重试。"
+        "note": "How a failed token check is handled and retried."
       }
     ]
   },
   "lanes": [
     {
       "id": "ops",
-      "label": "运维管理员"
+      "label": "Operator"
     },
     {
       "id": "server",
-      "label": "Kite 服务端"
+      "label": "KubeOsprey server"
     },
     {
       "id": "cluster",
-      "label": "目标集群"
+      "label": "Target cluster"
     },
     {
       "id": "failure",
-      "label": "异常处理",
+      "label": "Error handling",
       "variant": "exception"
     }
   ],
   "phases": [
     {
       "id": "prep",
-      "label": "接入准备",
+      "label": "Prepare",
       "fromCol": 0,
       "toCol": 1
     },
     {
       "id": "enroll",
-      "label": "注册与校验",
+      "label": "Register & verify",
       "fromCol": 2,
       "toCol": 3,
       "variant": "emphasis"
     },
     {
       "id": "tunnel",
-      "label": "隧道与访问",
+      "label": "Tunnel & access",
       "fromCol": 4,
       "toCol": 5,
       "variant": "security"
@@ -78,7 +78,7 @@
   "groups": [
     {
       "id": "agent-lifecycle",
-      "label": "Agent 生命周期",
+      "label": "Agent lifecycle",
       "lane": "cluster",
       "fromCol": 2,
       "toCol": 3,
@@ -86,7 +86,7 @@
     },
     {
       "id": "tunnel-setup",
-      "label": "隧道建立",
+      "label": "Tunnel setup",
       "lane": "server",
       "fromCol": 4,
       "toCol": 5,
@@ -109,8 +109,8 @@
       "lane": "ops",
       "col": 0,
       "type": "external",
-      "label": "管理员",
-      "sublabel": "添加 Agent 模式集群",
+      "label": "Administrator",
+      "sublabel": "Add an agent-mode cluster",
       "width": 132
     },
     {
@@ -118,18 +118,18 @@
       "lane": "server",
       "col": 1,
       "type": "backend",
-      "label": "生成接入清单",
-      "sublabel": "manifest.go · 权限档案",
+      "label": "Join manifest",
+      "sublabel": "manifest.go · permission profile",
       "tag": "readOnly / operator / custom",
-      "width": 132
+      "width": 145
     },
     {
       "id": "deploy",
       "lane": "cluster",
       "col": 2,
       "type": "cloud",
-      "label": "部署 cluster-agent",
-      "sublabel": "同一二进制子命令",
+      "label": "Deploy cluster-agent",
+      "sublabel": "same binary subcommand",
       "width": 132
     },
     {
@@ -137,16 +137,16 @@
       "lane": "cluster",
       "col": 3,
       "type": "messagebus",
-      "label": "注册请求",
-      "sublabel": "NaCl-box 加密集群凭据",
-      "width": 132
+      "label": "Registration request",
+      "sublabel": "NaCl-box encrypted credentials",
+      "width": 136
     },
     {
       "id": "verify",
       "lane": "server",
       "col": 3,
       "type": "security",
-      "label": "校验注册 Token",
+      "label": "Verify token",
       "sublabel": "ClusterAgentTokenHash",
       "width": 132
     },
@@ -155,7 +155,7 @@
       "lane": "server",
       "col": 4,
       "type": "messagebus",
-      "label": "反向隧道建立",
+      "label": "Open tunnel",
       "sublabel": "remotedialer WebSocket",
       "width": 132
     },
@@ -164,7 +164,7 @@
       "lane": "server",
       "col": 5,
       "type": "backend",
-      "label": "ClientSet 就绪",
+      "label": "ClientSet ready",
       "sublabel": "ClusterManager · RESTConfig",
       "width": 132
     },
@@ -174,7 +174,7 @@
       "col": 5,
       "type": "cloud",
       "label": "Kubernetes API",
-      "sublabel": "经隧道拨号访问",
+      "sublabel": "Dial through the tunnel",
       "width": 132
     },
     {
@@ -182,9 +182,9 @@
       "lane": "failure",
       "col": 4,
       "type": "security",
-      "label": "注册失败",
-      "sublabel": "Token 不匹配 / 清单过期",
-      "width": 132
+      "label": "Registration failed",
+      "sublabel": "token mismatch / manifest expired",
+      "width": 149
     }
   ],
   "edges": [
@@ -192,7 +192,7 @@
       "id": "admin-manifest",
       "from": "admin",
       "to": "manifest",
-      "label": "添加集群"
+      "label": "Add cluster"
     },
     {
       "id": "manifest-deploy",
@@ -204,26 +204,26 @@
       "id": "deploy-register",
       "from": "deploy",
       "to": "register",
-      "label": "启动后注册"
+      "label": "Register on startup"
     },
     {
       "id": "register-verify",
       "from": "register",
       "to": "verify",
-      "label": "加密凭据",
+      "label": "Encrypted credential",
       "variant": "security"
     },
     {
       "id": "verify-wsconn",
       "from": "verify",
       "to": "wsconn",
-      "label": "校验通过"
+      "label": "Verified"
     },
     {
       "id": "verify-rejected",
       "from": "verify",
       "to": "rejected",
-      "label": "校验失败",
+      "label": "Verification failed",
       "variant": "security",
       "role": "error"
     },
@@ -231,7 +231,7 @@
       "id": "rejected-deploy",
       "from": "rejected",
       "to": "deploy",
-      "label": "修正后重试",
+      "label": "Retry after fix",
       "variant": "dashed",
       "role": "branch"
     },
@@ -239,39 +239,39 @@
       "id": "wsconn-clientset",
       "from": "wsconn",
       "to": "clientset",
-      "label": "隧道拨号器"
+      "label": "Tunnel dialer"
     },
     {
       "id": "clientset-kubeapi",
       "from": "clientset",
       "to": "kubeapi",
-      "label": "读写 K8s API",
+      "label": "Read/write K8s API",
       "variant": "emphasis"
     }
   ],
   "cards": [
     {
       "dot": "cyan",
-      "title": "接入模式",
+      "title": "Access modes",
       "items": [
-        "直连 / kubeconfig / agent 三模式",
-        "Agent 适合网络隔离场景"
+        "Direct / kubeconfig / agent",
+        "Agent fits network-isolated clusters"
       ]
     },
     {
       "dot": "rose",
-      "title": "安全机制",
+      "title": "Security",
       "items": [
-        "注册凭据 NaCl 加密，仅存哈希",
-        "权限档案默认最小化"
+        "Registration credentials are NaCl-encrypted; only hashes are stored",
+        "Permission profiles default to least privilege"
       ]
     },
     {
       "dot": "emerald",
-      "title": "运行时",
+      "title": "Runtime",
       "items": [
-        "WebSocket 长连接自动重连",
-        "按集群 ID 经隧道拨号"
+        "The long-lived WebSocket reconnects automatically",
+        "Dial by cluster ID through the tunnel"
       ]
     }
   ]

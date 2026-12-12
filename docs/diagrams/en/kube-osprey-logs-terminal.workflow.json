@@ -1,0 +1,288 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Log Center, web terminal, and proxy",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-logs-terminal.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "logs",
+        "label": "Log stream",
+        "focus": [
+          "logcenter",
+          "stream",
+          "kube",
+          "pod"
+        ],
+        "note": "Single Pod, multi-Pod aggregation, and previous logs share one WebSocket."
+      },
+      {
+        "id": "terminal",
+        "label": "Terminal",
+        "focus": [
+          "terminal",
+          "stream",
+          "kube",
+          "pod"
+        ],
+        "note": "Pod exec uses remotecommand; the node terminal is a separate privileged entry"
+      },
+      {
+        "id": "proxy",
+        "label": "Proxy",
+        "focus": [
+          "proxyui",
+          "proxy",
+          "apiserver"
+        ],
+        "note": "Only Pod/Service proxy subresources are allowed, checked against get permission."
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "UI"
+    },
+    {
+      "id": "server",
+      "label": "KubeOsprey server"
+    },
+    {
+      "id": "cluster",
+      "label": "Target cluster"
+    }
+  ],
+  "phases": [
+    {
+      "id": "connect",
+      "label": "Connect",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "stream",
+      "label": "Stream",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "close",
+      "label": "Close & cleanup",
+      "fromCol": 4,
+      "toCol": 4
+    }
+  ],
+  "mainPath": [
+    "logcenter",
+    "stream",
+    "kube",
+    "pod"
+  ],
+  "nodes": [
+    {
+      "id": "logcenter",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "Log Center",
+      "sublabel": "Multi-Pod / download",
+      "sources": [
+        {
+          "path": "ui/src/pages/log-center-page.tsx"
+        }
+      ]
+    },
+    {
+      "id": "terminal",
+      "lane": "ui",
+      "col": 1,
+      "type": "frontend",
+      "label": "Web terminal",
+      "sublabel": "xterm.js · container picker",
+      "sources": [
+        {
+          "path": "ui/src/components/terminal.tsx"
+        }
+      ]
+    },
+    {
+      "id": "proxyui",
+      "lane": "ui",
+      "col": 3,
+      "type": "frontend",
+      "label": "Proxy entry",
+      "sublabel": "Pod / Service detail",
+      "sources": [
+        {
+          "path": "ui/src/pages/service-detail.tsx"
+        }
+      ]
+    },
+    {
+      "id": "stream",
+      "lane": "server",
+      "col": 2,
+      "type": "backend",
+      "label": "Stream session handler",
+      "sublabel": "LogsHandler · TerminalHandler · wsutil",
+      "sources": [
+        {
+          "path": "pkg/resources/logs_handler.go",
+          "line": 29,
+          "end_line": 120
+        },
+        {
+          "path": "pkg/terminal/terminal_handler.go",
+          "line": 29,
+          "end_line": 70
+        }
+      ]
+    },
+    {
+      "id": "proxy",
+      "lane": "server",
+      "col": 3,
+      "type": "backend",
+      "label": "ProxyHandler",
+      "sublabel": "pkg/proxy · get permission",
+      "sources": [
+        {
+          "path": "pkg/proxy/handler.go",
+          "line": 20,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "lane": "cluster",
+      "col": 2,
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "GetLogs · exec · proxy",
+      "sources": [
+        {
+          "path": "pkg/kube/log.go",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "pod",
+      "lane": "cluster",
+      "col": 3,
+      "type": "cloud",
+      "label": "Pod / container",
+      "sublabel": "stdout / stderr / shell",
+      "sources": [
+        {
+          "path": "pkg/kube/terminal.go",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "apiserver",
+      "lane": "cluster",
+      "col": 4,
+      "type": "cloud",
+      "label": "API Server Proxy",
+      "sublabel": "pods/proxy · services/proxy",
+      "sources": [
+        {
+          "path": "pkg/kube/proxy.go",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "log-stream",
+      "from": "logcenter",
+      "to": "stream",
+      "label": "WS /logs?follow",
+      "variant": "emphasis"
+    },
+    {
+      "id": "term-stream",
+      "from": "terminal",
+      "to": "stream",
+      "label": "WS /terminal"
+    },
+    {
+      "id": "stream-kube",
+      "from": "stream",
+      "to": "kube",
+      "label": "GetLogs / exec",
+      "variant": "emphasis"
+    },
+    {
+      "id": "kube-pod",
+      "from": "kube",
+      "to": "pod",
+      "label": "Log stream / shell"
+    },
+    {
+      "id": "stream-ui",
+      "from": "stream",
+      "to": "logcenter",
+      "label": "Log frames / end marker",
+      "variant": "dashed"
+    },
+    {
+      "id": "proxy-click",
+      "from": "proxyui",
+      "to": "proxy",
+      "label": "GET /proxy/*"
+    },
+    {
+      "id": "proxy-forward",
+      "from": "proxy",
+      "to": "apiserver",
+      "label": "Forward HTTP",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Log stream",
+      "items": [
+        "tailLines / sinceSeconds / timestamps / previous map to PodLogOptions",
+        "With namespace=_all, list Running Pods, call GetLogs per Pod, and multiplex one connection",
+        "Logs are not stored; the browser keeps only the current session buffer"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Terminal boundary",
+      "items": [
+        "Pod terminal requires pods/exec; attach=true waits for the debug container",
+        "Node terminal is admin-only and must be enabled; it creates a privileged Pod for nsenter",
+        "Closing the terminal reclaims the remotecommand stream and debug Pod"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Proxy limits",
+      "items": [
+        "Only proxy subresources of Pods and Services are allowed",
+        "Checked against get permission; never escalated to create/update",
+        "The path is forwarded to the API Server as-is; responses are not cached"
+      ]
+    }
+  ]
+}

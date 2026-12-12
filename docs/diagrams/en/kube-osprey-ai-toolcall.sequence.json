@@ -2,46 +2,51 @@
   "schema_version": 1,
   "diagram_type": "sequence",
   "meta": {
-    "title": "AI Session and Tool Calls",
+    "title": "AI assistant and change governance",
     "locale": "en",
     "quality_profile": "showcase",
     "column_fit": "spread",
     "viewBox": [
-      1080,
-      560
+      900,
+      580
     ],
     "output": "kube-osprey-ai-toolcall.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
     "views": [
       {
-        "id": "agent-loop",
-        "label": "Agent loop",
+        "id": "read",
+        "label": "Read-only tools",
         "focus": [
           "user",
           "chat",
-          "llm",
-          "agent"
-        ],
-        "note": "The SSE conversation and the LLM tool-call loop."
-      },
-      {
-        "id": "authorization",
-        "label": "Authorization and confirmation",
-        "focus": [
           "agent",
-          "authz",
-          "chat"
-        ],
-        "note": "Tool authorization maps to the user's RBAC; mutations need confirmation."
-      },
-      {
-        "id": "execution",
-        "label": "Tool execution",
-        "focus": [
-          "agent",
-          "exec",
           "kube"
         ],
-        "note": "Runs through the cluster ClientSet and redacts the result."
+        "note": "Read tools run directly under the user RBAC; results are redacted."
+      },
+      {
+        "id": "plan",
+        "label": "Writes become plans",
+        "focus": [
+          "agent",
+          "plan",
+          "chat"
+        ],
+        "note": "Write tools do not run directly; they become plans awaiting approval."
+      },
+      {
+        "id": "apply",
+        "label": "Approval and execution",
+        "focus": [
+          "chat",
+          "plan",
+          "kube"
+        ],
+        "note": "After human approval, steps run in order and the token is consumed once."
       }
     ]
   },
@@ -50,43 +55,97 @@
       "id": "user",
       "type": "external",
       "label": "User",
-      "sublabel": "Ops question"
+      "sublabel": "Chat / approval"
     },
     {
       "id": "chat",
       "type": "frontend",
       "label": "AI chat",
-      "sublabel": "ai-chat component"
-    },
-    {
-      "id": "llm",
-      "type": "external",
-      "label": "LLM provider",
-      "sublabel": "Anthropic / OpenAI"
+      "sublabel": "SSE + plan card",
+      "sources": [
+        {
+          "path": "ui/src/components/ai-chat"
+        }
+      ]
     },
     {
       "id": "agent",
       "type": "backend",
       "label": "Agent loop",
-      "sublabel": "pkg/ai"
+      "sublabel": "pkg/ai · tool authz",
+      "sources": [
+        {
+          "path": "pkg/ai/agent.go",
+          "line": 256,
+          "end_line": 330
+        },
+        {
+          "path": "pkg/ai/tool_authorization.go",
+          "line": 206,
+          "end_line": 240
+        }
+      ]
     },
     {
-      "id": "authz",
+      "id": "llm",
+      "type": "external",
+      "label": "LLM provider",
+      "sublabel": "Anthropic / OpenAI",
+      "sources": [
+        {
+          "path": "pkg/ai/config.go",
+          "line": 44,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "plan",
       "type": "security",
-      "label": "Authorization",
-      "sublabel": "AuthorizeToolForUser"
-    },
-    {
-      "id": "exec",
-      "type": "backend",
-      "label": "Tool execution",
-      "sublabel": "ClientSet"
+      "label": "Change plan",
+      "sublabel": "changeplan · approval",
+      "sources": [
+        {
+          "path": "pkg/changeplan/chat_router.go",
+          "line": 1,
+          "end_line": 80
+        },
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 225,
+          "end_line": 317
+        }
+      ]
     },
     {
       "id": "kube",
       "type": "cloud",
       "label": "Kubernetes API",
-      "sublabel": "Target cluster"
+      "sublabel": "Target cluster",
+      "sources": [
+        {
+          "path": "pkg/ai/tool_authorization.go",
+          "line": 288,
+          "end_line": 320
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 315,
+      "label": "Chat and read tools"
+    },
+    {
+      "from": 320,
+      "to": 425,
+      "label": "Writes become plans"
+    },
+    {
+      "from": 430,
+      "to": 480,
+      "label": "Approval and execution"
     }
   ],
   "messages": [
@@ -95,16 +154,16 @@
       "from": "user",
       "to": "chat",
       "y": 165,
-      "label": "Describe the ops intent"
+      "label": "Describe the ops intent",
+      "variant": "emphasis"
     },
     {
-      "id": "sse-open",
+      "id": "sse",
       "from": "chat",
       "to": "agent",
       "y": 193,
-      "label": "POST /api/v1/ai/chat (SSE)",
-      "variant": "emphasis",
-      "note": "Resume after interrupt: POST /api/v1/ai/continue"
+      "label": "POST /api/v1/ai/chat（SSE）",
+      "variant": "emphasis"
     },
     {
       "id": "llm-call",
@@ -118,72 +177,70 @@
       "from": "llm",
       "to": "agent",
       "y": 249,
-      "label": "Tool call (get/list/exec/mutate)",
+      "label": "tool_call",
       "variant": "return"
     },
     {
-      "id": "authorize",
+      "id": "read-kube",
       "from": "agent",
-      "to": "authz",
+      "to": "kube",
       "y": 277,
-      "label": "AuthorizeToolForUser",
-      "variant": "security",
-      "note": "Maps to the current user's own KubeOsprey RBAC permissions"
+      "label": "Read tools: get/list/logs"
     },
     {
-      "id": "authz-result",
-      "from": "authz",
+      "id": "read-result",
+      "from": "kube",
       "to": "agent",
       "y": 305,
-      "label": "Allow / deny",
-      "variant": "return"
-    },
-    {
-      "id": "confirm-card",
-      "from": "agent",
-      "to": "chat",
-      "y": 333,
-      "label": "Confirmation card for mutating tools",
-      "variant": "dashed",
-      "note": "request_choice / request_form interaction"
-    },
-    {
-      "id": "user-confirm",
-      "from": "chat",
-      "to": "agent",
-      "y": 361,
-      "label": "Continue after user confirms",
-      "variant": "security"
-    },
-    {
-      "id": "execute",
-      "from": "agent",
-      "to": "exec",
-      "y": 389,
-      "label": "Execute tool",
-      "variant": "emphasis"
-    },
-    {
-      "id": "kube-call",
-      "from": "exec",
-      "to": "kube",
-      "y": 417,
-      "label": "K8sClient call"
-    },
-    {
-      "id": "kube-result",
-      "from": "kube",
-      "to": "exec",
-      "y": 445,
       "label": "Result · sensitive fields redacted",
       "variant": "return"
     },
     {
-      "id": "stream-reply",
+      "id": "submit-plan",
+      "from": "agent",
+      "to": "plan",
+      "y": 333,
+      "label": "Write tool → SubmitMutation",
+      "variant": "security"
+    },
+    {
+      "id": "plan-created",
+      "from": "plan",
+      "to": "agent",
+      "y": 361,
+      "label": "plan_id + pending approval",
+      "variant": "return"
+    },
+    {
+      "id": "plan-card",
       "from": "agent",
       "to": "chat",
-      "y": 475,
-      "label": "SSE streamed reply + ResourceHistory",
+      "y": 389,
+      "label": "SSE: plan created",
+      "variant": "dashed"
+    },
+    {
+      "id": "approve",
+      "from": "chat",
+      "to": "plan",
+      "y": 417,
+      "label": "User approves in Change Center",
+      "variant": "security"
+    },
+    {
+      "id": "apply",
+      "from": "plan",
+      "to": "kube",
+      "y": 445,
+      "label": "apply + one-time token",
+      "variant": "emphasis"
+    },
+    {
+      "id": "apply-result",
+      "from": "kube",
+      "to": "plan",
+      "y": 473,
+      "label": "Step result / rollback snapshot",
       "variant": "return"
     }
   ],
@@ -196,64 +253,67 @@
     },
     {
       "participant": "chat",
-      "from": 163,
+      "from": 162,
       "to": 480,
       "type": "frontend"
     },
     {
+      "participant": "agent",
+      "from": 190,
+      "to": 400,
+      "type": "backend"
+    },
+    {
       "participant": "llm",
-      "from": 219,
-      "to": 255,
+      "from": 218,
+      "to": 256,
       "type": "external"
     },
     {
-      "participant": "agent",
-      "from": 191,
+      "participant": "plan",
+      "from": 330,
       "to": 480,
-      "type": "backend"
-    },
-    {
-      "participant": "authz",
-      "from": 275,
-      "to": 311,
       "type": "security"
     },
     {
-      "participant": "exec",
-      "from": 387,
-      "to": 451,
-      "type": "backend"
+      "participant": "kube",
+      "from": 274,
+      "to": 312,
+      "type": "cloud"
     },
     {
       "participant": "kube",
-      "from": 415,
-      "to": 451,
+      "from": 442,
+      "to": 480,
       "type": "cloud"
     }
   ],
   "cards": [
     {
-      "dot": "emerald",
-      "title": "Session channel",
+      "dot": "cyan",
+      "title": "Read path",
       "items": [
-        "POST /api/v1/ai/chat opens an SSE stream",
-        "Resume via /api/v1/ai/continue after an interrupt"
+        "Read tools such as get/list/describe/logs run directly",
+        "Every call is checked against the user RBAC; no shared service-account permissions",
+        "Results are redacted before SSE; the frontend does not persist them separately"
       ]
     },
     {
       "dot": "rose",
-      "title": "Permissions and confirmation",
+      "title": "Write gate",
       "items": [
-        "Tool authorization maps to the user's own RBAC",
-        "Mutating tools require human confirmation"
+        "With plan mode on, create/apply/update/patch/delete no longer run directly",
+        "The agent can only create plans and append steps; it cannot approve",
+        "The creator cannot approve; RBAC is rechecked before execution"
       ]
     },
     {
-      "dot": "cyan",
-      "title": "Execution and audit trail",
+      "dot": "amber",
+      "title": "Approval and execution",
       "items": [
-        "Executes against K8s through the cluster ClientSet",
-        "Result is redacted and written to ResourceHistory"
+        "The plan shows diff, dry-run, and risk level in Change Center",
+        "apply consumes a one-time approval token and the state CAS in one transaction",
+        "A failed step is marked FAILED, the rest SKIPPED, and rollback follows snapshots"
       ]
     }
   ]

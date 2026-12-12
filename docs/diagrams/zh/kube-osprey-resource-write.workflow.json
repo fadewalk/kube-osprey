@@ -1,0 +1,326 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "资源写路径、批量运维与历史",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-resource-write.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "single",
+        "label": "单资源写入",
+        "focus": [
+          "editor",
+          "gin",
+          "handler",
+          "kube",
+          "history"
+        ],
+        "note": "表单/YAML 直写，RBAC 通过后调用 ClientSet。"
+      },
+      {
+        "id": "batch",
+        "label": "批量运维",
+        "focus": [
+          "batch",
+          "gin",
+          "apply",
+          "kube"
+        ],
+        "note": "逐个目标检查 Kind/namespace 权限，失败项单独返回。"
+      },
+      {
+        "id": "history",
+        "label": "历史与回滚",
+        "focus": [
+          "history",
+          "revisions",
+          "kube"
+        ],
+        "note": "每次变更留 before/after，工作负载可按 revision 回滚。"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "用户界面"
+    },
+    {
+      "id": "ops",
+      "label": "批量与节点运维"
+    },
+    {
+      "id": "guard",
+      "label": "接入与审计"
+    },
+    {
+      "id": "svc",
+      "label": "资源服务"
+    },
+    {
+      "id": "cluster",
+      "label": "目标集群"
+    },
+    {
+      "id": "store",
+      "label": "持久化"
+    }
+  ],
+  "phases": [
+    {
+      "id": "entry",
+      "label": "编辑与提交",
+      "fromCol": 0,
+      "toCol": 0
+    },
+    {
+      "id": "authorize",
+      "label": "鉴权",
+      "fromCol": 1,
+      "toCol": 1,
+      "variant": "security"
+    },
+    {
+      "id": "apply",
+      "label": "执行",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "record",
+      "label": "留痕与回滚",
+      "fromCol": 4,
+      "toCol": 4
+    }
+  ],
+  "mainPath": [
+    "editor",
+    "gin",
+    "handler",
+    "kube"
+  ],
+  "nodes": [
+    {
+      "id": "editor",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "表单 / YAML 编辑",
+      "sublabel": "详情页 · 创建页",
+      "sources": [
+        {
+          "path": "ui/src/components/simple-yaml-editor.tsx"
+        }
+      ]
+    },
+    {
+      "id": "batch",
+      "lane": "ops",
+      "col": 0,
+      "type": "frontend",
+      "label": "列表多选批量操作",
+      "sublabel": "更新镜像 / 重启 / 伸缩",
+      "sources": [
+        {
+          "path": "ui/src/components/resource-batch-action-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "gin",
+      "lane": "guard",
+      "col": 1,
+      "type": "security",
+      "label": "认证 + RBAC + 审计",
+      "sublabel": "RequireAuth · RBACMiddleware",
+      "sources": [
+        {
+          "path": "pkg/middleware/rbac.go",
+          "line": 15,
+          "end_line": 50
+        },
+        {
+          "path": "pkg/middleware/operation_audit.go",
+          "line": 172
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "svc",
+      "col": 2,
+      "type": "backend",
+      "label": "资源 Handler",
+      "sublabel": "CRUD · Apply · workload-ops",
+      "sources": [
+        {
+          "path": "pkg/resources/generic_resource_handler.go",
+          "line": 90,
+          "end_line": 140
+        }
+      ]
+    },
+    {
+      "id": "kube",
+      "lane": "cluster",
+      "col": 3,
+      "type": "cloud",
+      "label": "Kubernetes API",
+      "sublabel": "ClientSet · dynamic client",
+      "sources": [
+        {
+          "path": "pkg/cluster/cluster_manager.go",
+          "line": 403,
+          "end_line": 420
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "lane": "store",
+      "col": 2,
+      "type": "database",
+      "label": "ResourceHistory",
+      "sublabel": "before / after 快照",
+      "sources": [
+        {
+          "path": "pkg/model/resource_history.go",
+          "line": 1,
+          "end_line": 40
+        },
+        {
+          "path": "pkg/resources/generic_resource_handler_history.go",
+          "line": 17,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "revisions",
+      "lane": "store",
+      "col": 3,
+      "type": "backend",
+      "label": "工作负载 revision",
+      "sublabel": "ReplicaSet / ControllerRevision",
+      "sources": [
+        {
+          "path": "pkg/resources/workload_revisions.go"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "lane": "store",
+      "col": 1,
+      "type": "database",
+      "label": "operation_logs",
+      "sublabel": "敏感字段脱敏",
+      "sources": [
+        {
+          "path": "pkg/model/operation_log.go",
+          "line": 13,
+          "end_line": 33
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "editor-gin",
+      "from": "editor",
+      "to": "gin",
+      "label": "POST/PUT/PATCH/DELETE",
+      "variant": "emphasis"
+    },
+    {
+      "id": "batch-gin",
+      "from": "batch",
+      "to": "gin",
+      "label": "POST /workload-ops/*"
+    },
+    {
+      "id": "gin-handler",
+      "from": "gin",
+      "to": "handler",
+      "label": "RBAC 通过"
+    },
+    {
+      "id": "handler-kube",
+      "from": "handler",
+      "to": "kube",
+      "label": "写对象",
+      "variant": "emphasis"
+    },
+    {
+      "id": "kube-handler",
+      "from": "kube",
+      "to": "handler",
+      "label": "对象 / 冲突 / 拒绝",
+      "variant": "default"
+    },
+    {
+      "id": "gin-audit",
+      "from": "gin",
+      "to": "audit",
+      "label": "OperationAudit",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-revisions",
+      "from": "handler",
+      "to": "revisions",
+      "label": "读取历史"
+    },
+    {
+      "id": "revisions-kube",
+      "from": "revisions",
+      "to": "kube",
+      "label": "回滚 revision",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-history",
+      "from": "handler",
+      "to": "history",
+      "label": "记录变更",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "单资源写入",
+      "items": [
+        "创建/更新直接走 dynamic client，不经过变更计划",
+        "YAML Apply 支持 server-side apply；冲突返回 409",
+        "删除默认前台级联，Terminating 状态在详情页可见"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "批量运维",
+      "items": [
+        "每个目标单独检查 Kind + namespace 的 update 权限",
+        "部分失败不回滚已成功的对象，逐项返回错误",
+        "节点 cordon/uncordon/drain 走同一套批量入口"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "历史与审计",
+      "items": [
+        "ResourceHistory 记录操作者、方法、路径、before/after",
+        "工作负载 revision 来自 ReplicaSet/ControllerRevision",
+        "审计请求体对 Secret/Token 等敏感字段脱敏"
+      ]
+    }
+  ]
+}

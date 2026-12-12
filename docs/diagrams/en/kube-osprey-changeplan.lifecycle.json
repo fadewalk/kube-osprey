@@ -1,0 +1,325 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Change plan approval lifecycle",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-changeplan.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "happy",
+        "label": "Happy path",
+        "focus": [
+          "created",
+          "pending",
+          "approved",
+          "applying",
+          "applied"
+        ],
+        "note": "AI/MCP can only draft; after human approval the creator identity executes."
+      },
+      {
+        "id": "exits",
+        "label": "Reject and expiry",
+        "focus": [
+          "pending",
+          "rejected",
+          "expired",
+          "failed"
+        ],
+        "note": "The creator cannot self-approve; pending plans expire after 30 minutes."
+      },
+      {
+        "id": "rollback",
+        "label": "Rollback",
+        "focus": [
+          "applied",
+          "rolling_back",
+          "rolled_back",
+          "rollback_failed"
+        ],
+        "note": "Restore before-snapshots in reverse; a failure stops at ROLLBACK_FAILED."
+      }
+    ]
+  },
+  "mainPath": [
+    "created",
+    "pending",
+    "approved",
+    "applying",
+    "applied"
+  ],
+  "states": [
+    {
+      "id": "created",
+      "type": "start",
+      "label": "CREATED",
+      "sublabel": "Draft",
+      "tag": "append + dry-run",
+      "step": "01",
+      "sources": [
+        {
+          "path": "pkg/model/change_plan.go",
+          "line": 7,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "type": "waiting",
+      "label": "PENDING",
+      "sublabel": "Pending",
+      "tag": "30-minute TTL",
+      "step": "02",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 177,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "approved",
+      "type": "decision",
+      "label": "APPROVED",
+      "sublabel": "Approver signed",
+      "tag": "creator ≠ approver",
+      "step": "03",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 225,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "applying",
+      "type": "active",
+      "label": "APPLYING",
+      "sublabel": "Sequential apply",
+      "tag": "one-time token consumed",
+      "step": "04",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 288,
+          "end_line": 317
+        }
+      ]
+    },
+    {
+      "id": "applied",
+      "type": "success",
+      "label": "APPLIED",
+      "sublabel": "All steps applied",
+      "tag": "rollbackable",
+      "step": "05",
+      "sources": [
+        {
+          "path": "pkg/model/change_plan.go",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "type": "failure",
+      "label": "FAILED",
+      "sublabel": "Any step failed; rest SKIPPED",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 343,
+          "end_line": 398
+        }
+      ]
+    },
+    {
+      "id": "rejected",
+      "type": "failure",
+      "label": "REJECTED",
+      "sublabel": "Approver rejected",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 260,
+          "end_line": 286
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "type": "neutral",
+      "label": "EXPIRED",
+      "sublabel": "Approval window passed",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/service.go",
+          "line": 219,
+          "end_line": 223
+        }
+      ]
+    },
+    {
+      "id": "rolling_back",
+      "type": "active",
+      "label": "ROLLING_BACK",
+      "sublabel": "Reverse before-snapshots",
+      "tag": "approve permission",
+      "sources": [
+        {
+          "path": "pkg/changeplan/rollback.go",
+          "line": 47,
+          "end_line": 109
+        }
+      ]
+    },
+    {
+      "id": "rolled_back",
+      "type": "success",
+      "label": "ROLLED_BACK",
+      "sublabel": "Objects restored",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/rollback.go",
+          "line": 94,
+          "end_line": 108
+        }
+      ]
+    },
+    {
+      "id": "rollback_failed",
+      "type": "failure",
+      "label": "ROLLBACK_FAILED",
+      "sublabel": "Reverse restore stopped",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "pkg/changeplan/rollback.go",
+          "line": 85,
+          "end_line": 97
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "created-pending",
+      "from": "created",
+      "to": "pending",
+      "label": "finalize",
+      "variant": "emphasis"
+    },
+    {
+      "id": "created-failed",
+      "from": "created",
+      "to": "failed",
+      "label": "dry-run / validation failed",
+      "variant": "security"
+    },
+    {
+      "id": "pending-approved",
+      "from": "pending",
+      "to": "approved",
+      "label": "approve",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pending-rejected",
+      "from": "pending",
+      "to": "rejected",
+      "label": "reject",
+      "variant": "security"
+    },
+    {
+      "id": "pending-expired",
+      "from": "pending",
+      "to": "expired",
+      "label": "TTL expired",
+      "variant": "dashed"
+    },
+    {
+      "id": "approved-applying",
+      "from": "approved",
+      "to": "applying",
+      "label": "apply",
+      "variant": "emphasis"
+    },
+    {
+      "id": "applying-applied",
+      "from": "applying",
+      "to": "applied",
+      "label": "All succeeded"
+    },
+    {
+      "id": "applying-failed",
+      "from": "applying",
+      "to": "failed",
+      "label": "Any step failed",
+      "variant": "security"
+    },
+    {
+      "id": "applied-rolling",
+      "from": "applied",
+      "to": "rolling_back",
+      "label": "rollback",
+      "variant": "dashed"
+    },
+    {
+      "id": "rolling-rolled",
+      "from": "rolling_back",
+      "to": "rolled_back",
+      "label": "All restored",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rolling-failed",
+      "from": "rolling_back",
+      "to": "rollback_failed",
+      "label": "Restore failed",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Separation of duties",
+      "items": [
+        "AI and MCP clients can only create plans, never write the cluster directly",
+        "The approver must differ from the creator; approve/reject is rechecked server-side",
+        "apply consumes a one-time approval token and the state CAS in one transaction"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Execution semantics",
+      "items": [
+        "Each appended step is dry-run server-side and stores before/after snapshots",
+        "Steps run by ascending seq; after the first failure the rest are SKIPPED",
+        "Creator RBAC is rechecked before apply; a permission change blocks it"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Rollback boundary",
+      "items": [
+        "Only APPLIED plans can roll back, and rollback needs approve permission",
+        "create→delete, delete→recreate, update→restore before-snapshot",
+        "A failed rollback stays ROLLBACK_FAILED and never pretends to be restored"
+      ]
+    }
+  ]
+}

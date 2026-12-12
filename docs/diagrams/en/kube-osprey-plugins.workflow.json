@@ -1,0 +1,303 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Plugin installation and frontend runtime",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "kube-osprey-plugins.html",
+    "repository": {
+      "url": "https://github.com/fadewalk/kube-osprey.git",
+      "provider": "github",
+      "revision": "836b0c70e0d6088b6759e708d9a81fb067de36f9"
+    },
+    "views": [
+      {
+        "id": "install",
+        "label": "Install & verify",
+        "focus": [
+          "page",
+          "handler",
+          "installer",
+          "assets"
+        ],
+        "note": "tar.gz upload, Catalog download, and npm install share one manifest check."
+      },
+      {
+        "id": "load",
+        "label": "Frontend load",
+        "focus": [
+          "spa",
+          "assets",
+          "federation",
+          "db"
+        ],
+        "note": "The SPA reads the enabled list, then loads remoteEntry from /plugin-assets."
+      },
+      {
+        "id": "govern",
+        "label": "Toggle and audit",
+        "focus": [
+          "page",
+          "handler",
+          "db",
+          "audit"
+        ],
+        "note": "Disabling only flips the record; uninstall removes the plugin directory."
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "Plugin manager"
+    },
+    {
+      "id": "server",
+      "label": "Server"
+    },
+    {
+      "id": "store",
+      "label": "Storage"
+    },
+    {
+      "id": "runtime",
+      "label": "Browser runtime"
+    }
+  ],
+  "phases": [
+    {
+      "id": "install",
+      "label": "Install & verify",
+      "fromCol": 0,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "load",
+      "label": "Load & inject",
+      "fromCol": 3,
+      "toCol": 4
+    }
+  ],
+  "mainPath": [
+    "page",
+    "handler",
+    "installer",
+    "assets"
+  ],
+  "nodes": [
+    {
+      "id": "page",
+      "lane": "ui",
+      "col": 0,
+      "type": "frontend",
+      "label": "Plugin manager",
+      "sublabel": "Upload / Catalog / npm",
+      "sources": [
+        {
+          "path": "ui/src/pages/plugins.tsx"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "server",
+      "col": 1,
+      "type": "backend",
+      "label": "PluginsHandler",
+      "sublabel": "pkg/plugins",
+      "sources": [
+        {
+          "path": "pkg/plugins/handler.go",
+          "line": 1,
+          "end_line": 100
+        }
+      ]
+    },
+    {
+      "id": "installer",
+      "lane": "server",
+      "col": 2,
+      "type": "security",
+      "label": "Install checks",
+      "sublabel": "manifest · SDK · SHA256",
+      "sources": [
+        {
+          "path": "pkg/plugins/install.go",
+          "line": 31,
+          "end_line": 100
+        },
+        {
+          "path": "pkg/plugins/manifest.go",
+          "line": 20,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "lane": "store",
+      "col": 1,
+      "type": "database",
+      "label": "plugins table",
+      "sublabel": "version / enabled",
+      "sources": [
+        {
+          "path": "pkg/model/plugin.go",
+          "line": 1,
+          "end_line": 13
+        }
+      ]
+    },
+    {
+      "id": "assets",
+      "lane": "store",
+      "col": 3,
+      "type": "database",
+      "label": "Plugin dir",
+      "sublabel": "PluginDir",
+      "sources": [
+        {
+          "path": "pkg/plugins/handler.go",
+          "line": 30,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "spa",
+      "lane": "runtime",
+      "col": 3,
+      "type": "frontend",
+      "label": "React SPA",
+      "sublabel": "routes / menus",
+      "sources": [
+        {
+          "path": "ui/src/plugins/plugin-runtime.tsx",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "federation",
+      "lane": "runtime",
+      "col": 4,
+      "type": "frontend",
+      "label": "Federation",
+      "sublabel": "remoteEntry",
+      "sources": [
+        {
+          "path": "ui/src/plugins/federation-host.ts",
+          "line": 27,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "lane": "store",
+      "col": 2,
+      "type": "database",
+      "label": "Audit trail",
+      "sublabel": "install / toggle",
+      "sources": [
+        {
+          "path": "pkg/middleware/operation_audit.go",
+          "line": 172
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "page-handler",
+      "from": "page",
+      "to": "handler",
+      "label": "Upload / pick version",
+      "variant": "emphasis"
+    },
+    {
+      "id": "handler-installer",
+      "from": "handler",
+      "to": "installer",
+      "label": "Verify"
+    },
+    {
+      "id": "installer-assets",
+      "from": "installer",
+      "to": "assets",
+      "label": "Extract dist",
+      "variant": "emphasis"
+    },
+    {
+      "id": "installer-db",
+      "from": "installer",
+      "to": "db",
+      "label": "Write record"
+    },
+    {
+      "id": "handler-db",
+      "from": "handler",
+      "to": "db",
+      "label": "Update state"
+    },
+    {
+      "id": "spa-assets",
+      "from": "spa",
+      "to": "assets",
+      "label": "GET /plugin-assets/*"
+    },
+    {
+      "id": "spa-federation",
+      "from": "spa",
+      "to": "federation",
+      "label": "Load remoteEntry",
+      "variant": "emphasis"
+    },
+    {
+      "id": "federation-spa",
+      "from": "federation",
+      "to": "spa",
+      "label": "routes / menus / slots",
+      "variant": "dashed"
+    },
+    {
+      "id": "handler-audit",
+      "from": "handler",
+      "to": "audit",
+      "label": "Audit",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Three install sources",
+      "items": [
+        "Upload tar.gz: 50 MiB package, 200 MiB extracted, at most 10,000 entries",
+        "Catalog: fetch from a configured index and verify URL and SHA256",
+        "npm: download the tarball by package and registry, then run the same manifest checks"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Manifest constraints",
+      "items": [
+        "plugin.json must be at the package root, dist, or package directory and stay under 1 MiB",
+        "IDs allow lowercase letters, digits, and hyphens; SDK must be >=0.0.6",
+        "entry, styles, and themes asset paths are checked individually; traversal is rejected"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Runtime boundary",
+      "items": [
+        "The SPA reads the enabled list first; disabled plugins never load remoteEntry",
+        "Module Federation shares React, Router, and Query singletons to avoid a double React",
+        "Plugins may only use SDK APIs/UI/navigation hooks and cannot patch host code"
+      ]
+    }
+  ]
+}
