@@ -241,11 +241,12 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.GET("/overview", system.GetOverview)
 	api.GET("/health-report", system.GetHealthReport)
 
-	metricsHandler := metrics.NewHandler()
+metricsHandler := metrics.NewHandler()
 	api.GET("/prometheus/query", metricsHandler.QueryPrometheus)
 	api.GET("/prometheus/query_range", metricsHandler.QueryPrometheus)
 	api.GET("/prometheus/resource-usage-history", metricsHandler.GetResourceUsageHistory)
 	api.GET("/prometheus/pods/:namespace/:podName/metrics", metricsHandler.GetPodMetrics)
+	api.GET("/prometheus/pvcs/:namespace/:pvcName/metrics", metricsHandler.GetPVCMetrics)
 
 	alertManagerHandler := metrics.NewAlertManagerHandler()
 	api.GET("/alertmanager/alerts", alertManagerHandler.ListAlerts)

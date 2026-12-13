@@ -79,6 +79,7 @@ export function Overview() {
             memory={resourceUsage?.memory || []}
             isLoading={isLoadingResourceUsage}
             error={errorResourceUsage}
+            syncId="overview-usage"
           />
 
           <NetworkUsageChart
@@ -86,6 +87,7 @@ export function Overview() {
             networkOut={resourceUsage?.networkOut || []}
             isLoading={isLoadingResourceUsage}
             error={errorResourceUsage}
+            syncId="overview-usage"
           />
         </div>
       )}
