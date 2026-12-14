@@ -119,6 +119,16 @@ function ClusterDialogContent({
         </DialogDescription>
       </DialogHeader>
 
+      <div className="flex gap-3 rounded-lg border border-border/60 bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
+        <IconInfoCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <p>
+          {t(
+            'clusterManagement.dialog.importNotice',
+            'Registering a cluster does not change how it runs: workloads keep operating even when KubeOsprey is offline. Credentials stay server-side and are never rendered back to the browser.'
+          )}
+        </p>
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <FormSection
           title={t(
