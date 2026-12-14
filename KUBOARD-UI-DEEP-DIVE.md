@@ -168,4 +168,4 @@ Agent 变更审批
 
 新增文案：`notificationCenter.*`、`clusterManagement.filter.*`、`clusterManagement.dialog.detectedContexts|parseError`（zh/en 均已补）。
 
-验证：`tsc --noEmit`、`eslint`、`vitest` 67 项、`pnpm --dir ui run build` 全部通过，`static/` 已重建。
+验证：`tsc --noEmit`、`eslint`、`vitest` 70 项（新增 3 条排序用例）、`pnpm --dir ui run build` 全部通过，`static/` 已重建。
