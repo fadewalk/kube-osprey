@@ -169,3 +169,20 @@ Agent 变更审批
 新增文案：`notificationCenter.*`、`clusterManagement.filter.*`、`clusterManagement.dialog.detectedContexts|parseError`（zh/en 均已补）。
 
 验证：`tsc --noEmit`、`eslint`、`vitest` 70 项（新增 3 条排序用例）、`pnpm --dir ui run build` 全部通过，`static/` 已重建。
+
+
+## 12. 第三轮收口（列表与表单全量对齐）
+
+| 项 | 落地内容 | 代码 |
+| --- | --- | --- |
+| 导出 CSV | 工具栏「导出 CSV」导出当前筛选结果；批量操作里也可只导出选中行；UTF-8 BOM、逗号/引号转义、嵌套字段点号展开 | `lib/csv-export.ts`、`resource-table.tsx`、`resource-table-toolbar.tsx` |
+| 自动刷新 | 复核已有：工具栏 `refreshInterval` 下拉 + `刷新` 按钮 + Pod 的 watch 开关 | `resource-table-toolbar.tsx` |
+| 多范围 | 复核已有：命名空间选择器支持多选（逗号列表），等价 Kuboard 的多范围/单范围 | `selector/namespace-selector.tsx` |
+| 数据来源提示 | 用 watch 连接点 + 刷新控件替代 Kuboard 的「本地缓存」徽标 | `resource-table-toolbar.tsx` |
+| 导入向导 | 改为两步：1 提供 kubeconfig（文件/粘贴 + 即时校验）→ 2 复核 context 列表与 apiServer 后导入；非法 YAML 无法进入下一步 | `settings/cluster-import-dialog.tsx` |
+| 用户 MFA 列 | 用户表新增 MFA 状态列（读后端 `mfa_enabled`），来源列复核已有 `provider` | `settings/user-management.tsx`、`types/api.ts` |
+| 二级页 | 复核已有：`用户/用户组/角色` 在设置页签，`限制范围/资源配额/服务账户` 走资源目录页 | `settings-sections.tsx`、`resource-catalog.ts` |
+
+**有意保留的差异**：Kuboard 的行内展开用「展开当前行」；KubeOsprey 用详情页 + 编辑/权限弹窗承载同等信息，不再重复做行内折叠，避免两套详情入口。
+
+验证：`tsc --noEmit`、`eslint`、`vitest` 74 项（含 CSV 4 条用例）全过，`static/` 已重建（本地 8080 直接可看）。

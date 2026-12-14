@@ -284,6 +284,20 @@ export function UserManagement() {
         ),
       },
       {
+        id: 'mfa',
+        header: t('common.fields.mfa', 'MFA'),
+        enableSorting: true,
+        accessorFn: (row) => (row.mfa_enabled ? 'enabled' : 'disabled'),
+        cell: ({ row: { original: user } }) =>
+          user.mfa_enabled ? (
+            <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">
+              {t('common.status.enabled', 'Enabled')}
+            </span>
+          ) : (
+            <span className="text-muted-foreground text-sm">-</span>
+          ),
+      },
+      {
         id: 'createdAt',
         header: t('common.fields.createdAt', 'Created At'),
         enableSorting: true,

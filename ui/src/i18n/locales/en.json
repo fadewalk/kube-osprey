@@ -51,7 +51,8 @@
       "viewDiff": "View Diff",
       "viewError": "View Error",
       "watch": "Watch",
-      "logout": "Log out"
+      "logout": "Log out",
+      "back": "Back"
     },
     "fields": {
       "accessModes": "Access Modes",
@@ -219,7 +220,8 @@
       "yamlConfiguration": "YAML Configuration",
       "yamlContent": "YAML Content",
       "yamlDiff": "YAML Diff",
-      "logs": "Logs"
+      "logs": "Logs",
+      "mfa": "MFA"
     },
     "messages": {
       "addNewItem": "Add a new {{resource}}",
@@ -869,7 +871,8 @@
       "imageLabel": "Image",
       "imageContainerLabel": "Container (optional)",
       "imageContainerPlaceholder": "All containers",
-      "exportYaml": "Export YAML"
+      "exportYaml": "Export YAML",
+      "exportCsv": "Export CSV"
     },
     "watch": "Watch",
     "namespace": "Namespace",
@@ -892,7 +895,8 @@
     "rowsTotal": "{{total}} row(s) total.",
     "rowsPerPage": "Rows per page:",
     "pageInfo": "Page {{page}} of {{total}}",
-    "allRows": "All"
+    "allRows": "All",
+    "exportCsv": "Export CSV"
   },
   "errors": {
     "crdNotInstalledTitle": "Resource Type Not Available",
@@ -1243,7 +1247,13 @@
         "runtime": "Runtime",
         "agent": "Cluster Agent",
         "agentHint": "The agent runs in the target cluster and dials back over a reverse tunnel, so no inbound firewall rule is needed."
-      }
+      },
+      "steps": {
+        "paste": "Provide kubeconfig",
+        "confirm": "Review and import"
+      },
+      "importWarning": "Each context above becomes a separate cluster. Names come from context names and can be edited afterwards.",
+      "next": "Next"
     },
     "subtitle": "Connect clusters, check their health, and switch the workspace between them.",
     "health": {

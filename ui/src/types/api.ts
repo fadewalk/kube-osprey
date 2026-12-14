@@ -696,6 +696,7 @@ export interface UserItem {
   avatar_url?: string
   name?: string
   roles?: Role[]
+  mfa_enabled?: boolean
 }
 
 export interface FetchUserListResponse {

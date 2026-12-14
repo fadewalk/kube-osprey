@@ -51,7 +51,8 @@
       "viewDiff": "查看差异",
       "viewError": "查看错误",
       "watch": "监听",
-      "logout": "退出登录"
+      "logout": "退出登录",
+      "back": "返回"
     },
     "fields": {
       "accessModes": "Access Modes",
@@ -219,7 +220,8 @@
       "yamlConfiguration": "YAML 配置",
       "yamlContent": "YAML 内容",
       "yamlDiff": "YAML Diff",
-      "logs": "日志"
+      "logs": "日志",
+      "mfa": "MFA"
     },
     "messages": {
       "addNewItem": "添加新的{{resource}}",
@@ -869,7 +871,8 @@
       "imageLabel": "镜像",
       "imageContainerLabel": "容器（可选）",
       "imageContainerPlaceholder": "全部容器",
-      "exportYaml": "导出 YAML"
+      "exportYaml": "导出 YAML",
+      "exportCsv": "导出 CSV"
     },
     "watch": "监听",
     "namespace": "命名空间",
@@ -892,7 +895,8 @@
     "rowsTotal": "共 {{total}} 条",
     "rowsPerPage": "每页条数",
     "pageInfo": "第 {{page}} / {{total}} 页",
-    "allRows": "全部"
+    "allRows": "全部",
+    "exportCsv": "导出 CSV"
   },
   "errors": {
     "crdNotInstalledTitle": "资源类型不可用",
@@ -1249,7 +1253,13 @@
         "runtime": "运行状态",
         "agent": "Cluster Agent",
         "agentHint": "Agent 运行在目标集群内，通过反向隧道回连，无需开放入站端口。"
-      }
+      },
+      "steps": {
+        "paste": "提供 kubeconfig",
+        "confirm": "确认并导入"
+      },
+      "importWarning": "以上 context 会分别导入为独立集群；名称取自 context 名，导入后可再修改。",
+      "next": "下一步"
     },
     "subtitle": "连接集群、查看健康状态，并在集群之间切换工作区。",
     "health": {
