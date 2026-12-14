@@ -493,10 +493,15 @@
     "gateways": "网关",
     "httproutes": "HTTP 路由",
     "grpcroutes": "gRPC 路由",
-    "referencegrants": "引用授权",
+    "referencegrants": "跨命名空间引用授权",
     "alertCenter": "告警中心",
     "logCenter": "日志中心",
-    "diagnostics": "健康诊断"
+    "diagnostics": "健康诊断",
+    "gatewayclasses": "网关类",
+    "tlsroutes": "TLS 路由",
+    "tcproutes": "TCP 路由",
+    "udproutes": "UDP 路由",
+    "workloadImages": "镜像版本管理"
   },
   "overview": {
     "title": "概览",
@@ -2187,5 +2192,46 @@
   "clusterManagement.dialog": {
     "detectedContexts": "已识别 context",
     "parseError": "kubeconfig 解析失败"
+  },
+  "workloadImages": {
+    "title": "镜像版本管理",
+    "description": "跨 Deployment、StatefulSet、DaemonSet 统一查看和调整容器镜像，适合批量升级基础镜像或灰度切换版本。改动逐条提交，每行只影响一个容器。",
+    "searchPlaceholder": "搜索工作负载、名称空间、容器或镜像",
+    "stats": {
+      "workloads": "{{count}} 个工作负载",
+      "containers": "{{count}} 个容器",
+      "pending": "{{count}} 项待变更"
+    },
+    "columns": {
+      "type": "类型",
+      "name": "名称",
+      "namespace": "名称空间",
+      "replicas": "副本数",
+      "container": "容器",
+      "currentImage": "当前镜像",
+      "targetImage": "目标镜像"
+    },
+    "empty": {
+      "loading": "正在加载工作负载…",
+      "title": "当前筛选范围内没有工作负载",
+      "hint": "切换类型、更换名称空间，或清空搜索关键字后再试。"
+    },
+    "submit": {
+      "action": "执行变更（{{count}}）",
+      "running": "正在提交…",
+      "success": "已更新 {{count}} 个容器镜像",
+      "partialFailure": "{{count}} 项更新失败，首条：{{first}}"
+    },
+    "replacement": {
+      "title": "按标签批量替换",
+      "description": "把当前筛选结果中镜像标签为指定值的容器，一次性改成新标签。适合基础镜像整体升级，例如 v1.24.3 升到 v1.25.0。",
+      "fromPlaceholder": "原标签，如 v1.24.3",
+      "toPlaceholder": "新标签，如 v1.25.0",
+      "apply": "填入表格",
+      "clear": "清空草稿",
+      "incomplete": "请同时填写原标签和新标签",
+      "noMatch": "没有镜像使用标签 {{tag}}",
+      "applied": "已为 {{count}} 个容器填入新标签 {{tag}}，确认后点执行变更"
+    }
   }
 }

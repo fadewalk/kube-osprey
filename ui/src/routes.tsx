@@ -22,6 +22,7 @@ import { ResourceDetail } from './pages/resource-detail'
 import { ResourceList } from './pages/resource-list'
 import { SettingsPage } from './pages/settings'
 import { TopologyPage } from './pages/topology'
+import { WorkloadImageManagerPage } from './pages/workload-image-manager-page'
 import { PluginPage } from './plugins/plugin-page'
 
 const subPath = getSubPath()
@@ -75,6 +76,10 @@ export const router = createBrowserRouter(
         {
           path: 'topology',
           element: <TopologyPage />,
+        },
+        {
+          path: 'workload-images',
+          element: <WorkloadImageManagerPage />,
         },
         {
           path: 'multi-cluster',

@@ -496,7 +496,12 @@
     "settings": "Settings",
     "alertCenter": "Alert Center",
     "logCenter": "Log Center",
-    "diagnostics": "Health Diagnostics"
+    "diagnostics": "Health Diagnostics",
+    "gatewayclasses": "GatewayClasses",
+    "tlsroutes": "TLSRoutes",
+    "tcproutes": "TCPRoutes",
+    "udproutes": "UDPRoutes",
+    "workloadImages": "Image Versions"
   },
   "overview": {
     "title": "Overview",
@@ -2107,5 +2112,46 @@
   "clusterManagement.dialog": {
     "detectedContexts": "Detected contexts",
     "parseError": "Kubeconfig parse failed"
+  },
+  "workloadImages": {
+    "title": "Image Versions",
+    "description": "Review and change container images across Deployments, StatefulSets and DaemonSets in one place. Useful for rolling out a base image upgrade or switching tags in bulk. Each row updates exactly one container.",
+    "searchPlaceholder": "Search workload, namespace, container or image",
+    "stats": {
+      "workloads": "{{count}} workloads",
+      "containers": "{{count}} containers",
+      "pending": "{{count}} pending"
+    },
+    "columns": {
+      "type": "Type",
+      "name": "Name",
+      "namespace": "Namespace",
+      "replicas": "Replicas",
+      "container": "Container",
+      "currentImage": "Current image",
+      "targetImage": "Target image"
+    },
+    "empty": {
+      "loading": "Loading workloads…",
+      "title": "No workloads in the current scope",
+      "hint": "Toggle the workload types, pick another namespace, or clear the search keyword."
+    },
+    "submit": {
+      "action": "Apply changes ({{count}})",
+      "running": "Submitting…",
+      "success": "Updated {{count}} container images",
+      "partialFailure": "{{count}} updates failed. First: {{first}}"
+    },
+    "replacement": {
+      "title": "Replace by tag",
+      "description": "Rewrite every filtered container whose image uses the given tag. Handy for a fleet-wide base image bump, e.g. v1.24.3 to v1.25.0.",
+      "fromPlaceholder": "Old tag, e.g. v1.24.3",
+      "toPlaceholder": "New tag, e.g. v1.25.0",
+      "apply": "Fill table",
+      "clear": "Clear drafts",
+      "incomplete": "Enter both the old and the new tag",
+      "noMatch": "No image uses tag {{tag}}",
+      "applied": "Prefilled {{count}} containers with {{tag}}, review then apply"
+    }
   }
 }

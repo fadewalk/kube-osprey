@@ -355,6 +355,10 @@ export interface ResourcesTypeMap {
   httproutes: KubernetesResourceList
   grpcroutes: KubernetesResourceList
   referencegrants: KubernetesResourceList
+  gatewayclasses: KubernetesResourceList
+  tlsroutes: KubernetesResourceList
+  tcproutes: KubernetesResourceList
+  udproutes: KubernetesResourceList
   networkpolicies: NetworkPolicyList
   namespaces: NamespaceList
   crds: CustomResourceDefinitionList
@@ -479,6 +483,10 @@ export interface ResourceTypeMap {
   httproutes: KubernetesResource
   grpcroutes: KubernetesResource
   referencegrants: KubernetesResource
+  gatewayclasses: KubernetesResource
+  tlsroutes: KubernetesResource
+  tcproutes: KubernetesResource
+  udproutes: KubernetesResource
   networkpolicies: NetworkPolicy
   namespaces: Namespace
   crds: CustomResourceDefinition
