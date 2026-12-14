@@ -52,7 +52,8 @@
       "viewError": "查看错误",
       "watch": "监听",
       "logout": "退出登录",
-      "back": "返回"
+      "back": "返回",
+      "clear": "清空"
     },
     "fields": {
       "accessModes": "Access Modes",
@@ -965,7 +966,10 @@
       "apikeys": "API 密钥",
       "groups": "用户组",
       "notifications": "通知",
-      "backup": "配置备份"
+      "backup": "配置备份",
+      "authToken": "签名密钥",
+      "nodePools": "节点分池",
+      "license": "授权文件"
     },
     "backup": {
       "title": "配置备份",
@@ -981,6 +985,111 @@
       },
       "excludes": "不包含：kubeconfig、密码、API Key、Token",
       "restoreNote": "恢复需人工按快照核对后重建，不提供一键导入。"
+    },
+    "token": {
+      "statusTitle": "签名密钥",
+      "statusDescription": "控制台登录凭证用 HMAC-SHA256 签名。这里只展示指纹，密钥本身不会离开服务端。",
+      "algorithm": "签名算法",
+      "expiration": "凭证有效期",
+      "expirationValue": "{{hours}} 小时（Cookie 最长 {{seconds}} 秒）",
+      "sourceLabel": "密钥来源",
+      "source": {
+        "database": "数据库",
+        "environment": "环境变量",
+        "generated": "自动生成",
+        "default": "内置默认值"
+      },
+      "lengthValue": "{{length}} 字符",
+      "fingerprint": "密钥指纹",
+      "fingerprintHint": "多副本部署时，各实例指纹一致才说明用的是同一把密钥。",
+      "copyFailed": "复制失败，请手动选中",
+      "rotateTitle": "轮换签名密钥",
+      "rotateWarningTitle": "轮换后所有会话立即失效",
+      "rotateWarning": "包括你当前这个会话。所有用户需要用原有账号重新登录，已签发的 API Token 不受影响。",
+      "confirmLabel": "输入 {{phrase}} 以确认",
+      "rotateAction": "轮换密钥",
+      "rotating": "正在轮换…",
+      "rotate": {
+        "success": "密钥已轮换，新指纹 {{fingerprint}}，请重新登录"
+      },
+      "blockedTitle": "密钥由环境变量管理",
+      "blockedHint": "当前实例通过 JWT_SECRET 注入密钥，控制台改会被环境变量覆盖。请修改 JWT_SECRET 后重启。"
+    },
+    "nodePools": {
+      "title": "节点分池",
+      "description": "用节点标签把机器分成逻辑分组，工作负载通过 nodeSelector 指定池即可固定调度范围。分池只改标签，不改变节点归属集群。",
+      "labelKey": "标签键",
+      "createAction": "新建节点池",
+      "nodeCount": "{{ready}}/{{total}} 就绪",
+      "poolMeta": "{{cpu}} 核 · {{memory}} 内存 · {{pods}} Pod 上限",
+      "versions": "kubelet 版本",
+      "cordoned": "已封锁",
+      "emptyPool": "这个池暂时没有节点。",
+      "unassignedTitle": "未分池节点",
+      "unassignedDescription": "这些节点没有分池标签，所有未指定 nodeSelector 的工作负载都可能调度到它们。",
+      "empty": {
+        "title": "当前集群没有节点",
+        "hint": "接入节点后这里会按池展示容量与就绪状态。"
+      },
+      "create": {
+        "title": "新建节点池",
+        "description": "给选中的节点打上分池标签。同一个节点只能属于一个池，重新分配会自动覆盖原标签。",
+        "nameLabel": "池名称",
+        "nameHint": "小写字母、数字和连字符，最长 63 字符，例如 gpu-a100。",
+        "nameInvalid": "只能用小写字母、数字和连字符，且不能以连字符开头或结尾",
+        "nameTooLong": "名称不能超过 63 个字符",
+        "nameTaken": "已存在同名节点池",
+        "reservedName": "该名称是保留值",
+        "nodesLabel": "选择节点",
+        "loadingNodes": "正在读取节点…",
+        "noNodes": "当前集群没有可分配的节点",
+        "selected": "已选 {{count}} / {{total}}",
+        "submit": "创建节点池",
+        "submitting": "正在创建…",
+        "success": "已创建节点池 {{name}}，包含 {{count}} 个节点"
+      },
+      "delete": {
+        "title": "删除节点池",
+        "description": "将移除 {{name}} 下所有节点的分池标签。节点本身不受影响，工作负载的 nodeSelector 会失去匹配。",
+        "confirm": "删除节点池",
+        "deleting": "正在删除…",
+        "success": "已删除节点池 {{name}}"
+      }
+    },
+    "license": {
+      "statusTitle": "授权状态",
+      "status": {
+        "community": "社区版",
+        "active": "已授权",
+        "expiring": "即将到期",
+        "expired": "已过期"
+      },
+      "communityTitle": "当前运行在社区版",
+      "communityHint": "导入授权文件后可解锁对应功能项，并显示到期提醒。",
+      "licensee": "授权对象",
+      "maxNodes": "节点上限",
+      "unlimited": "不限",
+      "issuedAt": "签发时间",
+      "expiresAt": "到期时间",
+      "daysRemaining": "（剩余 {{days}} 天）",
+      "expiringHint": "授权将在 30 天内到期，请提前续期。",
+      "expiredHint": "授权已过期，受限功能可能已经停用。",
+      "features": "包含功能",
+      "noFeatures": "未声明功能项",
+      "fingerprint": "文件指纹",
+      "removeAction": "移除授权文件",
+      "remove": {
+        "success": "已移除授权文件，回到社区版"
+      },
+      "importTitle": "导入授权文件",
+      "importDescription": "粘贴授权文件内容，支持 JSON 或 Base64 编码的 JSON。必填字段：licensee、expiresAt（RFC3339），可选 maxNodes、features、issuedAt。",
+      "importPlaceholder": "{\n  \"licensee\": \"公司名称\",\n  \"expiresAt\": \"2027-12-01T00:00:00Z\",\n  \"maxNodes\": 50,\n  \"features\": [\"multi-cluster\"]\n}",
+      "import": {
+        "submit": "保存授权",
+        "submitting": "正在校验…",
+        "success": "已导入 {{licensee}} 的授权文件"
+      },
+      "localVerification": "本地校验，不做联网激活"
     }
   },
   "generalManagement": {

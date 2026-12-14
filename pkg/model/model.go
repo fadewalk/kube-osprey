@@ -120,6 +120,7 @@ func InitDB() error {
 		SyncTask{},
 		PendingSession{},
 		HelmRepository{},
+		License{},
 		ScheduledTask{},
 		Plugin{},
 		PluginSetting{},

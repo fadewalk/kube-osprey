@@ -52,7 +52,8 @@
       "viewError": "View Error",
       "watch": "Watch",
       "logout": "Log out",
-      "back": "Back"
+      "back": "Back",
+      "clear": "Clear"
     },
     "fields": {
       "accessModes": "Access Modes",
@@ -946,6 +947,11 @@
       "byRoleTitle": "Per role",
       "fromRoles": "Granted by: {{roles}}",
       "scopeIn": "clusters {{clusters}} · namespaces {{namespaces}}"
+    },
+    "title": "RBAC management",
+    "get": "View",
+    "actions": {
+      "add": "Add role"
     }
   },
   "settings": {
@@ -959,7 +965,11 @@
       "users": "User",
       "groups": "Groups",
       "notifications": "Notifications",
-      "backup": "Configuration snapshot"
+      "backup": "Configuration snapshot",
+      "authToken": "Signing key",
+      "nodePools": "Node pools",
+      "license": "License",
+      "apikeys": "API Keys"
     },
     "backup": {
       "title": "Configuration snapshot",
@@ -975,6 +985,111 @@
       },
       "excludes": "Excludes: kubeconfig, passwords, API keys and tokens",
       "restoreNote": "Restore is manual: use the snapshot as a reviewed reference when rebuilding."
+    },
+    "token": {
+      "statusTitle": "Signing key",
+      "statusDescription": "Console sessions are signed with HMAC-SHA256. Only a fingerprint is shown; the key never leaves the server.",
+      "algorithm": "Algorithm",
+      "expiration": "Token lifetime",
+      "expirationValue": "{{hours}} hours (cookie up to {{seconds}}s)",
+      "sourceLabel": "Key source",
+      "source": {
+        "database": "Database",
+        "environment": "Environment",
+        "generated": "Generated",
+        "default": "Built-in default"
+      },
+      "lengthValue": "{{length}} chars",
+      "fingerprint": "Key fingerprint",
+      "fingerprintHint": "On a multi-replica deployment, matching fingerprints mean all replicas share one key.",
+      "copyFailed": "Copy failed, select the text manually",
+      "rotateTitle": "Rotate signing key",
+      "rotateWarningTitle": "Every session is invalidated immediately",
+      "rotateWarning": "Including the session you are using now. Users must sign in again; already issued API tokens are unaffected.",
+      "confirmLabel": "Type {{phrase}} to confirm",
+      "rotateAction": "Rotate key",
+      "rotating": "Rotating…",
+      "rotate": {
+        "success": "Key rotated, new fingerprint {{fingerprint}}. Please sign in again."
+      },
+      "blockedTitle": "Key comes from an environment variable",
+      "blockedHint": "This instance injects the key through JWT_SECRET, so console changes would be overwritten. Update JWT_SECRET and restart instead."
+    },
+    "nodePools": {
+      "title": "Node pools",
+      "description": "Group machines with a node label so workloads can pin themselves with nodeSelector. Pooling only writes labels; it never moves nodes between clusters.",
+      "labelKey": "Label key",
+      "createAction": "New node pool",
+      "nodeCount": "{{ready}}/{{total}} ready",
+      "poolMeta": "{{cpu}} cores · {{memory}} RAM · {{pods}} pod cap",
+      "versions": "kubelet",
+      "cordoned": "cordoned",
+      "emptyPool": "This pool has no nodes yet.",
+      "unassignedTitle": "Unassigned nodes",
+      "unassignedDescription": "These nodes carry no pool label, so any workload without a nodeSelector can land on them.",
+      "empty": {
+        "title": "This cluster has no nodes",
+        "hint": "Once nodes join, their capacity and readiness show up here grouped by pool."
+      },
+      "create": {
+        "title": "New node pool",
+        "description": "Label the selected nodes as one pool. A node belongs to a single pool, so re-assigning overwrites its previous label.",
+        "nameLabel": "Pool name",
+        "nameHint": "Lowercase letters, digits and dashes, up to 63 characters, e.g. gpu-a100.",
+        "nameInvalid": "Use lowercase letters, digits and dashes only, and do not start or end with a dash",
+        "nameTooLong": "Name must be 63 characters or fewer",
+        "nameTaken": "A pool with this name already exists",
+        "reservedName": "That name is reserved",
+        "nodesLabel": "Select nodes",
+        "loadingNodes": "Loading nodes…",
+        "noNodes": "No assignable nodes in this cluster",
+        "selected": "{{count}} of {{total}} selected",
+        "submit": "Create pool",
+        "submitting": "Creating…",
+        "success": "Created pool {{name}} with {{count}} nodes"
+      },
+      "delete": {
+        "title": "Delete node pool",
+        "description": "This clears the pool label from every node in {{name}}. The nodes stay put, but workload nodeSelectors lose their match.",
+        "confirm": "Delete pool",
+        "deleting": "Deleting…",
+        "success": "Deleted pool {{name}}"
+      }
+    },
+    "license": {
+      "statusTitle": "License status",
+      "status": {
+        "community": "Community",
+        "active": "Licensed",
+        "expiring": "Expiring",
+        "expired": "Expired"
+      },
+      "communityTitle": "Running the community edition",
+      "communityHint": "Import a license file to unlock the listed features and get expiry reminders.",
+      "licensee": "Licensed to",
+      "maxNodes": "Node limit",
+      "unlimited": "Unlimited",
+      "issuedAt": "Issued",
+      "expiresAt": "Expires",
+      "daysRemaining": "({{days}} days left)",
+      "expiringHint": "The license expires within 30 days. Renew it early.",
+      "expiredHint": "The license has expired; gated features may already be disabled.",
+      "features": "Features",
+      "noFeatures": "No features declared",
+      "fingerprint": "File fingerprint",
+      "removeAction": "Remove license",
+      "remove": {
+        "success": "License removed, back to the community edition"
+      },
+      "importTitle": "Import license",
+      "importDescription": "Paste the license content as JSON or base64-encoded JSON. Required: licensee and expiresAt (RFC3339). Optional: maxNodes, features, issuedAt.",
+      "importPlaceholder": "{\n  \"licensee\": \"Acme Inc\",\n  \"expiresAt\": \"2027-12-01T00:00:00Z\",\n  \"maxNodes\": 50,\n  \"features\": [\"multi-cluster\"]\n}",
+      "import": {
+        "submit": "Save license",
+        "submitting": "Validating…",
+        "success": "Imported the license for {{licensee}}"
+      },
+      "localVerification": "Verified locally, no online activation"
     }
   },
   "generalManagement": {
@@ -1329,6 +1444,10 @@
       "scopes": "Scopes",
       "issuer": "Issuer",
       "enabled": "Enabled"
+    },
+    "empty": {
+      "title": "No OAuth providers yet",
+      "description": "Add your first OAuth provider"
     }
   },
   "initialization": {
@@ -1522,6 +1641,33 @@
   "apikeyManagement": {
     "actions": {
       "add": "Add API Key"
+    },
+    "title": "API key management",
+    "description": "Manage API keys for programmatic access",
+    "empty": {
+      "title": "No API keys yet",
+      "description": "Create your first API key to get started"
+    },
+    "messages": {
+      "created": "API key created",
+      "deleted": "API key deleted",
+      "createError": "Failed to create API key",
+      "deleteError": "Failed to delete API key",
+      "copied": "Copied to clipboard",
+      "copyError": "Copy failed"
+    },
+    "errors": {
+      "loadFailed": "Failed to load API keys"
+    },
+    "deleteConfirmation": "Delete this API key? This cannot be undone.",
+    "neverUsed": "Never used",
+    "dialog": {
+      "createTitle": "Create API key",
+      "editTitle": "Edit API key",
+      "title": "Create API key",
+      "description": "Create a new API key for programmatic access.",
+      "namePlaceholder": "e.g. production API key",
+      "nameRequired": "Name is required"
     }
   },
   "deleteConfirmation": {
@@ -2089,6 +2235,19 @@
       "account": "Account",
       "profile": "Profile",
       "credentials": "Credentials"
+    },
+    "title": "User management",
+    "actions": {
+      "add": "Add user"
+    },
+    "dialog": {
+      "editTitle": "Edit user",
+      "resetPassword": "Reset password",
+      "assignRoles": "Assign roles"
+    },
+    "empty": {
+      "title": "No users yet",
+      "description": "Add your first user to get started"
     }
   },
   "notificationCenter": {
@@ -2153,5 +2312,35 @@
       "noMatch": "No image uses tag {{tag}}",
       "applied": "Prefilled {{count}} containers with {{tag}}, review then apply"
     }
+  },
+  "templateManagement": {
+    "title": "Template management",
+    "description": "Manage YAML templates used when creating resources.",
+    "actions": {
+      "add": "Add template"
+    },
+    "messages": {
+      "created": "Template created",
+      "updated": "Template updated",
+      "deleted": "Template deleted"
+    },
+    "errors": {
+      "required": "Name and YAML content are required"
+    },
+    "empty": {
+      "description": "No templates yet"
+    },
+    "dialog": {
+      "createTitle": "Create template",
+      "editTitle": "Edit template",
+      "createDescription": "Add a new resource template",
+      "updateDescription": "Edit an existing template"
+    },
+    "hints": {
+      "nameImmutable": "Name cannot be changed after creation"
+    }
+  },
+  "log": {
+    "jumpToBottom": "Jump to bottom"
   }
 }

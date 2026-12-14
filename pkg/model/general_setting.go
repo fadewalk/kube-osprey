@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/fadewalk/kube-osprey/pkg/common"
@@ -294,4 +295,36 @@ func generateJWTSecret() (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+// SaveJWTSecret persists a new JWT signing key and makes it the live key.
+// Callers must refresh the auth manager as well, otherwise in-flight handlers
+// that hold a manager instance keep validating with the old key.
+func SaveJWTSecret(secret string) error {
+	trimmed := strings.TrimSpace(secret)
+	if trimmed == "" {
+		return fmt.Errorf("jwt secret must not be empty")
+	}
+	setting, err := GetGeneralSetting()
+	if err != nil {
+		return err
+	}
+	if err := DB.Model(setting).Update("jwt_secret", SecretString(trimmed)).Error; err != nil {
+		return err
+	}
+	setting.JWTSecret = SecretString(trimmed)
+	common.JwtSecret = trimmed
+	return nil
+}
+
+// JWTSecretSource reports where the active signing key came from, which is what
+// the admin console needs to explain why rotation may be overridden.
+func JWTSecretSource() string {
+	if strings.TrimSpace(common.JwtSecret) == "" {
+		return "generated"
+	}
+	if strings.TrimSpace(common.JwtSecret) != common.DefaultJWTSecret {
+		return "database"
+	}
+	return "default"
 }

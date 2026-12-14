@@ -200,7 +200,7 @@ Agent 变更审批
 | MCP Server | 后端 `pkg/mcpserver` + 审计 | 已有 |
 | 配置备份 | 本轮新增「配置备份」页签：导出集群/用户/角色 JSON 快照（不含密钥） | 部分对齐：提供导出，恢复仍需人工 |
 | 平台健康诊断 | `/diagnostics` 健康诊断页 | 已有 |
-| JWT Token 直接编辑 / 授权文件 / 节点分池 | 无同等入口 | 不复刻：JWT 由服务端管理更安全；授权与节点分池属商业版能力 |
+| JWT Token 直接编辑 / 授权文件 / 节点分池 | 已补齐，但换了形态：签名密钥（只给指纹 + 轮换）、本地授权文件、基于节点标签的分池 | 见 §15：功能位不留空，不复刻明文私钥的做法 |
 
 落地：`settings/config-backup.tsx`，注册进 `settings-sections.tsx`（`backup` 页签），中英文案已补。
 
@@ -266,7 +266,7 @@ KubeOsprey 之前只有单资源列表页里的批量改镜像，改 Deployment 
 | 事件 / 操作审计 / 审计策略 | `/events`、设置里的审计日志与审计策略 | 已对齐 |
 | 用户 / 用户组 / 角色 | 设置页签 | 已对齐 |
 | 系统设置 11 个页签 | 见 §13 | 见 §13 |
-| 授权文件 / 节点分池 / JWT 明文编辑 | 无 | 不复刻，理由同 §13 |
+| 授权文件 / 节点分池 / JWT 明文编辑 | 均已实现（§15） | 第五轮补齐 |
 
 ### 14.4 验证
 
@@ -275,3 +275,63 @@ KubeOsprey 之前只有单资源列表页里的批量改镜像，改 Deployment 
 ### 14.5 一句话回答「还有没有可借鉴的」
 
 有，但只剩边角：网关资源补齐了，任务导向的运维入口补了一个。再往下挖，能抄的就不是交互而是商业版功能（授权、节点分池），这部分按 §13 的结论不做。继续在 Kuboard 上加页面的边际收益已经很低——它的信息架构现在和 KubeOsprey 基本一一对应。
+
+## 15. 第五轮：把「不复刻」三项全部补上
+
+上一轮留了三处「有意不做」：JWT 明文可编辑、授权文件、节点分池。这一轮全部补齐，但每一处都换成了对 KubeOsprey 更合适的形态——**功能位不留空，做法不复刻**。
+
+### 15.1 签名密钥（替代 JWT 明文编辑）
+
+Kuboard 把 `authTimeSalt / jwtTokenPublicKey / jwtTokenPrivateKey` 三个文本框直接摊在页面上，私钥明文可改。这在多副本部署下会直接导致各实例签发互不认可的 Token，而且私钥一旦被页面回显就等于泄漏。
+
+KubeOsprey 的等价能力做成 `/settings → 签名密钥`：
+
+- 只展示 `HS256`、密钥指纹（SHA-256 前 16 位）、密钥长度、来源（数据库 / 环境变量 / 自动生成）、凭证有效期，**密钥本身永不出服务端**
+- 提供「轮换密钥」：必须手输 `ROTATE` 才能点，轮换后所有会话立即失效（含当前会话），已签发的 API Token 不受影响
+- 若实例通过 `JWT_SECRET` 环境变量注入密钥，页面会显示「由环境变量管理」并禁用轮换——因为 `ensureJWTSecret` 每次读设置都会把环境变量值写回，控制台改了也会被覆盖，与其做个假按钮不如说清楚
+
+实现要点：
+
+- `OAuthManager` 的 `jwtSecret` 加了 `sync.RWMutex`，读写统一走 `signingKey()`，`SetJWTSecret()` 支持运行时换钥（原来是无锁的裸字段拷贝，轮换必然出竞态）
+- `model.SaveJWTSecret()` 落库 `general_setting.jwt_secret` 并同步 `common.JwtSecret`
+- 新增 `model.JWTSecretSource()` 判断密钥来源
+
+### 15.2 节点分池
+
+Kuboard 的「节点分池」是商业版能力，作用是给节点分组后让工作负载按池调度。
+
+KubeOsprey 用**节点标签**实现，不引入 CRD：标签键 `kite.io/node-pool`，工作负载直接写 `nodeSelector` 即可生效，不需要装任何额外组件。
+
+`/settings → 节点分池`：
+
+- 按池聚合展示：节点数/就绪数、CPU 与内存总容量、Pod 上限、kubelet 版本集合
+- 每个节点显示就绪状态、角色、是否被 cordon
+- 未打标签的节点归到「未分池节点」，单独卡片且不可删除——这块恰恰最该被看见，因为所有没写 nodeSelector 的工作负载都可能落到它们上面
+- 新建池：名称实时校验（小写字母/数字/连字符、≤63、重名、保留字），节点多选列表里直接标出每个节点当前所属池
+- 删除池：只清标签，不动节点
+
+后端 `pkg/nodepools`：`GET /api/v1/node-pools`、`GET /node-pools/nodes`、`POST /node-pools`、`PATCH /node-pools/:name`、`DELETE /node-pools/:name`，挂在 `defaultAPI` 组上继承集群中间件，并加 `RequireAdmin`。
+
+### 15.3 授权文件
+
+Kuboard 的「授权文件」是导入商业许可。
+
+KubeOsprey 做成**本地授权文件**，明确不做联网激活、不做密码学防篡改：文件是 JSON（或 Base64 的 JSON），必填 `licensee`、`expiresAt`（RFC3339），可选 `maxNodes`、`features`、`issuedAt`。页面提供状态卡（社区版/已授权/即将到期/已过期 + 剩余天数 + 功能清单 + 文件指纹）与导入/移除。
+
+这条有意保持诚实：这是自托管产品，没有签发 CA 就没有可验证的签名链，所以文档与界面都写「本地校验，不做联网激活」，不去伪造一个看起来像商业授权的验签流程。
+
+后端 `pkg/system/license.go` + `model.License`（已进 AutoMigrate）：`GET/PUT/DELETE /api/v1/admin/license`。
+
+### 15.4 顺带修掉的语言包缺口
+
+新增的语言一致性测试（中英键集合必须完全相等）第一次跑就抓出 **45 个只在中文里存在的键**——`rbac.title`、`userManagement.*`、`apikeyManagement.*`、`templateManagement.*`、`log.jumpToBottom` 等。英文界面此前会回退成中文或直接显示键名。已全部补齐。同时补了英文缺失的 `settings.tabs.apikeys`。
+
+这个测试留在仓库里，以后改文案漏一边会直接失败，而不是等用户看到。
+
+### 15.5 验证
+
+- 后端：`go build ./...`、`go vet ./...` 无错；`go test ./...` 全过（新增 `pkg/nodepools` 5 组用例、`pkg/system/license_test.go` 5 组用例）
+- 路由实测：临时实例（`DB_DSN=/tmp/kite-verify.db PORT=8099`）启动后 `/healthz` 200，`/api/v1/admin/license/`、`/api/v1/admin/auth-token/`、`/api/v1/node-pools/` 均返回 **401 而非 404**，确认已注册且受保护
+- 前端：`tsc --noEmit` 0 错、`eslint` 无新增告警、`vitest` **26 文件 90 项全过**（新增语言包一致性 3 条）、`pnpm --dir ui run build` 通过，`static/` 已重建
+
+至此 Kuboard 菜单树上的每一项都有对应实现，§14.3 表格里最后一行「不复刻」已失效。

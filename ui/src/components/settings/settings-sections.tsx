@@ -4,10 +4,13 @@ import type { TFunction } from 'i18next'
 import { APIKeyManagement } from './apikey-management'
 import { AuditLog } from './audit-log'
 import { AuditPolicy } from './audit-policy'
+import { AuthTokenSettings } from './auth-token'
 import { AuthenticationManagement } from './authentication-management'
 import { ClusterManagement } from './cluster-management'
 import { ConfigBackup } from './config-backup'
 import { GeneralManagement } from './general-management'
+import { LicenseSettings } from './license'
+import { NodePoolsSettings } from './node-pools'
 import { NotificationManagement } from './notification-management'
 import { RBACManagement } from './rbac-management'
 import { TemplateManagement } from './template-management'
@@ -80,6 +83,24 @@ export const settingsSectionRegistry: SettingsSectionDefinition[] = [
     'settings.tabs.groups',
     'Groups',
     UserGroupManagement
+  ),
+  createSettingsSectionDefinition(
+    'auth-token',
+    'settings.tabs.authToken',
+    'Signing key',
+    AuthTokenSettings
+  ),
+  createSettingsSectionDefinition(
+    'nodepools',
+    'settings.tabs.nodePools',
+    'Node pools',
+    NodePoolsSettings
+  ),
+  createSettingsSectionDefinition(
+    'license',
+    'settings.tabs.license',
+    'License',
+    LicenseSettings
   ),
   createSettingsSectionDefinition(
     'apikeys',
