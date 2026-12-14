@@ -185,4 +185,4 @@ Agent 变更审批
 
 **有意保留的差异**：Kuboard 的行内展开用「展开当前行」；KubeOsprey 用详情页 + 编辑/权限弹窗承载同等信息，不再重复做行内折叠，避免两套详情入口。
 
-验证：`tsc --noEmit`、`eslint`、`vitest` 74 项（含 CSV 4 条用例）全过，`static/` 已重建（本地 8080 直接可看）。
+验证：`tsc --noEmit`、`eslint`、`vitest` 78 项（CSV 4 条 + kubeconfig 解析 4 条）全过，`static/` 已重建（本地 8080 直接可看）。

@@ -30,7 +30,7 @@ interface ParsedKubeconfig {
   server: string
 }
 
-function parseKubeconfig(config: string): ParsedKubeconfig | null {
+export function parseKubeconfig(config: string): ParsedKubeconfig | null {
   if (!config.trim()) return null
   try {
     const doc = load(config) as {
