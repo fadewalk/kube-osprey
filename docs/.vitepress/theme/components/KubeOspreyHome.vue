@@ -279,7 +279,7 @@ const copy = computed(() => {
     <header class="site-header">
       <div class="site-shell site-header__inner">
         <a class="brand" :href="copy.homeHref" :aria-label="copy.homeLabel">
-          <img src="/logo.png" alt="" width="36" height="36" />
+          <img src="/logo.png" alt="" width="32" height="36" />
           <span>KubeOsprey</span>
         </a>
 
@@ -440,7 +440,7 @@ const copy = computed(() => {
     <footer class="site-footer">
       <div class="site-shell site-footer__inner">
         <div>
-          <img src="/logo.png" alt="" width="36" height="36" />
+          <img src="/logo.png" alt="" width="32" height="36" />
           <strong>KubeOsprey</strong>
         </div>
         <a
