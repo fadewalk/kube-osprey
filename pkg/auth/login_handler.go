@@ -164,17 +164,29 @@ func (h *AuthHandler) handleCredentialLogin(c *gin.Context, provider string, aut
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 			return
 		}
-		errMsg := fmt.Sprintf("%s login failed for %s: %v", strings.ToUpper(provider), username, err)
+		klog.Warningf("%s login failed for %s: %v", strings.ToUpper(provider), username, err)
 		if isCredentialFailure(err) {
 			if shouldRecordCredentialLoginFailure(provider, err) && credentialLoginAttempts.recordFailure(clientIP) {
 				retryAfter := credentialLoginAttempts.blockRemainingSeconds(clientIP)
 				c.JSON(http.StatusTooManyRequests, gin.H{"error": tooManyCredentialLoginAttemptsError, "retryAfterSeconds": retryAfter})
 				return
 			}
-			c.JSON(http.StatusUnauthorized, gin.H{"error": errMsg})
+			// Keep internal detail out of the response; LDAP states stay explicit
+			// because the operator needs to know whether the backend is usable.
+			clientMsg := "invalid credentials"
+			switch {
+			case errors.Is(err, ErrLDAPDisabled):
+				clientMsg = ErrLDAPDisabled.Error()
+			case errors.Is(err, ErrLDAPNotConfigured):
+				clientMsg = ErrLDAPNotConfigured.Error()
+			case errors.Is(err, ErrLDAPInvalidCredentials):
+				clientMsg = ErrLDAPInvalidCredentials.Error()
+			}
+			c.JSON(http.StatusUnauthorized, gin.H{"error": clientMsg})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": errMsg})
+		klog.Errorf("%s login error for %s: %v", strings.ToUpper(provider), username, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "authentication failed"})
 		return
 	}
 

@@ -10,6 +10,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const maxAuditLogPageSize = 100
+
 func ListAuditLogs(c *gin.Context) {
 	page := 1
 	size := 20
@@ -29,6 +31,10 @@ func ListAuditLogs(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid size parameter"})
 			return
 		}
+	}
+	// Cap the page size so a single request cannot pull the whole audit table.
+	if size > maxAuditLogPageSize {
+		size = maxAuditLogPageSize
 	}
 
 	operatorID := uint64(0)
