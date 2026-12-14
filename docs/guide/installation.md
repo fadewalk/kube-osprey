@@ -52,6 +52,40 @@ kubectl apply -f https://raw.githubusercontent.com/fadewalk/kube-osprey/main/dep
 
 此方法将使用默认配置安装 KubeOsprey。如需高级定制，建议使用 Helm Chart。
 
+### 方式三：Docker 单容器
+
+不打算部署到 Kubernetes、只想在一台机器上跑起来时，直接用官方镜像：
+
+```bash
+mkdir -p data
+[ -f data/encrypt.key ] || openssl rand -hex 32 > data/encrypt.key
+
+docker run -d --name kube-osprey \
+  -p 8080:8080 \
+  -v "$(pwd)/data:/data" \
+  -e DB_DSN=/data/db.sqlite \
+  -e KUBE_OSPREY_ENCRYPT_KEY="$(cat data/encrypt.key)" \
+  ghcr.io/fadewalk/kube-osprey:latest
+```
+
+启动后打开 `http://localhost:8080`，在「集群管理」里粘贴 kubeconfig 即可接入集群——集群凭据加密后存在数据库里，容器本身不需要挂载 kubeconfig。
+
+::: warning
+`KUBE_OSPREY_ENCRYPT_KEY` 必须设置且不少于 32 个字符，否则容器拒绝启动。它用来加密数据库里的 JWT 密钥和集群 kubeconfig，**一旦更换，存量数据无法解密**，务必备份该密钥。
+
+`/data` 是数据库落盘位置，必须挂持久卷，否则容器重建即丢数据。也可以把 `DB_DSN` 指向外部 MySQL/PostgreSQL。
+:::
+
+镜像支持 `linux/amd64` 与 `linux/arm64`，标签含义：
+
+| 标签 | 用途 |
+| --- | --- |
+| `latest` | 最近一次正式发布 |
+| `v0.x.y` | 固定版本，生产环境建议锁定 |
+| `main` | 主干每次提交构建，仅用于尝鲜 |
+
+镜像发布在 GHCR：`ghcr.io/fadewalk/kube-osprey`。
+
 ## 访问 KubeOsprey
 
 ### 端口转发（测试环境）

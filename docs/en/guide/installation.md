@@ -56,6 +56,40 @@ kubectl apply -f https://raw.githubusercontent.com/fadewalk/kube-osprey/main/dep
 
 This method will install KubeOsprey with default configuration. For advanced customization, it's recommended to use the Helm Chart.
 
+### Method 3: Standalone Docker Container
+
+If you just want KubeOsprey running on a single machine without deploying it into Kubernetes, use the official image directly:
+
+```bash
+mkdir -p data
+[ -f data/encrypt.key ] || openssl rand -hex 32 > data/encrypt.key
+
+docker run -d --name kube-osprey \
+  -p 8080:8080 \
+  -v "$(pwd)/data:/data" \
+  -e DB_DSN=/data/db.sqlite \
+  -e KUBE_OSPREY_ENCRYPT_KEY="$(cat data/encrypt.key)" \
+  ghcr.io/fadewalk/kube-osprey:latest
+```
+
+Then open `http://localhost:8080` and paste a kubeconfig under Clusters to connect one — cluster credentials are encrypted and stored in the database, so the container does not need a mounted kubeconfig.
+
+::: warning
+`KUBE_OSPREY_ENCRYPT_KEY` is required and must be at least 32 characters, otherwise the container refuses to start. It encrypts the JWT secret and cluster kubeconfigs in the database, so **changing it later makes existing data undecryptable**. Back the key up.
+
+`/data` is where the database lives; mount a persistent volume or the data is lost when the container is recreated. `DB_DSN` can also point at an external MySQL/PostgreSQL instance.
+:::
+
+The image is published for `linux/amd64` and `linux/arm64`. Tags:
+
+| Tag | Purpose |
+| --- | --- |
+| `latest` | Most recent release |
+| `v0.x.y` | Pinned version, recommended for production |
+| `main` | Built from every commit on main, for early testing |
+
+Images are published on GHCR: `ghcr.io/fadewalk/kube-osprey`.
+
 ## Accessing KubeOsprey
 
 ### Port Forwarding (Testing Environment)
