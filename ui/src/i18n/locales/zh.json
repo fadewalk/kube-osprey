@@ -959,7 +959,23 @@
       "users": "用户",
       "apikeys": "API 密钥",
       "groups": "用户组",
-      "notifications": "通知"
+      "notifications": "通知",
+      "backup": "配置备份"
+    },
+    "backup": {
+      "title": "配置备份",
+      "description": "把集群、用户与角色配置导出为 JSON 快照，便于审计或迁移。密钥类信息不包含在内。",
+      "export": "导出快照",
+      "exporting": "导出中…",
+      "exported": "配置快照已导出",
+      "exportFailed": "导出失败",
+      "includes": {
+        "clusters": "包含：集群名称、类型、版本、标记",
+        "users": "包含：用户名、来源、启用状态、MFA、角色名",
+        "roles": "包含：角色名与描述"
+      },
+      "excludes": "不包含：kubeconfig、密码、API Key、Token",
+      "restoreNote": "恢复需人工按快照核对后重建，不提供一键导入。"
     }
   },
   "generalManagement": {

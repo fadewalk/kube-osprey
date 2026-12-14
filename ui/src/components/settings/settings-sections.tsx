@@ -6,6 +6,7 @@ import { AuditLog } from './audit-log'
 import { AuditPolicy } from './audit-policy'
 import { AuthenticationManagement } from './authentication-management'
 import { ClusterManagement } from './cluster-management'
+import { ConfigBackup } from './config-backup'
 import { GeneralManagement } from './general-management'
 import { NotificationManagement } from './notification-management'
 import { RBACManagement } from './rbac-management'
@@ -97,6 +98,12 @@ export const settingsSectionRegistry: SettingsSectionDefinition[] = [
     'settings.tabs.audit',
     'Audit',
     AuditManagement
+  ),
+  createSettingsSectionDefinition(
+    'backup',
+    'settings.tabs.backup',
+    'Configuration snapshot',
+    ConfigBackup
   ),
   createSettingsSectionDefinition(
     'notifications',

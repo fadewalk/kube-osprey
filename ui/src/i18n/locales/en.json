@@ -953,7 +953,23 @@
       "rbac": "RBAC",
       "users": "User",
       "groups": "Groups",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "backup": "Configuration snapshot"
+    },
+    "backup": {
+      "title": "Configuration snapshot",
+      "description": "Export cluster, user and role configuration as a JSON snapshot for auditing or migration. Credentials are excluded.",
+      "export": "Export snapshot",
+      "exporting": "Exporting...",
+      "exported": "Configuration snapshot exported",
+      "exportFailed": "Failed to export snapshot",
+      "includes": {
+        "clusters": "Includes: cluster name, type, version and flags",
+        "users": "Includes: usernames, providers, enabled state, MFA and role names",
+        "roles": "Includes: role names and descriptions"
+      },
+      "excludes": "Excludes: kubeconfig, passwords, API keys and tokens",
+      "restoreNote": "Restore is manual: use the snapshot as a reviewed reference when rebuilding."
     }
   },
   "generalManagement": {

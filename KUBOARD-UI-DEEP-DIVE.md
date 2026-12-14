@@ -186,3 +186,22 @@ Agent 变更审批
 **有意保留的差异**：Kuboard 的行内展开用「展开当前行」；KubeOsprey 用详情页 + 编辑/权限弹窗承载同等信息，不再重复做行内折叠，避免两套详情入口。
 
 验证：`tsc --noEmit`、`eslint`、`vitest` 78 项（CSV 4 条 + kubeconfig 解析 4 条）全过，`static/` 已重建（本地 8080 直接可看）。
+
+
+## 13. 系统设置页对照（Kuboard /config/systemconfigs）
+
+实际观察到的页签：`JWT Token / 集群缓存设置 / 日志参数设置 / 用户登录设置 / 审计策略设置 / 界面设置 / 节点 Shell / MCP Server / 配置备份 / 节点分池 / 菜单项设置`；系统管理下另有 `系统设置 / 授权文件 / 平台健康诊断 / 配置备份`。
+
+| Kuboard | KubeOsprey | 结论 |
+| --- | --- | --- |
+| JWT Token / 用户登录 / 审计策略 / 日志参数 | 设置页 general/oauth/audit 等页签 | 已有对应 |
+| 界面设置 + 菜单项设置 | 主题切换 + 侧栏配置（`sidebar-config-context`） | 已有 |
+| 节点 Shell | 浮动 Kubectl 终端（`FloatingTerminal`） | 已有 |
+| MCP Server | 后端 `pkg/mcpserver` + 审计 | 已有 |
+| 配置备份 | 本轮新增「配置备份」页签：导出集群/用户/角色 JSON 快照（不含密钥） | 部分对齐：提供导出，恢复仍需人工 |
+| 平台健康诊断 | `/diagnostics` 健康诊断页 | 已有 |
+| JWT Token 直接编辑 / 授权文件 / 节点分池 | 无同等入口 | 不复刻：JWT 由服务端管理更安全；授权与节点分池属商业版能力 |
+
+落地：`settings/config-backup.tsx`，注册进 `settings-sections.tsx`（`backup` 页签），中英文案已补。
+
+最终验证：`tsc --noEmit` 0 错；`eslint` 仅保留既有 fast-refresh 提示；`vitest` 78 项全过；`pnpm --dir ui run build` 通过，`static/` 已重建。
