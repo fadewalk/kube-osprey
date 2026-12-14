@@ -581,7 +581,12 @@
     "storage": "Storage",
     "recentEvents": "Recent Events",
     "noEvents": "No recent events in this namespace.",
-    "viewAllEvents": "View all events"
+    "viewAllEvents": "View all events",
+    "applications": "Applications",
+    "applicationsHint": "Pods grouped by app.kubernetes.io/name / app / k8s-app, with replica health and linked services.",
+    "noApplications": "No pods in this namespace yet.",
+    "unlabeledApp": "Unlabeled",
+    "restarts": "{{count}} restarts"
   },
   "deployments": {
     "title": "Deployments",
@@ -997,7 +1002,6 @@
       "description": "Catalog URL for browsing and installing plugins. Leave empty to use the official KubeOsprey catalog.",
       "url": "Catalog URL"
     },
-
     "allowedImageRegistries": {
       "title": "Allowed Private Image Registries",
       "description": "Allow image tag lookups against private or internal registries (one per line, e.g. harbor.internal, 10.0.0.5:5000, *.corp.local). Public registries are allowed by default.",
@@ -1216,8 +1220,39 @@
       "agentRolePlaceholder": "Existing ClusterRole name",
       "enabled": "Enabled",
       "isDefault": "Set as Default",
-      "alertManagerUrl": "AlertManager URL"
-    }
+      "alertManagerUrl": "AlertManager URL",
+      "createDescription": "Register a cluster so KubeOsprey can read its resources and workloads.",
+      "editDescription": "Adjust connection details, observability endpoints and runtime flags. The cluster name is the stable identifier and cannot be changed.",
+      "nameReadonly": "The identifier is fixed once the cluster is created.",
+      "typeHint": "External uses a kubeconfig, in-cluster uses the pod service account, and Cluster Agent connects outbound from the target cluster.",
+      "configHint": "Paste the full kubeconfig. It is stored server-side and never rendered back to the browser.",
+      "agentRole": "ClusterRole name",
+      "sections": {
+        "basic": "Basic information",
+        "basicHint": "Used across the sidebar, API and CLI. Keep it short and stable.",
+        "connection": "Connection",
+        "connectionHint": "How KubeOsprey reaches the API server.",
+        "observability": "Observability",
+        "observabilityHint": "Optional. Enables metric and alert links from resource views.",
+        "runtime": "Runtime",
+        "agent": "Cluster Agent",
+        "agentHint": "The agent runs in the target cluster and dials back over a reverse tunnel, so no inbound firewall rule is needed."
+      }
+    },
+    "subtitle": "Connect clusters, check their health, and switch the workspace between them.",
+    "health": {
+      "connected": "Connected",
+      "waiting": "Waiting for agent",
+      "disabled": "Disabled",
+      "error": "Connection error"
+    },
+    "summary": {
+      "total": "Total",
+      "attention": "Needs attention"
+    },
+    "default": "Default",
+    "enter": "Open",
+    "current": "Current cluster"
   },
   "oauthManagement": {
     "title": "OAuth Provider Management",
@@ -1998,5 +2033,20 @@
     "skippedModulesHint": "Changes in the selected modules are not written to the audit log.",
     "save": "Save policy",
     "saved": "Audit policy saved"
+  },
+  "userManagement": {
+    "subtitle": "Password users authenticate locally. OAuth users are created by their identity provider and appear here read-only.",
+    "summary": "{{count}} users",
+    "editDescription": "Only profile fields can be changed here. Use role assignment for permissions and reset password for credentials.",
+    "createDescription": "Creates a local account. Assign roles afterwards; with no roles the user can sign in but sees nothing.",
+    "resetDescription": "The old password stops working immediately.",
+    "usernameReadonly": "The login identifier is immutable.",
+    "avatarHint": "Public image URL. Falls back to initials when empty.",
+    "passwordHint": "Hand this off out of band and ask the user to rotate it after the first sign-in.",
+    "sections": {
+      "account": "Account",
+      "profile": "Profile",
+      "credentials": "Credentials"
+    }
   }
 }

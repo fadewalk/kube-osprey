@@ -38,6 +38,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -61,6 +62,7 @@ import { ResourceTableView } from '@/components/resource-table-view'
 
 import { Action } from '../action-table'
 import { Badge } from '../ui/badge'
+import { FormField, FormSection } from './form-section'
 import { UserPermissionsDialog } from './user-permissions-dialog'
 import UserRoleAssignment from './user-role-assignment'
 
@@ -553,7 +555,21 @@ export function UserManagement() {
               <CardTitle className="flex items-center gap-2">
                 <IconUser className="h-5 w-5" />
                 {t('common.fields.users', 'User Management')}
+                {totalRowCount > 0 && (
+                  <span className="text-muted-foreground text-xs font-normal tabular-nums">
+                    {t('userManagement.summary', {
+                      count: totalRowCount,
+                      defaultValue: '{{count}} users',
+                    })}
+                  </span>
+                )}
               </CardTitle>
+              <p className="text-muted-foreground mt-1 text-sm">
+                {t(
+                  'userManagement.subtitle',
+                  'Password users authenticate locally. OAuth users are created by their identity provider and appear here read-only.'
+                )}
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <Select
@@ -619,49 +635,81 @@ export function UserManagement() {
 
       {/* Edit Dialog */}
       <Dialog open={!!editingUser} onOpenChange={() => setEditingUser(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>
               {t('common.actions.edit', 'Edit')}{' '}
               {t('common.fields.user', 'User')}
             </DialogTitle>
+            <DialogDescription>
+              {t(
+                'userManagement.editDescription',
+                'Only profile fields can be changed here. Use role assignment for permissions and reset password for credentials.'
+              )}
+            </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm">
-                {t('common.fields.username', 'Username')}
-              </label>
-              <Input value={editingUser?.username || ''} disabled />
-            </div>
-            <div>
-              <label className="block text-sm">
-                {t('common.fields.avatarUrl', 'Avatar URL')}
-              </label>
-              <Input
-                value={editingUser?.avatar_url || ''}
-                onChange={(e) =>
-                  setEditingUser({
-                    ...(editingUser as UserItem),
-                    avatar_url: e.target.value,
-                  })
-                }
-              />
-            </div>
-            <div>
-              <label className="block text-sm">
-                {t('common.fields.name', 'Name')}
-              </label>
-              <Input
-                value={editingUser?.name || ''}
-                onChange={(e) =>
-                  setEditingUser({
-                    ...(editingUser as UserItem),
-                    name: e.target.value,
-                  })
-                }
-              />
-            </div>
-            <DialogFooter>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <FormSection
+              title={t('userManagement.sections.account', 'Account')}
+            >
+              <FormField
+                label={t('common.fields.username', 'Username')}
+                htmlFor="edit-user-username"
+                description={t(
+                  'userManagement.usernameReadonly',
+                  'The login identifier is immutable.'
+                )}
+              >
+                <Input
+                  id="edit-user-username"
+                  value={editingUser?.username || ''}
+                  className="font-mono"
+                  disabled
+                />
+              </FormField>
+            </FormSection>
+
+            <FormSection
+              title={t('userManagement.sections.profile', 'Profile')}
+            >
+              <FormField
+                label={t('common.fields.name', 'Name')}
+                htmlFor="edit-user-name"
+              >
+                <Input
+                  id="edit-user-name"
+                  value={editingUser?.name || ''}
+                  onChange={(e) =>
+                    setEditingUser({
+                      ...(editingUser as UserItem),
+                      name: e.target.value,
+                    })
+                  }
+                />
+              </FormField>
+              <FormField
+                label={t('common.fields.avatarUrl', 'Avatar URL')}
+                htmlFor="edit-user-avatar"
+                description={t(
+                  'userManagement.avatarHint',
+                  'Public image URL. Falls back to initials when empty.'
+                )}
+              >
+                <Input
+                  id="edit-user-avatar"
+                  value={editingUser?.avatar_url || ''}
+                  placeholder="https://"
+                  onChange={(e) =>
+                    setEditingUser({
+                      ...(editingUser as UserItem),
+                      avatar_url: e.target.value,
+                    })
+                  }
+                />
+              </FormField>
+            </FormSection>
+
+            <DialogFooter className="border-t pt-4">
               <Button type="submit">{t('common.actions.save', 'Save')}</Button>
             </DialogFooter>
           </form>
@@ -692,49 +740,79 @@ export function UserManagement() {
 
       {/* Add Password User Dialog */}
       <Dialog open={showAddDialog} onOpenChange={() => setShowAddDialog(false)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>
               {t('common.actions.add', 'Add')}{' '}
               {t('common.fields.passwordUser', 'Password User')}
             </DialogTitle>
+            <DialogDescription>
+              {t(
+                'userManagement.createDescription',
+                'Creates a local account. Assign roles afterwards; with no roles the user can sign in but sees nothing.'
+              )}
+            </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleCreateUser} className="space-y-4">
-            <div>
-              <label className="block text-sm">
-                {t('common.fields.username', 'Username')}
-              </label>
-              <Input
-                value={newUser.username}
-                onChange={(e) =>
-                  setNewUser({ ...newUser, username: e.target.value })
-                }
-              />
-            </div>
-            <div>
-              <label className="block text-sm">
-                {t('common.fields.name', 'Name')}
-              </label>
-              <Input
-                value={newUser.name}
-                onChange={(e) =>
-                  setNewUser({ ...newUser, name: e.target.value })
-                }
-              />
-            </div>
-            <div>
-              <label className="block text-sm">
-                {t('common.fields.password', 'Password')}
-              </label>
-              <Input
-                type="password"
-                value={newUser.password}
-                onChange={(e) =>
-                  setNewUser({ ...newUser, password: e.target.value })
-                }
-              />
-            </div>
-            <DialogFooter>
+          <form onSubmit={handleCreateUser} className="space-y-6">
+            <FormSection
+              title={t('userManagement.sections.account', 'Account')}
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField
+                  label={t('common.fields.username', 'Username')}
+                  htmlFor="new-user-username"
+                  required
+                >
+                  <Input
+                    id="new-user-username"
+                    value={newUser.username}
+                    autoComplete="off"
+                    className="font-mono"
+                    onChange={(e) =>
+                      setNewUser({ ...newUser, username: e.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField
+                  label={t('common.fields.name', 'Name')}
+                  htmlFor="new-user-name"
+                >
+                  <Input
+                    id="new-user-name"
+                    value={newUser.name}
+                    onChange={(e) =>
+                      setNewUser({ ...newUser, name: e.target.value })
+                    }
+                  />
+                </FormField>
+              </div>
+            </FormSection>
+
+            <FormSection
+              title={t('userManagement.sections.credentials', 'Credentials')}
+            >
+              <FormField
+                label={t('common.fields.password', 'Password')}
+                htmlFor="new-user-password"
+                required
+                description={t(
+                  'userManagement.passwordHint',
+                  'Hand this off out of band and ask the user to rotate it after the first sign-in.'
+                )}
+              >
+                <Input
+                  id="new-user-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newUser.password}
+                  onChange={(e) =>
+                    setNewUser({ ...newUser, password: e.target.value })
+                  }
+                />
+              </FormField>
+            </FormSection>
+
+            <DialogFooter className="border-t pt-4">
               <Button type="submit">
                 {t('common.actions.create', 'Create')}
               </Button>
@@ -748,11 +826,19 @@ export function UserManagement() {
         open={!!showResetDialog}
         onOpenChange={() => setShowResetDialog(null)}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-[440px]">
           <DialogHeader>
             <DialogTitle>
               {t('common.actions.resetPassword', 'Reset Password')}
             </DialogTitle>
+            <DialogDescription>
+              {showResetDialog?.username}
+              {' · '}
+              {t(
+                'userManagement.resetDescription',
+                'The old password stops working immediately.'
+              )}
+            </DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -765,18 +851,21 @@ export function UserManagement() {
             }}
             className="space-y-4"
           >
-            <div>
-              <label className="block text-sm">
-                {t('common.fields.password', 'Password')}
-              </label>
+            <FormField
+              label={t('common.fields.password', 'Password')}
+              htmlFor="reset-user-password"
+              required
+            >
               <Input
+                id="reset-user-password"
                 name="password"
                 type="password"
+                autoComplete="new-password"
                 value={resetPasswordValue}
                 onChange={(e) => setResetPasswordValue(e.target.value)}
               />
-            </div>
-            <DialogFooter>
+            </FormField>
+            <DialogFooter className="border-t pt-4">
               <Button type="submit">{t('common.actions.save', 'Save')}</Button>
             </DialogFooter>
           </form>

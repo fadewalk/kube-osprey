@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import {
   IconAlertTriangle,
+  IconApps,
   IconArrowRight,
   IconNetwork,
   IconPackage,
@@ -158,6 +159,187 @@ function PodsRow({ namespace }: { namespace: string }) {
   )
 }
 
+interface AppGroup {
+  name: string
+  pods: number
+  ready: number
+  restarts: number
+  images: string[]
+  services: string[]
+}
+
+function podAppLabel(labels?: Record<string, string>) {
+  if (!labels) return ''
+  return (
+    labels['app.kubernetes.io/name'] || labels.app || labels['k8s-app'] || ''
+  )
+}
+
+function selectorMatches(
+  selector: Record<string, string> | undefined,
+  labels: Record<string, string> | undefined
+) {
+  if (!selector || !labels) return false
+  const keys = Object.keys(selector)
+  // An empty selector matches nothing on purpose: services without selectors
+  // are backed by manually managed endpoints, not by these pods.
+  if (keys.length === 0) return false
+  return keys.every((key) => labels[key] === selector[key])
+}
+
+function AppLayersCard({ namespace }: { namespace: string }) {
+  const { t } = useTranslation()
+  const { data: pods } = useResources('pods', namespace)
+  const { data: services } = useResources('services', namespace)
+
+  const apps = useMemo(() => {
+    const groups = new Map<string, AppGroup>()
+    const unlabeled = t('namespaceDashboard.unlabeledApp', 'Unlabeled')
+
+    for (const pod of pods || []) {
+      const labels = pod.metadata?.labels as Record<string, string> | undefined
+      const name = podAppLabel(labels) || unlabeled
+      const group = groups.get(name) || {
+        name,
+        pods: 0,
+        ready: 0,
+        restarts: 0,
+        images: [],
+        services: [],
+      }
+
+      const statuses = pod.status?.containerStatuses || []
+      const isReady =
+        pod.status?.phase === 'Running' &&
+        !pod.metadata?.deletionTimestamp &&
+        statuses.every((container) => container.ready !== false)
+
+      group.pods += 1
+      if (isReady) group.ready += 1
+      group.restarts += statuses.reduce(
+        (sum, container) => sum + (container.restartCount || 0),
+        0
+      )
+
+      for (const container of pod.spec?.containers || []) {
+        if (container.image && !group.images.includes(container.image)) {
+          group.images.push(container.image)
+        }
+      }
+
+      for (const service of services || []) {
+        const serviceName = service.metadata?.name
+        if (
+          serviceName &&
+          !group.services.includes(serviceName) &&
+          selectorMatches(
+            service.spec?.selector as Record<string, string> | undefined,
+            labels
+          )
+        ) {
+          group.services.push(serviceName)
+        }
+      }
+
+      groups.set(name, group)
+    }
+
+    return Array.from(groups.values()).sort((a, b) => {
+      const aHealthy = a.pods > 0 && a.ready === a.pods ? 1 : 0
+      const bHealthy = b.pods > 0 && b.ready === b.pods ? 1 : 0
+      if (aHealthy !== bHealthy) return aHealthy - bHealthy
+      return a.name.localeCompare(b.name)
+    })
+  }, [pods, services, t])
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <IconApps className="text-muted-foreground h-4 w-4" />
+            {t('namespaceDashboard.applications', 'Applications')}
+          </CardTitle>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {t(
+              'namespaceDashboard.applicationsHint',
+              'Pods grouped by app.kubernetes.io/name / app / k8s-app, with replica health and linked services.'
+            )}
+          </p>
+        </div>
+        <Badge variant="outline" className="tabular-nums">
+          {apps.length}
+        </Badge>
+      </CardHeader>
+      <CardContent>
+        {apps.length === 0 ? (
+          <p className="text-muted-foreground py-4 text-center text-sm">
+            {t(
+              'namespaceDashboard.noApplications',
+              'No pods in this namespace yet.'
+            )}
+          </p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            {apps.map((app) => {
+              const healthy = app.ready === app.pods
+              return (
+                <div
+                  key={app.name}
+                  className="bg-card rounded-lg border p-3 text-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden
+                        className={`size-2 shrink-0 rounded-full ${
+                          healthy ? 'bg-emerald-500' : 'bg-amber-500'
+                        }`}
+                      />
+                      <span className="truncate font-medium">{app.name}</span>
+                    </div>
+                    <span
+                      className={`shrink-0 font-mono text-xs tabular-nums ${
+                        healthy ? 'text-muted-foreground' : 'text-amber-600'
+                      }`}
+                    >
+                      {app.ready}/{app.pods}
+                    </span>
+                  </div>
+
+                  <p className="text-muted-foreground mt-1.5 truncate font-mono text-xs">
+                    {app.images.join(', ') || '-'}
+                  </p>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {app.services.map((service) => (
+                      <Badge
+                        key={service}
+                        variant="secondary"
+                        className="max-w-full truncate text-xs"
+                      >
+                        {service}
+                      </Badge>
+                    ))}
+                    {app.restarts > 0 && (
+                      <span className="text-xs text-amber-600 tabular-nums">
+                        {t('namespaceDashboard.restarts', {
+                          count: app.restarts,
+                          defaultValue: '{{count}} restarts',
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function RecentEventsCard({ namespace }: { namespace: string }) {
   const { t } = useTranslation()
   const { data: events } = useResources('events', namespace)
@@ -257,6 +439,8 @@ export function NamespaceDashboard() {
           </p>
         </div>
       </div>
+
+      <AppLayersCard namespace={name} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         {categoryRows.map((category) => (

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IconEdit, IconServer } from '@tabler/icons-react'
+import { IconEdit, IconInfoCircle, IconServer } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 
 import { Cluster } from '@/types/api'
@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -21,8 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+
+import { FormField, FormSection, FormToggleRow } from './form-section'
 
 interface ClusterDialogProps {
   open: boolean
@@ -93,7 +94,7 @@ function ClusterDialogContent({
   }
 
   return (
-    <DialogContent className="sm:max-w-[600px]">
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[640px]">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           {isEditMode ? (
@@ -105,201 +106,279 @@ function ClusterDialogContent({
             ? t('clusterManagement.dialog.editTitle', 'Edit Cluster')
             : t('clusterManagement.dialog.createTitle', 'Add New Cluster')}
         </DialogTitle>
+        <DialogDescription>
+          {isEditMode
+            ? t(
+                'clusterManagement.dialog.editDescription',
+                'Adjust connection details, observability endpoints and runtime flags. The cluster name is the stable identifier and cannot be changed.'
+              )
+            : t(
+                'clusterManagement.dialog.createDescription',
+                'Register a cluster so KubeOsprey can read its resources and workloads.'
+              )}
+        </DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="cluster-name">
-              {t('clusterManagement.dialog.name', 'Cluster Name')} *
-            </Label>
-            <Input
-              id="cluster-name"
-              value={formData.name}
-              onChange={(e) => handleChange('name', e.target.value)}
-              placeholder={t(
-                'clusterManagement.dialog.namePlaceholder',
-                'e.g., production, staging'
-              )}
-              required
-            />
-          </div>
-
-          {!isEditMode && (
-            <div className="space-y-2">
-              <Label htmlFor="cluster-type">
-                {t('clusterManagement.dialog.type', 'Cluster Type')}
-              </Label>
-              <Select
-                value={
-                  formData.clusterAgent
-                    ? 'clusterAgent'
-                    : formData.inCluster
-                      ? 'inCluster'
-                      : 'external'
-                }
-                onValueChange={(value) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    clusterAgent: value === 'clusterAgent',
-                    inCluster: value === 'inCluster',
-                    config: value === 'external' ? prev.config : '',
-                  }))
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="external">
-                    {t('clusterManagement.type.external', 'External Cluster')}
-                  </SelectItem>
-                  <SelectItem value="inCluster">
-                    {t('clusterManagement.type.inCluster', 'In-Cluster')}
-                  </SelectItem>
-                  <SelectItem value="clusterAgent">
-                    {t('clusterManagement.type.clusterAgent', 'Cluster Agent')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <FormSection
+          title={t(
+            'clusterManagement.dialog.sections.basic',
+            'Basic information'
           )}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="cluster-description">
-            {t('clusterManagement.dialog.description', 'Description')}
-          </Label>
-          <Textarea
-            id="cluster-description"
-            value={formData.description}
-            onChange={(e) => handleChange('description', e.target.value)}
-            placeholder={t(
-              'clusterManagement.dialog.descriptionPlaceholder',
-              'Brief description of this cluster'
-            )}
-            rows={2}
-          />
-        </div>
-
-        {!formData.inCluster && !formData.clusterAgent && (
-          <div className="space-y-2">
-            <Label htmlFor="cluster-config">
-              {t('clusterManagement.dialog.config', 'Kubeconfig')}
-              {!isEditMode && ' *'}
-            </Label>
-            {isEditMode && (
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'common.messages.keepCurrentConfiguration',
-                  'Leave empty to keep current configuration'
-                )}
-              </p>
-            )}
-            <Textarea
-              id="cluster-config"
-              value={formData.config}
-              onChange={(e) => handleChange('config', e.target.value)}
-              placeholder={t(
-                'clusterManagement.dialog.configPlaceholder',
-                'Paste your kubeconfig content here...'
-              )}
-              rows={8}
-              className="text-sm"
-              required={
-                !isEditMode && !formData.inCluster && !formData.clusterAgent
+          description={t(
+            'clusterManagement.dialog.sections.basicHint',
+            'Used across the sidebar, API and CLI. Keep it short and stable.'
+          )}
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField
+              label={t('clusterManagement.dialog.name', 'Cluster Name')}
+              htmlFor="cluster-name"
+              required={!isEditMode}
+              description={
+                isEditMode
+                  ? t(
+                      'clusterManagement.dialog.nameReadonly',
+                      'The identifier is fixed once the cluster is created.'
+                    )
+                  : undefined
               }
-            />
-          </div>
-        )}
-
-        <div className="space-y-2">
-          <Label htmlFor="prometheus-url">
-            {t('clusterManagement.dialog.prometheusUrl', 'Prometheus URL')}
-          </Label>
-          <Input
-            id="prometheus-url"
-            value={formData.prometheusURL}
-            onChange={(e) => handleChange('prometheusURL', e.target.value)}
-            type="url"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="alertmanager-url">
-            {t('clusterManagement.dialog.alertManagerUrl', 'AlertManager URL')}
-          </Label>
-          <Input
-            id="alertmanager-url"
-            value={formData.alertManagerURL}
-            onChange={(e) => handleChange('alertManagerURL', e.target.value)}
-            type="url"
-          />
-        </div>
-
-        {/* Cluster Status Controls */}
-        <div className="space-y-4 border-t pt-4">
-          {/* Enabled Status */}
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <Label htmlFor="cluster-enabled">
-                {t('clusterManagement.dialog.enabled', 'Enable Cluster')}
-              </Label>
-            </div>
-            <Switch
-              id="cluster-enabled"
-              checked={formData.enabled}
-              onCheckedChange={(checked) => handleChange('enabled', checked)}
-            />
-          </div>
-
-          {/* Default Status */}
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <Label htmlFor="cluster-default">
-                {t('clusterManagement.dialog.isDefault', 'Set as Default')}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'common.messages.defaultClusterDescription',
-                  'Use this cluster as the default for new operations'
+            >
+              <Input
+                id="cluster-name"
+                value={formData.name}
+                onChange={(e) => handleChange('name', e.target.value)}
+                placeholder={t(
+                  'clusterManagement.dialog.namePlaceholder',
+                  'e.g., production, staging'
                 )}
-              </p>
-            </div>
-            <Switch
-              id="cluster-default"
-              checked={formData.isDefault}
-              onCheckedChange={(checked) => handleChange('isDefault', checked)}
-            />
-          </div>
-        </div>
+                disabled={isEditMode}
+                required={!isEditMode}
+              />
+            </FormField>
 
-        {formData.inCluster && (
-          <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
-            <p className="text-sm text-blue-700 dark:text-blue-300">
-              {t(
-                'common.messages.inClusterConfiguration',
-                'This cluster uses the in-cluster service account configuration. No additional kubeconfig is required.'
+            {!isEditMode && (
+              <FormField
+                label={t('clusterManagement.dialog.type', 'Cluster Type')}
+                htmlFor="cluster-type"
+                description={t(
+                  'clusterManagement.dialog.typeHint',
+                  'External uses a kubeconfig, in-cluster uses the pod service account, and Cluster Agent connects outbound from the target cluster.'
+                )}
+              >
+                <Select
+                  value={
+                    formData.clusterAgent
+                      ? 'clusterAgent'
+                      : formData.inCluster
+                        ? 'inCluster'
+                        : 'external'
+                  }
+                  onValueChange={(value) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      clusterAgent: value === 'clusterAgent',
+                      inCluster: value === 'inCluster',
+                      config: value === 'external' ? prev.config : '',
+                    }))
+                  }}
+                >
+                  <SelectTrigger id="cluster-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="external">
+                      {t('clusterManagement.type.external', 'External Cluster')}
+                    </SelectItem>
+                    <SelectItem value="inCluster">
+                      {t('clusterManagement.type.inCluster', 'In-Cluster')}
+                    </SelectItem>
+                    <SelectItem value="clusterAgent">
+                      {t(
+                        'clusterManagement.type.clusterAgent',
+                        'Cluster Agent'
+                      )}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
+            )}
+          </div>
+
+          <FormField
+            label={t('clusterManagement.dialog.description', 'Description')}
+            htmlFor="cluster-description"
+          >
+            <Textarea
+              id="cluster-description"
+              value={formData.description}
+              onChange={(e) => handleChange('description', e.target.value)}
+              placeholder={t(
+                'clusterManagement.dialog.descriptionPlaceholder',
+                'Brief description of this cluster'
               )}
-            </p>
-          </div>
+              rows={2}
+            />
+          </FormField>
+        </FormSection>
+
+        {!formData.clusterAgent && (
+          <FormSection
+            title={t(
+              'clusterManagement.dialog.sections.connection',
+              'Connection'
+            )}
+            description={t(
+              'clusterManagement.dialog.sections.connectionHint',
+              'How KubeOsprey reaches the API server.'
+            )}
+          >
+            {formData.inCluster ? (
+              <div className="bg-muted/40 text-muted-foreground flex items-start gap-2 rounded-lg border p-3 text-sm">
+                <IconInfoCircle className="mt-0.5 size-4 shrink-0" />
+                <p>
+                  {t(
+                    'common.messages.inClusterConfiguration',
+                    'This cluster uses the in-cluster service account configuration. No additional kubeconfig is required.'
+                  )}
+                </p>
+              </div>
+            ) : (
+              <FormField
+                label={t('clusterManagement.dialog.config', 'Kubeconfig')}
+                htmlFor="cluster-config"
+                required={!isEditMode}
+                description={
+                  isEditMode
+                    ? t(
+                        'common.messages.keepCurrentConfiguration',
+                        'Leave empty to keep current configuration'
+                      )
+                    : t(
+                        'clusterManagement.dialog.configHint',
+                        'Paste the full kubeconfig. It is stored server-side and never rendered back to the browser.'
+                      )
+                }
+              >
+                <Textarea
+                  id="cluster-config"
+                  value={formData.config}
+                  onChange={(e) => handleChange('config', e.target.value)}
+                  placeholder={t(
+                    'clusterManagement.dialog.configPlaceholder',
+                    'Paste your kubeconfig content here...'
+                  )}
+                  rows={7}
+                  className="font-mono text-xs"
+                  required={
+                    !isEditMode && !formData.inCluster && !formData.clusterAgent
+                  }
+                />
+              </FormField>
+            )}
+          </FormSection>
         )}
+
+        <FormSection
+          title={t(
+            'clusterManagement.dialog.sections.observability',
+            'Observability'
+          )}
+          description={t(
+            'clusterManagement.dialog.sections.observabilityHint',
+            'Optional. Enables metric and alert links from resource views.'
+          )}
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField
+              label={t(
+                'clusterManagement.dialog.prometheusUrl',
+                'Prometheus URL'
+              )}
+              htmlFor="prometheus-url"
+            >
+              <Input
+                id="prometheus-url"
+                value={formData.prometheusURL}
+                onChange={(e) => handleChange('prometheusURL', e.target.value)}
+                placeholder="https://prometheus.example.com"
+                type="url"
+              />
+            </FormField>
+
+            <FormField
+              label={t(
+                'clusterManagement.dialog.alertManagerUrl',
+                'AlertManager URL'
+              )}
+              htmlFor="alertmanager-url"
+            >
+              <Input
+                id="alertmanager-url"
+                value={formData.alertManagerURL}
+                onChange={(e) =>
+                  handleChange('alertManagerURL', e.target.value)
+                }
+                placeholder="https://alertmanager.example.com"
+                type="url"
+              />
+            </FormField>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title={t('clusterManagement.dialog.sections.runtime', 'Runtime')}
+        >
+          <FormToggleRow
+            id="cluster-enabled"
+            label={t('clusterManagement.dialog.enabled', 'Enable Cluster')}
+            description={t(
+              'clusterManagement.dialog.enabledHint',
+              'Disabled clusters stay configured but stop serving requests.'
+            )}
+            checked={formData.enabled}
+            onCheckedChange={(checked) => handleChange('enabled', checked)}
+          />
+          <FormToggleRow
+            id="cluster-default"
+            label={t('clusterManagement.dialog.isDefault', 'Set as Default')}
+            description={t(
+              'common.messages.defaultClusterDescription',
+              'Use this cluster as the default for new operations'
+            )}
+            checked={formData.isDefault}
+            onCheckedChange={(checked) => handleChange('isDefault', checked)}
+          />
+        </FormSection>
+
         {formData.clusterAgent && (
-          <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/20">
-            <div className="space-y-1">
-              <Label>
-                {t(
-                  'clusterManagement.dialog.agentPermission',
-                  'Cluster Agent permission'
-                )}
-              </Label>
+          <FormSection
+            title={t(
+              'clusterManagement.dialog.sections.agent',
+              'Cluster Agent'
+            )}
+            description={t(
+              'clusterManagement.dialog.sections.agentHint',
+              'The agent runs in the target cluster and dials back over a reverse tunnel, so no inbound firewall rule is needed.'
+            )}
+          >
+            <FormField
+              label={t(
+                'clusterManagement.dialog.agentPermission',
+                'Cluster Agent permission'
+              )}
+              description={t(
+                'clusterManagement.dialog.agentPermissionWarning',
+                'The selected Kubernetes permission is embedded in the generated manifest. Review it before applying.'
+              )}
+            >
               <Select
                 value={formData.clusterAgentPermission}
                 onValueChange={(value) =>
                   handleChange('clusterAgentPermission', value)
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className="max-w-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -323,30 +402,34 @@ function ClusterDialogContent({
                   </SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            {formData.clusterAgentPermission === 'custom' ? (
-              <Input
-                value={formData.clusterAgentRole}
-                onChange={(event) =>
-                  handleChange('clusterAgentRole', event.target.value)
-                }
-                placeholder={t(
-                  'clusterManagement.dialog.agentRolePlaceholder',
-                  'Existing ClusterRole name'
+            </FormField>
+            {formData.clusterAgentPermission === 'custom' && (
+              <FormField
+                label={t(
+                  'clusterManagement.dialog.agentRole',
+                  'ClusterRole name'
                 )}
+                htmlFor="cluster-agent-role"
                 required
-              />
-            ) : null}
-            <p className="text-xs text-amber-700 dark:text-amber-300">
-              {t(
-                'clusterManagement.dialog.agentPermissionWarning',
-                'The selected Kubernetes permission is embedded in the generated manifest. Review it before applying.'
-              )}
-            </p>
-          </div>
+              >
+                <Input
+                  id="cluster-agent-role"
+                  value={formData.clusterAgentRole}
+                  onChange={(event) =>
+                    handleChange('clusterAgentRole', event.target.value)
+                  }
+                  placeholder={t(
+                    'clusterManagement.dialog.agentRolePlaceholder',
+                    'Existing ClusterRole name'
+                  )}
+                  required
+                />
+              </FormField>
+            )}
+          </FormSection>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="border-t pt-4">
           <Button
             type="button"
             variant="outline"

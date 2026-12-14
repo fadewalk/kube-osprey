@@ -581,7 +581,12 @@
     "storage": "存储",
     "recentEvents": "最近事件",
     "noEvents": "该命名空间暂无最近事件。",
-    "viewAllEvents": "查看全部事件"
+    "viewAllEvents": "查看全部事件",
+    "applications": "应用",
+    "applicationsHint": "按 app.kubernetes.io/name / app / k8s-app 分组的 Pod，含副本健康度与关联 Service。",
+    "noApplications": "该名称空间暂无 Pod。",
+    "unlabeledApp": "未标注应用",
+    "restarts": "{{count}} 次重启"
   },
   "deployments": {
     "title": "Deployments",
@@ -1003,7 +1008,6 @@
       "description": "用于浏览和安装插件的 Catalog 地址。留空时使用 KubeOsprey 官方 Catalog。",
       "url": "Catalog URL"
     },
-
     "allowedImageRegistries": {
       "title": "允许的内网镜像仓库",
       "description": "允许在查询镜像标签时访问的内网或私有镜像仓库（每行一个，如 harbor.internal、10.0.0.5:5000、*.corp.local）。公网镜像仓库默认允许。",
@@ -1222,8 +1226,39 @@
       "agentRolePlaceholder": "已有 ClusterRole 名称",
       "enabled": "启用",
       "isDefault": "设为默认",
-      "alertManagerUrl": "AlertManager URL"
-    }
+      "alertManagerUrl": "AlertManager URL",
+      "createDescription": "登记一个集群，KubeOsprey 即可读取它的资源与工作负载。",
+      "editDescription": "调整连接信息、可观测性端点与运行开关。集群名称是稳定标识，创建后不可修改。",
+      "nameReadonly": "集群创建后标识不可修改。",
+      "typeHint": "External 使用 kubeconfig；In-Cluster 使用本 Pod 的服务账号；Cluster Agent 由目标集群主动向外建立隧道。",
+      "configHint": "粘贴完整 kubeconfig，仅保存在服务端，不会回传到浏览器。",
+      "agentRole": "ClusterRole 名称",
+      "sections": {
+        "basic": "基础信息",
+        "basicHint": "用于侧边栏、API 与 CLI 展示，建议简短且稳定。",
+        "connection": "连接方式",
+        "connectionHint": "KubeOsprey 如何访问该集群的 API Server。",
+        "observability": "可观测性",
+        "observabilityHint": "可选。用于资源页面跳转指标与告警。",
+        "runtime": "运行状态",
+        "agent": "Cluster Agent",
+        "agentHint": "Agent 运行在目标集群内，通过反向隧道回连，无需开放入站端口。"
+      }
+    },
+    "subtitle": "连接集群、查看健康状态，并在集群之间切换工作区。",
+    "health": {
+      "connected": "已连接",
+      "waiting": "等待 Agent 接入",
+      "disabled": "已停用",
+      "error": "连接异常"
+    },
+    "summary": {
+      "total": "共",
+      "attention": "需关注"
+    },
+    "default": "默认",
+    "enter": "进入",
+    "current": "当前集群"
   },
   "oauthManagement": {
     "title": "OAuth 管理",
@@ -1277,6 +1312,19 @@
     "empty": {
       "title": "暂无用户",
       "description": "添加第一个用户开始使用"
+    },
+    "subtitle": "密码用户在本平台认证；OAuth 用户由身份提供商创建，此处只读。",
+    "summary": "{{count}} 个用户",
+    "editDescription": "此处仅修改资料字段。权限请用角色分配，凭据请用重置密码。",
+    "createDescription": "创建本地账号。创建后需分配角色，否则用户可登录但看不到任何资源。",
+    "resetDescription": "旧密码立即失效。",
+    "usernameReadonly": "登录标识不可修改。",
+    "avatarHint": "公开图片地址，留空则显示姓名首字母。",
+    "passwordHint": "请通过可信渠道单独发送，并要求用户首次登录后修改。",
+    "sections": {
+      "account": "账号",
+      "profile": "资料",
+      "credentials": "凭据"
     }
   },
   "initialization": {
