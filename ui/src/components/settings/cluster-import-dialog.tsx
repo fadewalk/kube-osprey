@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { IconUpload } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 
@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { load } from 'js-yaml'
 
 interface ClusterImportDialogProps {
   open: boolean
@@ -53,6 +54,33 @@ function ClusterImportDialogContent({
   const { t } = useTranslation()
   const [config, setConfig] = useState('')
   const [fileError, setFileError] = useState('')
+
+  const parsed = useMemo(() => {
+    if (!config.trim()) return null
+    try {
+      const doc = load(config) as {
+        contexts?: { name?: string }[]
+        clusters?: { cluster?: { server?: string } }[]
+      } | null
+      if (!doc || typeof doc !== 'object') {
+        return { error: 'Not a valid kubeconfig document', contexts: [], server: '' }
+      }
+      const contexts = (doc.contexts ?? [])
+        .map((context) => context?.name)
+        .filter((name): name is string => Boolean(name))
+      const server = doc.clusters?.[0]?.cluster?.server ?? ''
+      if (contexts.length === 0) {
+        return { error: 'No contexts found in kubeconfig', contexts, server }
+      }
+      return { error: '', contexts, server }
+    } catch (parseError) {
+      return {
+        error: parseError instanceof Error ? parseError.message : 'Invalid YAML',
+        contexts: [],
+        server: '',
+      }
+    }
+  }, [config])
 
   const handleFileSelect = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -132,6 +160,47 @@ function ClusterImportDialogContent({
           />
         </div>
 
+        {parsed ? (
+          parsed.error ? (
+            <p role="alert" className="text-destructive text-sm text-pretty">
+              {t('clusterManagement.dialog.parseError', 'Kubeconfig parse failed')}
+              {': '}
+              {parsed.error}
+            </p>
+          ) : (
+            <div className="bg-muted/40 space-y-2 rounded-lg border p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-muted-foreground">
+                  {t('clusterManagement.dialog.detectedContexts', 'Detected contexts')}
+                </span>
+                <span className="font-medium tabular-nums">
+                  {parsed.contexts.length}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {parsed.contexts.slice(0, 6).map((context) => (
+                  <span
+                    key={context}
+                    className="bg-background rounded border px-1.5 py-0.5 font-mono text-xs"
+                  >
+                    {context}
+                  </span>
+                ))}
+                {parsed.contexts.length > 6 && (
+                  <span className="text-muted-foreground text-xs">
+                    +{parsed.contexts.length - 6}
+                  </span>
+                )}
+              </div>
+              {parsed.server ? (
+                <p className="text-muted-foreground font-mono text-xs">
+                  {parsed.server}
+                </p>
+              ) : null}
+            </div>
+          )
+        ) : null}
+
         {(fileError || error) && (
           <p role="alert" className="text-sm text-destructive text-pretty">
             {fileError || error}
@@ -146,7 +215,7 @@ function ClusterImportDialogContent({
           >
             {t('common.actions.cancel', 'Cancel')}
           </Button>
-          <Button type="submit" disabled={isSubmitting || !config.trim()}>
+          <Button type="submit" disabled={isSubmitting || !config.trim() || Boolean(parsed?.error)}>
             {isSubmitting
               ? t('clusterManagement.actions.importing', 'Importing...')
               : t('clusterManagement.actions.import', 'Import Clusters')}

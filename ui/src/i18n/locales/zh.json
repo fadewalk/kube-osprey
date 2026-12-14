@@ -2139,5 +2139,27 @@
     "skippedModulesHint": "所选模块的变更不会写入审计日志。",
     "save": "保存策略",
     "saved": "审计策略已保存"
+  },
+  "notificationCenter": {
+    "title": "通知",
+    "open": "通知",
+    "empty": "暂无需要处理的事项。",
+    "viewAll": "查看告警中心"
+  },
+  "clusterManagement.filter": {
+    "searchPlaceholder": "按名称或描述搜索",
+    "searchLabel": "搜索集群",
+    "status": "状态筛选",
+    "all": "全部",
+    "expand": "展开筛选",
+    "collapse": "收起筛选",
+    "connection": "连接方式",
+    "direct": "直连",
+    "noMatch": "没有符合当前筛选条件的集群。",
+    "clear": "清除筛选"
+  },
+  "clusterManagement.dialog": {
+    "detectedContexts": "已识别 context",
+    "parseError": "kubeconfig 解析失败"
   }
 }

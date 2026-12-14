@@ -113,6 +113,14 @@ export function ClusterManagement() {
     'command' | 'yaml' | null
   >(null)
   const clusterAgentYamlRequestID = useRef(0)
+  const [query, setQuery] = useState('')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'healthy' | 'attention' | 'disabled'
+  >('all')
+  const [agentFilter, setAgentFilter] = useState<'all' | 'agent' | 'direct'>(
+    'all'
+  )
 
   const rotateMutation = useMutation({
     mutationFn: rotateClusterAgentToken,
@@ -332,6 +340,7 @@ export function ClusterManagement() {
     () => [
       {
         accessorKey: 'name',
+        meta: { sortable: true },
         header: t('common.fields.name', 'Name'),
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
@@ -388,6 +397,7 @@ export function ClusterManagement() {
       },
       {
         accessorKey: 'version',
+        meta: { sortable: true },
         header: t('common.fields.version', 'Version'),
         cell: ({ row }) => (
           <span className="text-muted-foreground font-mono text-xs">
@@ -467,6 +477,31 @@ export function ClusterManagement() {
       (cluster.error || (cluster.clusterAgent && !cluster.connected))
   ).length
   const disabledCount = clusters.filter((cluster) => !cluster.enabled).length
+
+  const isHealthy = (cluster: Cluster) =>
+    cluster.enabled &&
+    !cluster.error &&
+    (!cluster.clusterAgent || cluster.connected)
+  const visibleClusters = clusters.filter((cluster) => {
+    const normalizedQuery = query.trim().toLowerCase()
+    if (
+      normalizedQuery &&
+      !`${cluster.name} ${cluster.description ?? ''}`
+        .toLowerCase()
+        .includes(normalizedQuery)
+    ) {
+      return false
+    }
+    if (statusFilter === 'healthy' && !isHealthy(cluster)) return false
+    if (statusFilter === 'attention' && !(cluster.enabled && !isHealthy(cluster)))
+      return false
+    if (statusFilter === 'disabled' && cluster.enabled) return false
+    if (agentFilter === 'agent' && !cluster.clusterAgent) return false
+    if (agentFilter === 'direct' && cluster.clusterAgent) return false
+    return true
+  })
+  const hasActiveFilters =
+    query.trim() !== '' || statusFilter !== 'all' || agentFilter !== 'all'
 
   return (
     <div className="space-y-6">
@@ -572,6 +607,105 @@ export function ClusterManagement() {
             )}
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t(
+                'clusterManagement.filter.searchPlaceholder',
+                'Search by name or description'
+              )}
+              className="h-8 w-full sm:w-64"
+              aria-label={t(
+                'clusterManagement.filter.searchLabel',
+                'Search clusters'
+              )}
+            />
+            <div
+              className="bg-muted/40 flex items-center rounded-md border p-0.5"
+              role="group"
+              aria-label={t('clusterManagement.filter.status', 'Status filter')}
+            >
+              {(
+                [
+                  ['all', t('clusterManagement.filter.all', 'All')],
+                  ['healthy', t('clusterManagement.health.connected', 'Healthy')],
+                  [
+                    'attention',
+                    t('clusterManagement.summary.attention', 'Needs attention'),
+                  ],
+                  ['disabled', t('clusterManagement.health.disabled', 'Disabled')],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === value ? 'secondary' : 'ghost'}
+                  className="h-7 px-2 text-xs"
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2 text-xs"
+              aria-expanded={advancedOpen}
+              onClick={() => setAdvancedOpen((prev) => !prev)}
+            >
+              {advancedOpen
+                ? t('clusterManagement.filter.collapse', 'Hide filters')
+                : t('clusterManagement.filter.expand', 'More filters')}
+            </Button>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 px-2 text-xs"
+                onClick={() => {
+                  setQuery('')
+                  setStatusFilter('all')
+                  setAgentFilter('all')
+                }}
+              >
+                {t('common.actions.reset', 'Reset')}
+              </Button>
+            )}
+          </div>
+
+          {advancedOpen && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">
+                {t('clusterManagement.filter.connection', 'Connection')}
+              </span>
+              {(
+                [
+                  ['all', t('clusterManagement.filter.all', 'All')],
+                  ['agent', t('clusterManagement.type.agent', 'Cluster Agent')],
+                  ['direct', t('clusterManagement.filter.direct', 'Direct')],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={agentFilter === value ? 'secondary' : 'ghost'}
+                  className="h-7 px-2 text-xs"
+                  aria-pressed={agentFilter === value}
+                  onClick={() => setAgentFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+
           {clusters.length === 0 ? (
             <div className="text-muted-foreground py-12 text-center">
               <IconServer className="mx-auto mb-4 h-12 w-12 opacity-50" />
@@ -585,17 +719,38 @@ export function ClusterManagement() {
                 )}
               </p>
             </div>
+          ) : visibleClusters.length === 0 ? (
+            <div className="text-muted-foreground py-10 text-center text-sm">
+              <p>
+                {t(
+                  'clusterManagement.filter.noMatch',
+                  'No clusters match the current filters.'
+                )}
+              </p>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={() => {
+                  setQuery('')
+                  setStatusFilter('all')
+                  setAgentFilter('all')
+                }}
+              >
+                {t('clusterManagement.filter.clear', 'Clear filters')}
+              </Button>
+            </div>
           ) : view === 'table' ? (
             <div className="overflow-hidden rounded-lg border">
               <ActionTable
-                data={clusters}
+                data={visibleClusters}
                 columns={tableColumns}
                 actions={rowActions}
               />
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              {clusters.map((cluster) => (
+              {visibleClusters.map((cluster) => (
                 <ClusterCard
                   key={cluster.id}
                   cluster={cluster}

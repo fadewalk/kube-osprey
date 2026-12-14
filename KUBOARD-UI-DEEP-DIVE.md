@@ -148,3 +148,24 @@ Agent 变更审批
 - `ui/src/components/settings/cluster-dialog.tsx`：在集群表单顶部加入**导入说明横幅**（"注册集群不改变它的运行方式，KubeOsprey 离线时工作负载照常运行；凭据只保存在服务端"），对应 Kuboard 导入页的解释性文案范式；`tsc --noEmit` 通过。
 
 > 复刻边界：不复制 Kuboard 的 CSS/图标/皮肤与源码；以上均为通用交互范式，用 KubeOsprey 自己的设计令牌实现。
+
+
+## 11. 复核与落地（第二轮）
+
+复核结论：§8 的 9 项里，多数在 KubeOsprey 里**已经有对应实现**，之前只写在文档里没核对代码，属于误判；本轮把真正缺的补齐。
+
+| # | 能力 | 复核结果 | 本轮动作 |
+| --- | --- | --- | --- |
+| 1 | 全局搜索 Ctrl/Cmd+K | 已有（`global-search-provider.tsx`，顶栏 `search.tsx` 带 ⌘K） | 无需改 |
+| 2 | 通知中心 + 未读徽标 | 缺 | 新增 `components/notification-menu.tsx`，顶栏铃铛 + 计数徽标 + 下拉 |
+| 3 | 待办工作台 | 已有（`components/overview-todos.tsx`：密码过期/待审批/告警） | 无需改 |
+| 4 | 集群列表渐进筛选 | 缺 | `cluster-management.tsx` 加搜索框 + 状态分段筛选 + `展开筛选`（连接方式）+ 重置 + 空结果态 |
+| 5 | 列头排序按钮 | 缺 | `action-table.tsx` 支持 `meta.sortable`，列头出排序按钮与 `aria-sort`；集群名/版本已标记 |
+| 6 | 导入表单说明与默认值 | 部分 | 上一轮加说明横幅；本轮 `cluster-import-dialog.tsx` 加 kubeconfig 实时解析预览（context 数量、context 名、apiServer），解析失败禁用导入 |
+| 7 | context 未就绪禁用 | 缺 | 由解析预览承担：无 context / YAML 非法直接禁用提交并给错误 |
+| 8 | Agent 变更审批一级入口 | 已有（`/change-plans` + `ChangePlanBadge`） | 无需改 |
+| 9 | 侧栏补组（应用管理/运维/RBAC/CRD） | 已有（`sidebar-config-defaults.ts` 分组 + 嵌套子组） | 无需改 |
+
+新增文案：`notificationCenter.*`、`clusterManagement.filter.*`、`clusterManagement.dialog.detectedContexts|parseError`（zh/en 均已补）。
+
+验证：`tsc --noEmit`、`eslint`、`vitest` 67 项、`pnpm --dir ui run build` 全部通过，`static/` 已重建。

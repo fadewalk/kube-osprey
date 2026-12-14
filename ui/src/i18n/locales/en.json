@@ -2059,5 +2059,27 @@
       "profile": "Profile",
       "credentials": "Credentials"
     }
+  },
+  "notificationCenter": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "empty": "Nothing needs your attention right now.",
+    "viewAll": "View alert center"
+  },
+  "clusterManagement.filter": {
+    "searchPlaceholder": "Search by name or description",
+    "searchLabel": "Search clusters",
+    "status": "Status filter",
+    "all": "All",
+    "expand": "More filters",
+    "collapse": "Hide filters",
+    "connection": "Connection",
+    "direct": "Direct",
+    "noMatch": "No clusters match the current filters.",
+    "clear": "Clear filters"
+  },
+  "clusterManagement.dialog": {
+    "detectedContexts": "Detected contexts",
+    "parseError": "Kubeconfig parse failed"
   }
 }

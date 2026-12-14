@@ -14,6 +14,7 @@ import { CreateResourceDialog } from './create-resource-dialog'
 import { DynamicBreadcrumb } from './dynamic-breadcrumb'
 import { LanguageToggle } from './language-toggle'
 import { ModeToggle } from './mode-toggle'
+import { NotificationMenu } from './notification-menu'
 import { Search } from './search'
 import { UserMenu } from './user-menu'
 
@@ -85,6 +86,7 @@ export function SiteHeader() {
                 <ModeToggle />
               </>
             )}
+            {!isMobile && <NotificationMenu />}
             <UserMenu />
           </div>
         </div>
