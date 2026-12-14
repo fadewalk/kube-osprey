@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
-import Logo from '@/assets/logo-mark.png'
+import Logo from '@/assets/logo-ascent.png'
 import { useAuth } from '@/contexts/auth-context'
 import { IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
@@ -270,10 +270,10 @@ export function LoginPage() {
                 <img
                   src={siteLogo}
                   alt={siteTitle || 'KubeOsprey'}
-                  className="h-12 w-12 object-contain"
+                  className="h-12 w-auto object-contain"
                 />
               ) : (
-                <img src={Logo} alt="KubeOsprey" className="h-12 w-12 object-contain" />
+                <img src={Logo} alt="KubeOsprey" className="h-12 w-auto object-contain" />
               )}{' '}
               <h1 className="text-2xl font-bold">
                 {siteTitle || 'KubeOsprey'}
