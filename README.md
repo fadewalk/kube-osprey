@@ -19,7 +19,7 @@ KubeOsprey is a single-binary Kubernetes workspace for multi-cluster operations,
 <img width="1586" height="1167" alt="image" src="https://github.com/user-attachments/assets/5710204d-5d34-44af-85dc-3b436e205c12" />
 
 > [!NOTE]
-> KubeOsprey is an independently maintained fork of [Kite](https://github.com/kite-org/kite) (Apache-2.0). It has diverged from upstream and is developed separately; changes are not contributed back. KubeOsprey is an independent community project and is not affiliated with or endorsed by the Kubernetes project or the CNCF.
+> KubeOsprey is an independently maintained fork of [Kite](https://github.com/kite-org/kite) (Apache-2.0). It has diverged from upstream and is developed separately; changes are not contributed back. KubeOsprey is an independent community project and is not affiliated with or endorsed by the Kubernetes project or the CNCF. See [NOTICE](NOTICE) for the attribution and modification summary.
 
 ## Why KubeOsprey
 

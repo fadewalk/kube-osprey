@@ -19,7 +19,7 @@ KubeOsprey 是一个单二进制 Kubernetes 工作空间，面向多集群运维
 <img width="1586" height="1167" alt="image" src="https://github.com/user-attachments/assets/a88a63b7-5b71-444d-8d98-66f147a68ef7" />
 
 > [!NOTE]
-> KubeOsprey 是 [Kite](https://github.com/kite-org/kite)（Apache-2.0）的独立维护 fork：已与上游分叉，独立发展、不向上游回传改动。KubeOsprey 是独立的社区项目，与 Kubernetes 项目及 CNCF 无隶属或背书关系。
+> KubeOsprey 是 [Kite](https://github.com/kite-org/kite)（Apache-2.0）的独立维护 fork：已与上游分叉，独立发展、不向上游回传改动。KubeOsprey 是独立的社区项目，与 Kubernetes 项目及 CNCF 无隶属或背书关系。归属与修改说明见 [NOTICE](NOTICE)。
 
 ## 为什么选择 KubeOsprey
 

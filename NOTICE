@@ -1,0 +1,21 @@
+KubeOsprey
+Copyright 2025-present KubeOsprey Contributors
+
+This product is a fork of the Kite project
+(https://github.com/kite-org/kite), which is licensed under the
+Apache License, Version 2.0.
+
+KubeOsprey contains modifications to the original work, including but not
+limited to:
+
+  * Renaming the project from Kite to KubeOsprey, including the Go module
+    path, binary name, container images, Helm chart, environment variable
+    prefixes (KUBE_OSPREY_*), and all user-facing branding and copy.
+  * Independently developed features and fixes that are maintained in this
+    repository and are not contributed back to the upstream project.
+
+The full text of the Apache License, Version 2.0 is included in the LICENSE
+file in this repository, reproduced unchanged from the upstream project.
+
+KubeOsprey is an independent community project. It is not affiliated with or
+endorsed by the Kite project, the Kubernetes project, or the CNCF.
