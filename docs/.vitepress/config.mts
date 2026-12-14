@@ -376,7 +376,8 @@ export default defineConfig({
     ],
 
     footer: {
-      message: "Released under the Apache License.",
+      message:
+        'Released under the Apache License. Based on <a href="https://github.com/kite-org/kite" target="_blank" rel="noopener">Kite</a>.',
       copyright: "Copyright © 2025-present KubeOsprey Contributors",
     },
   },
