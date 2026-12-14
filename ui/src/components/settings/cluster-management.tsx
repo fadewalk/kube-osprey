@@ -1,12 +1,21 @@
-import { useCallback, useRef, useState } from 'react'
-import { IconCopy, IconPlus, IconServer, IconUpload } from '@tabler/icons-react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import {
+  IconCopy,
+  IconLayoutGrid,
+  IconList,
+  IconPlus,
+  IconServer,
+  IconUpload,
+} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ColumnDef } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Cluster } from '@/types/api'
 import {
   ClusterCreateRequest,
+  ClusterOverviewSummary,
   ClusterUpdateRequest,
   createCluster,
   deleteCluster,
@@ -15,8 +24,10 @@ import {
   rotateClusterAgentToken,
   updateCluster,
   useClusterList,
+  useClusterOverview,
 } from '@/lib/api'
 import { useCluster } from '@/hooks/use-cluster'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -32,11 +43,26 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { Action, ActionTable } from '@/components/action-table'
 import { DeleteConfirmationDialog } from '@/components/delete-confirmation-dialog'
 
 import { ClusterCard } from './cluster-card'
 import { ClusterDialog } from './cluster-dialog'
 import { ClusterImportDialog } from './cluster-import-dialog'
+import { ClusterStatus } from './cluster-status'
+
+const VIEW_STORAGE_KEY = 'kube-osprey:cluster-view'
+type ClusterView = 'cards' | 'table'
+
+function readStoredView(): ClusterView {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === 'table'
+      ? 'table'
+      : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
 
 export function ClusterManagement() {
   const { t } = useTranslation()
@@ -52,6 +78,25 @@ export function ClusterManagement() {
     refetchInterval: 5000,
   })
 
+  // Scale numbers come from the backend aggregation; they lag slightly behind
+  // the 5s cluster status poll on purpose.
+  const { data: overview } = useClusterOverview()
+  const overviewByName = useMemo(() => {
+    const map = new Map<string, ClusterOverviewSummary>()
+    for (const summary of overview || []) map.set(summary.name, summary)
+    return map
+  }, [overview])
+
+  const changeView = (next: ClusterView) => {
+    setView(next)
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, next)
+    } catch {
+      // Storage can be unavailable (private mode); the toggle still works.
+    }
+  }
+
+  const [view, setView] = useState<ClusterView>(readStoredView)
   const [showClusterDialog, setShowClusterDialog] = useState(false)
   const [showImportDialog, setShowImportDialog] = useState(false)
   const [editingCluster, setEditingCluster] = useState<Cluster | null>(null)
@@ -273,6 +318,123 @@ export function ClusterManagement() {
     deleteMutation.mutate(deletingCluster.id)
   }
 
+  const typeLabel = useCallback(
+    (cluster: Cluster) =>
+      cluster.clusterAgent
+        ? t('clusterManagement.type.clusterAgent', 'Cluster Agent')
+        : cluster.inCluster
+          ? t('clusterManagement.type.inCluster', 'In-Cluster')
+          : t('clusterManagement.type.external', 'External'),
+    [t]
+  )
+
+  const tableColumns = useMemo<ColumnDef<Cluster>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: t('common.fields.name', 'Name'),
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{row.original.name}</span>
+            {row.original.isDefault && (
+              <Badge variant="secondary" className="text-xs">
+                {t('clusterManagement.default', 'Default')}
+              </Badge>
+            )}
+          </div>
+        ),
+      },
+      {
+        id: 'status',
+        header: t('common.fields.status', 'Status'),
+        cell: ({ row }) => <ClusterStatus cluster={row.original} />,
+      },
+      {
+        id: 'type',
+        header: t('clusterManagement.dialog.type', 'Type'),
+        cell: ({ row }) => (
+          <span className="text-muted-foreground text-sm">
+            {typeLabel(row.original)}
+          </span>
+        ),
+      },
+      {
+        id: 'scale',
+        header: t('clusterManagement.table.scale', 'Nodes / Pods'),
+        cell: ({ row }) => {
+          const summary = overviewByName.get(row.original.name)
+          return (
+            <span className="font-mono text-xs tabular-nums">
+              {summary
+                ? `${summary.readyNodes}/${summary.totalNodes} · ${summary.runningPods}/${summary.totalPods}`
+                : '—'}
+            </span>
+          )
+        },
+      },
+      {
+        id: 'resources',
+        header: t('clusterManagement.table.resources', 'Namespaces / Services'),
+        cell: ({ row }) => {
+          const summary = overviewByName.get(row.original.name)
+          return (
+            <span className="font-mono text-xs tabular-nums">
+              {summary
+                ? `${summary.totalNamespaces} · ${summary.totalServices}`
+                : '—'}
+            </span>
+          )
+        },
+      },
+      {
+        accessorKey: 'version',
+        header: t('common.fields.version', 'Version'),
+        cell: ({ row }) => (
+          <span className="text-muted-foreground font-mono text-xs">
+            {row.original.version || '-'}
+          </span>
+        ),
+      },
+    ],
+    [overviewByName, t, typeLabel]
+  )
+
+  const rowActions = useMemo<Action<Cluster>[]>(
+    () => [
+      {
+        label: t('clusterManagement.enter', 'Open'),
+        onClick: (cluster) => {
+          void setCurrentCluster(cluster.name)
+        },
+        shouldDisable: (cluster) => !cluster.enabled,
+      },
+      {
+        label: t('common.actions.edit', 'Edit'),
+        onClick: (cluster) => {
+          setEditingCluster(cluster)
+          setShowClusterDialog(true)
+        },
+      },
+      {
+        label: t('clusterManagement.actions.rotateToken', 'Rotate Token'),
+        onClick: (cluster) => rotateMutation.mutate(cluster.id),
+        shouldDisable: (cluster) => !cluster.clusterAgent,
+      },
+      {
+        label: t('clusterManagement.actions.revokeToken', 'Revoke Token'),
+        onClick: (cluster) => revokeMutation.mutate(cluster.id),
+        shouldDisable: (cluster) => !cluster.clusterAgent,
+      },
+      {
+        label: t('common.actions.delete', 'Delete'),
+        onClick: (cluster) => setDeletingCluster(cluster),
+      },
+    ],
+    // Mutations are stable for the component lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rotateMutation.mutate, revokeMutation.mutate, setCurrentCluster, t]
+  )
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
@@ -324,6 +486,34 @@ export function ClusterManagement() {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <div
+                className="bg-muted/40 flex items-center rounded-md border p-0.5"
+                role="group"
+                aria-label={t('clusterManagement.view.label', 'View')}
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={view === 'cards' ? 'secondary' : 'ghost'}
+                  className="h-7 px-2"
+                  aria-pressed={view === 'cards'}
+                  title={t('clusterManagement.view.cards', 'Card view')}
+                  onClick={() => changeView('cards')}
+                >
+                  <IconLayoutGrid className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={view === 'table' ? 'secondary' : 'ghost'}
+                  className="h-7 px-2"
+                  aria-pressed={view === 'table'}
+                  title={t('clusterManagement.view.table', 'Table view')}
+                  onClick={() => changeView('table')}
+                >
+                  <IconList className="size-4" />
+                </Button>
+              </div>
               <Button
                 variant="outline"
                 onClick={() => {
@@ -395,12 +585,21 @@ export function ClusterManagement() {
                 )}
               </p>
             </div>
+          ) : view === 'table' ? (
+            <div className="overflow-hidden rounded-lg border">
+              <ActionTable
+                data={clusters}
+                columns={tableColumns}
+                actions={rowActions}
+              />
+            </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
               {clusters.map((cluster) => (
                 <ClusterCard
                   key={cluster.id}
                   cluster={cluster}
+                  summary={overviewByName.get(cluster.name)}
                   isCurrent={currentCluster === cluster.name}
                   isSwitching={isSwitching ?? false}
                   onEnter={(target) => {

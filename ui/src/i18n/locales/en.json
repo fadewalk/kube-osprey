@@ -814,7 +814,11 @@
   },
   "multiCluster": {
     "unreachable": "Unreachable",
-    "openCluster": "Open cluster"
+    "openCluster": "Open cluster",
+    "description": "Aggregated scale and reachability for every cluster you can access. Numbers refresh every minute.",
+    "empty": "No accessible clusters yet.",
+    "reachable": "Reachable",
+    "healthy": "All clusters reporting."
   },
   "roleExpiry": {
     "label": "Expiry date (optional)",
@@ -1145,7 +1149,9 @@
       "revokeTokenDesc": "The agent disconnects until you rotate a new token"
     },
     "table": {
-      "prometheus": "Prometheus"
+      "prometheus": "Prometheus",
+      "scale": "Nodes / Pods",
+      "resources": "Namespaces / Services"
     },
     "type": {
       "inCluster": "In-Cluster",
@@ -1252,7 +1258,12 @@
     },
     "default": "Default",
     "enter": "Open",
-    "current": "Current cluster"
+    "current": "Current cluster",
+    "view": {
+      "label": "View",
+      "cards": "Card view",
+      "table": "Table view"
+    }
   },
   "oauthManagement": {
     "title": "OAuth Provider Management",

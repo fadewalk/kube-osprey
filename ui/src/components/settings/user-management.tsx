@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as Avatar from '@radix-ui/react-avatar'
 import {
+  IconDots,
   IconEdit,
   IconEye,
   IconLock,
@@ -335,8 +336,9 @@ export function UserManagement() {
                 variant="ghost"
                 size="sm"
                 aria-label={t('common.fields.actions', 'Actions')}
+                className="size-8"
               >
-                •••
+                <IconDots className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

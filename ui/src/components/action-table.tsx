@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { IconDots } from '@tabler/icons-react'
 import {
   ColumnDef,
   flexRender,
@@ -55,8 +56,9 @@ export function ActionTable<T>({
                   variant="ghost"
                   size="sm"
                   aria-label={t('common.fields.actions', 'Actions')}
+                  className="size-8"
                 >
-                  •••
+                  <IconDots className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

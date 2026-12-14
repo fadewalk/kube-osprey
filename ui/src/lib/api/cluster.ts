@@ -35,3 +35,35 @@ export const useCurrentClusterList = (options?: { enabled?: boolean }) => {
     refetchOnReconnect: false,
   })
 }
+
+/**
+ * Per-cluster scale summary served by the backend's multi-cluster overview.
+ * It lists nodes/pods/namespaces/services in parallel per cluster, so treat it
+ * as a periodic snapshot rather than something to poll aggressively.
+ */
+export interface ClusterOverviewSummary {
+  name: string
+  status: string
+  error?: string
+  version?: string
+  totalNodes: number
+  readyNodes: number
+  totalPods: number
+  runningPods: number
+  totalNamespaces: number
+  totalServices: number
+}
+
+export const useClusterOverview = (options?: { enabled?: boolean }) => {
+  return useQuery({
+    queryKey: ['clusters', 'overview'],
+    queryFn: () =>
+      apiClient.get<ClusterOverviewSummary[]>('/clusters/overview'),
+    enabled: options?.enabled ?? true,
+    retry: false,
+    // Aggregation fans out to every accessible cluster; keep it lazy.
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: false,
+  })
+}

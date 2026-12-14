@@ -814,7 +814,11 @@
   },
   "multiCluster": {
     "unreachable": "无法连接",
-    "openCluster": "进入集群"
+    "openCluster": "进入集群",
+    "description": "汇总你可访问的全部集群规模与连通性，数据每分钟刷新。",
+    "empty": "暂无可访问的集群。",
+    "reachable": "可连接",
+    "healthy": "所有集群运行正常。"
   },
   "roleExpiry": {
     "label": "失效日期（可选）",
@@ -1151,7 +1155,9 @@
       "revokeTokenDesc": "吊销后 Agent 将断开连接，直到轮换出新的令牌"
     },
     "table": {
-      "prometheus": "Prometheus"
+      "prometheus": "Prometheus",
+      "scale": "节点 / Pod",
+      "resources": "名称空间 / 服务"
     },
     "type": {
       "inCluster": "集群内",
@@ -1258,7 +1264,12 @@
     },
     "default": "默认",
     "enter": "进入",
-    "current": "当前集群"
+    "current": "当前集群",
+    "view": {
+      "label": "视图",
+      "cards": "卡片视图",
+      "table": "表格视图"
+    }
   },
   "oauthManagement": {
     "title": "OAuth 管理",
