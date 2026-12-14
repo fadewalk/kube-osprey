@@ -151,6 +151,8 @@ export default defineConfig({
           items: [
             { text: "什么是 KubeOsprey?", link: "/guide/" },
             { text: "开始", link: "/guide/installation" },
+            { text: "快速上手", link: "/guide/quickstart" },
+            { text: "与 Kite 的区别", link: "/guide/differences" },
             { text: "架构", link: "/guide/architecture" },
           ],
         },
@@ -260,6 +262,8 @@ export default defineConfig({
           items: [
             { text: "What is KubeOsprey?", link: "/en/guide/" },
             { text: "Getting Started", link: "/en/guide/installation" },
+            { text: "Quickstart", link: "/en/guide/quickstart" },
+            { text: "Differences from Kite", link: "/en/guide/differences" },
             { text: "Architecture", link: "/en/guide/architecture" },
           ],
         },
