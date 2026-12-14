@@ -42,6 +42,7 @@ const (
 	defaultCacheSyncTimeout = 60 * time.Second
 	defaultKubeAPIQPS       = 50
 	defaultKubeAPIBurst     = 100
+	kubectlLastAppliedAnno  = "kubectl.kubernetes.io/last-applied-configuration"
 )
 
 // cacheSyncTimeout returns the configured cache sync timeout, overridable via
@@ -141,12 +142,22 @@ func (l controllerRuntimeLogSink) WithCallDepth(depth int) logr.LogSink {
 // K8sClient holds the Kubernetes client instances
 type K8sClient struct {
 	client.Client
+	APIReader     client.Reader
 	ClientSet     kubernetes.Interface
 	Configuration *rest.Config
 	MetricsClient *metricsclient.Clientset
 	CacheEnabled  bool // true when using controller-runtime informer cache
 
 	cancel context.CancelFunc
+}
+
+// DirectReader returns an uncached reader when available so callers that need
+// full objects stripped from the informer cache can bypass it.
+func (c *K8sClient) DirectReader() client.Reader {
+	if c.APIReader != nil {
+		return c.APIReader
+	}
+	return c.Client
 }
 
 // NewClient creates a K8sClient from a rest.Config
@@ -178,6 +189,7 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 	cacheEnabled := os.Getenv("DISABLE_CACHE") != "true"
 
 	var c client.Client
+	var apiReader client.Reader
 	if !cacheEnabled {
 		c, err = client.New(config, client.Options{
 			Scheme: runtimeScheme,
@@ -186,7 +198,9 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 			cancel()
 			return nil, fmt.Errorf("failed to create client: %w", err)
 		}
+		apiReader = c
 	} else {
+		stripManagedFields := cache.TransformStripManagedFields()
 		mgr, err := manager.New(config, manager.Options{
 			Scheme:         runtimeScheme,
 			LeaderElection: false,
@@ -194,6 +208,43 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 				BindAddress: "0", // Disable metrics server
 			},
 			Cache: cache.Options{
+				DefaultTransform: stripManagedFields,
+				ByObject: map[client.Object]cache.ByObject{
+					&apiextensionsv1.CustomResourceDefinition{}: {
+						Transform: func(obj any) (any, error) {
+							obj, err := stripManagedFields(obj)
+							if err != nil {
+								return obj, err
+							}
+							if crd, ok := obj.(*apiextensionsv1.CustomResourceDefinition); ok {
+								// CRD openAPIV3Schema blocks dominate cache memory and are
+								// not rendered by the UI.
+								delete(crd.Annotations, kubectlLastAppliedAnno)
+								for i := range crd.Spec.Versions {
+									crd.Spec.Versions[i].Schema = nil
+								}
+							}
+							return obj, nil
+						},
+					},
+					&corev1.Secret{}: {
+						Transform: func(obj any) (any, error) {
+							obj, err := stripManagedFields(obj)
+							if err != nil {
+								return obj, err
+							}
+							if secret, ok := obj.(*corev1.Secret); ok {
+								// Secret payloads are only shown on the detail page, which
+								// reads them straight from the API server.
+								delete(secret.Annotations, kubectlLastAppliedAnno)
+								for k := range secret.Data {
+									secret.Data[k] = nil
+								}
+							}
+							return obj, nil
+						},
+					},
+				},
 				DefaultWatchErrorHandler: func(ctx context.Context, r *toolscache.Reflector, err error) {
 				},
 			},
@@ -232,6 +283,7 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 
 	return &K8sClient{
 		Client:        c,
+		APIReader:     apiReader,
 		ClientSet:     clientset,
 		Configuration: config,
 		MetricsClient: metricsClient,
