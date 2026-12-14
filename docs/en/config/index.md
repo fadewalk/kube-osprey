@@ -8,3 +8,6 @@ KubeOsprey offers a variety of configuration options to adapt to your specific K
 - [Monitoring](./prometheus-setup)
 - [Notification Channels](./notification-channels)
 - [Chart Configuration](./chart-values)
+- [Node Pools](./node-pools)
+- [Signing Key](./signing-key)
+- [Local License](./license)

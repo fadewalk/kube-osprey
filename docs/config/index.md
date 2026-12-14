@@ -8,3 +8,6 @@ KubeOsprey 提供了各种配置选项，以适应您的特定 Kubernetes 环境
 - [监控](./prometheus-setup)
 - [通知渠道](./notification-channels)
 - [Chart 配置](./chart-values)
+- [节点分池](./node-pools)
+- [签名密钥](./signing-key)
+- [本地授权](./license)

@@ -26,7 +26,7 @@ export default defineConfig({
   // home page font preloads are emitted here from the normalized site base.
   transformHead: ({ pageData, siteConfig }) => {
     const base = siteConfig.site.base;
-    const head: HeadConfig[] = [["link", { rel: "icon", href: `${base}favicon.svg` }]];
+    const head: HeadConfig[] = [["link", { rel: "icon", href: `${base}favicon.png` }]];
     if (["index.md", "en/index.md"].includes(pageData.relativePath)) {
       for (const font of [
         "cormorant-garamond-latin-400-normal",
@@ -93,7 +93,7 @@ export default defineConfig({
 
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
-    logo: "/logo.svg",
+    logo: "/logo.png",
     search: {
       provider: "local",
       options: {
@@ -163,9 +163,12 @@ export default defineConfig({
             { text: "Prometheus 设置", link: "/config/prometheus-setup" },
             { text: "通知渠道", link: "/config/notification-channels" },
             { text: "托管 K8s 认证", link: "/config/managed-k8s-auth" },
+            { text: "节点分池", link: "/config/node-pools" },
             { text: "环境变量", link: "/config/env" },
             { text: "配置文件", link: "/config/config-file" },
             { text: "Chart Values", link: "/config/chart-values" },
+            { text: "签名密钥", link: "/config/signing-key" },
+            { text: "本地授权", link: "/config/license" },
             { text: "安全加固", link: "/config/security-hardening" },
           ],
         },
@@ -272,9 +275,12 @@ export default defineConfig({
               link: "/en/config/notification-channels",
             },
             { text: "Managed K8s Auth", link: "/en/config/managed-k8s-auth" },
+            { text: "Node Pools", link: "/en/config/node-pools" },
             { text: "Environment Variables", link: "/en/config/env" },
             { text: "Configuration File", link: "/en/config/config-file" },
             { text: "Chart Values", link: "/en/config/chart-values" },
+            { text: "Signing Key", link: "/en/config/signing-key" },
+            { text: "Local License", link: "/en/config/license" },
             { text: "Security Hardening", link: "/en/config/security-hardening" },
           ],
         },
