@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
-import Logo from '@/assets/logo-ascent.png'
+import Logo from '@/assets/logo-mark.png'
 import { useAuth } from '@/contexts/auth-context'
 import { IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
