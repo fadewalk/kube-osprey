@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useCallback, useMemo, useState } from 'react'
-import Icon from '@/assets/icon.svg'
+import Icon from '@/assets/logo-mark.png'
 import { useAuth } from '@/contexts/auth-context'
 import { useSidebarConfig } from '@/contexts/sidebar-config-context'
 import { CollapsibleContent } from '@radix-ui/react-collapsible'

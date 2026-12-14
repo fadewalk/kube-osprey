@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Logo from '@/assets/icon.svg'
+import Logo from '@/assets/logo-mark.png'
 import { useAuth } from '@/contexts/auth-context'
 import {
   IconArrowRight,
