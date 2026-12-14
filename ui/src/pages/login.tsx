@@ -270,10 +270,10 @@ export function LoginPage() {
                 <img
                   src={siteLogo}
                   alt={siteTitle || 'KubeOsprey'}
-                  className="h-10 w-10 object-contain"
+                  className="h-12 w-auto object-contain"
                 />
               ) : (
-                <img src={Logo} alt="KubeOsprey" className="h-10 w-10 object-contain" />
+                <img src={Logo} alt="KubeOsprey" className="h-12 w-auto object-contain" />
               )}{' '}
               <h1 className="text-2xl font-bold">
                 {siteTitle || 'KubeOsprey'}
