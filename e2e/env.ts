@@ -15,6 +15,11 @@ export const adminUser = {
 export const kindClusterName =
   process.env.KUBE_OSPREY_E2E_CLUSTER_NAME || 'kube-osprey-e2e'
 
+// kind writes its contexts as "kind-<cluster>", and the app imports clusters
+// under the context name, so the UI shows that prefixed name while node names
+// keep the bare cluster name.
+export const importedClusterName = `kind-${kindClusterName}`
+
 export function ensureAuthDir() {
   mkdirSync(dirname(authFile), { recursive: true })
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { kindClusterName } from '../env'
+import { importedClusterName } from '../env'
 
 test.describe('cluster management', () => {
   test('shows the imported kind cluster on the clusters tab', async ({
@@ -13,7 +13,7 @@ test.describe('cluster management', () => {
       page.getByRole('button', { name: 'Add Cluster' })
     ).toBeVisible()
     await expect(
-      page.locator(`[data-cluster-name="${kindClusterName}"]`)
+      page.locator(`[data-cluster-name="${importedClusterName}"]`)
     ).toBeVisible()
   })
 
@@ -21,7 +21,7 @@ test.describe('cluster management', () => {
     const description = `E2E cluster description ${Date.now()}`
 
     await page.goto('/settings?tab=clusters')
-    const card = page.locator(`[data-cluster-name="${kindClusterName}"]`)
+    const card = page.locator(`[data-cluster-name="${importedClusterName}"]`)
     await expect(card).toBeVisible()
 
     await card.getByRole('button', { name: 'More actions' }).click()
