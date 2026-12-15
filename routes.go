@@ -9,6 +9,7 @@ import (
 	"github.com/fadewalk/kube-osprey/pkg/auth"
 	"github.com/fadewalk/kube-osprey/pkg/changeplan"
 	"github.com/fadewalk/kube-osprey/pkg/cluster"
+	"github.com/fadewalk/kube-osprey/pkg/gpu"
 	"github.com/fadewalk/kube-osprey/pkg/helm"
 	"github.com/fadewalk/kube-osprey/pkg/images"
 	"github.com/fadewalk/kube-osprey/pkg/mcpserver"
@@ -240,6 +241,14 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *helm.HelmChartHandler) {
 	api.GET("/overview", system.GetOverview)
 	api.GET("/health-report", system.GetHealthReport)
+
+	// GPU accelerator views: card-level ownership, node health and queue
+	// attribution. Registered before RBACMiddleware like /overview, each
+	// handler does its own cluster access check.
+	gpuHandler := gpu.NewHandler()
+	api.GET("/gpu/overview", gpuHandler.GetOverview)
+	api.GET("/gpu/nodes", gpuHandler.ListNodes)
+	api.GET("/gpu/queue", gpuHandler.ListQueue)
 
 metricsHandler := metrics.NewHandler()
 	api.GET("/prometheus/query", metricsHandler.QueryPrometheus)
