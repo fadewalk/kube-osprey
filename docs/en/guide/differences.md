@@ -63,6 +63,7 @@ On the audit side: HTTP operation audit, request IDs threaded through, configura
 - **Alert Center**: AlertManager integration with silence creation and deletion
 - **Log Center**: cross-pod aggregated queries
 - **Notification channels**: change-plan lifecycle events, cluster alerts, and Warning events all push out
+- **GPU and accelerators**: card-level ownership with an explicit exact/inferred split, NVSentinel conditions surfaced as-is, and queue attribution; upstream has no such module, and the community proposal was closed with "build it as a plugin"
 
 ## AI
 
