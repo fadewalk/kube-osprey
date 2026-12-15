@@ -12,17 +12,19 @@ test.describe('cluster management', () => {
     await expect(
       page.getByRole('button', { name: 'Add Cluster' })
     ).toBeVisible()
-    await expect(page.getByRole('row').filter({ hasText: kindClusterName })).toBeVisible()
+    await expect(
+      page.locator(`[data-cluster-name="${kindClusterName}"]`)
+    ).toBeVisible()
   })
 
   test('can update the cluster description', async ({ page }) => {
     const description = `E2E cluster description ${Date.now()}`
-    const row = page.getByRole('row').filter({ hasText: kindClusterName })
 
     await page.goto('/settings?tab=clusters')
-    await expect(row).toBeVisible()
+    const card = page.locator(`[data-cluster-name="${kindClusterName}"]`)
+    await expect(card).toBeVisible()
 
-    await row.getByRole('button', { name: 'Actions' }).click()
+    await card.getByRole('button', { name: 'More actions' }).click()
     await page.getByRole('menuitem', { name: 'Edit' }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Edit Cluster' })
@@ -32,6 +34,6 @@ test.describe('cluster management', () => {
     await dialog.getByRole('button', { name: 'Save Changes' }).click()
 
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('row').filter({ hasText: description })).toBeVisible()
+    await expect(card).toContainText(description)
   })
 })

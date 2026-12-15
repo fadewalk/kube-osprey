@@ -311,9 +311,23 @@ test.describe("helm chart repository lifecycle", () => {
         timeout: 60_000,
       });
       await page.getByRole("tab", { name: "Versions" }).click();
-      await expect(
-        page.getByRole("link", { name: specifiedUpgradeVersion }),
-      ).toBeVisible();
+      // The upstream repository keeps adding releases and the version table is
+      // paginated (15 per page), so the pinned upgrade version may live on a
+      // later page. Walk the page buttons until it shows up.
+      const versionLink = page.getByRole("link", { name: specifiedUpgradeVersion });
+      if (!(await versionLink.isVisible().catch(() => false))) {
+        const pageButtons = page
+          .getByRole("tabpanel")
+          .getByRole("button", { name: /^\d+$/ });
+        const pageCount = await pageButtons.count();
+        for (let index = 0; index < pageCount; index += 1) {
+          await pageButtons.nth(index).click();
+          if (await versionLink.isVisible().catch(() => false)) {
+            break;
+          }
+        }
+      }
+      await expect(versionLink).toBeVisible();
 
       await page.getByRole("button", { name: "Install" }).click();
       const installDialog = page.getByRole("dialog", { name: "Install" });
