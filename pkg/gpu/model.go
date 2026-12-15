@@ -46,6 +46,24 @@ type CardOwner struct {
 	Phase     string `json:"phase,omitempty"`
 	// VGPU marks a shared card (HAMi and friends).
 	VGPU bool `json:"vgpu,omitempty"`
+	// Workload is the top-level object the pod belongs to. A card owner shown as
+	// "train-resnet-0" says nothing when the run has forty replicas; the answer
+	// people want is "PyTorchJob/train-resnet". Nil when the chain could not be
+	// resolved.
+	Workload *WorkloadRef `json:"workload,omitempty"`
+}
+
+// WorkloadRef names the top-level orchestration object behind a pod. It is
+// resolved by walking owner references, so it works for built-in controllers and
+// for CRDs (Kubeflow, KubeRay, JobSet, KServe) without knowing their schemas.
+type WorkloadRef struct {
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	Group     string `json:"group,omitempty"`
+	// Chain is the path walked from the pod upward, closest parent first, e.g.
+	// ["Job/train-resnet-worker-0", "JobSet/train-resnet"].
+	Chain []string `json:"chain,omitempty"`
 }
 
 // HealthCondition is a non-standard node condition. NVIDIA NVSentinel and
@@ -130,6 +148,9 @@ type QueuedPod struct {
 	OwnerName string `json:"ownerName,omitempty"`
 	// Hint is a short human reading of Message.
 	Hint string `json:"hint,omitempty"`
+	// Workload is the top-level object that owns this pending pod, so a queue
+	// entry reads "PyTorchJob/train-resnet" instead of one of its forty pods.
+	Workload *WorkloadRef `json:"workload,omitempty"`
 }
 
 // FleetOverview is the multi-cluster roll-up used by the GPU landing page.

@@ -2229,7 +2229,8 @@
       "gpu": "GPU",
       "reason": "原因",
       "message": "调度器消息",
-      "age": "等待时长"
+      "age": "等待时长",
+      "workload": "工作负载"
     },
     "reasons": {
       "InsufficientGPU": "卡不够",
@@ -2237,6 +2238,16 @@
       "SelectorMismatch": "选择器不匹配",
       "Unschedulable": "节点不可调度",
       "Unknown": "其他原因"
+    },
+    "scheduling": {
+      "title": "队列与成组调度",
+      "description": "卡不够只是排队的一种原因。这里读 Kueue 的配额水位和 Volcano 的 PodGroup 就绪度，区分「等卡」「等配额」「等成员凑齐」。",
+      "kueue": "Kueue 配额",
+      "queueLine": "已用 {{used}} 卡 · 排队 {{pending}} · 准入中 {{admitting}}",
+      "borrowed": "借用 {{count}}",
+      "held": "已暂停",
+      "waiting": "等待准入",
+      "gangs": "未凑齐的成组任务"
     }
   },
   "audit": {

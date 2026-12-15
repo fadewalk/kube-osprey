@@ -141,6 +141,8 @@ func collectNodes(ctx context.Context, cs *cluster.ClientSet) ([]NodeGPU, error)
 		podsByNode[name] = append(podsByNode[name], pods[i])
 	}
 
+	workloads := resolveWorkloads(ctx, cs, pods)
+
 	result := make([]NodeGPU, 0, len(nodeList.Items))
 	for i := range nodeList.Items {
 		node := &nodeList.Items[i]
@@ -148,7 +150,7 @@ func collectNodes(ctx context.Context, cs *cluster.ClientSet) ([]NodeGPU, error)
 		if !ok {
 			continue
 		}
-		result = append(result, buildNodeGPU(node, vendor, key, podsByNode[node.Name]))
+		result = append(result, buildNodeGPU(node, vendor, key, podsByNode[node.Name], workloads))
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result, nil
@@ -165,7 +167,7 @@ func nodeGPUResource(node *corev1.Node) (vendor string, key corev1.ResourceName,
 	return "", "", false
 }
 
-func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pods []corev1.Pod) NodeGPU {
+func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pods []corev1.Pod, workloads map[string]*WorkloadRef) NodeGPU {
 	allocQuantity := node.Status.Allocatable[key]
 	capacityQuantity := node.Status.Capacity[key]
 	allocatable := int(allocQuantity.Value())
@@ -217,7 +219,7 @@ func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pod
 		}
 	}
 
-	out.Cards = buildCards(node.Name, key, allocatable, out.Model, pods)
+	out.Cards = buildCards(node.Name, key, allocatable, out.Model, pods, workloads)
 	for _, card := range out.Cards {
 		if card.Owner != nil {
 			out.Allocated++
@@ -232,7 +234,7 @@ func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pod
 
 // buildCards resolves card ownership in two passes: exact UUID matches from the
 // device plugin first, then a positional fill for pods that only declare a count.
-func buildCards(nodeName string, key corev1.ResourceName, total int, model string, pods []corev1.Pod) []Card {
+func buildCards(nodeName string, key corev1.ResourceName, total int, model string, pods []corev1.Pod, workloads map[string]*WorkloadRef) []Card {
 	if total <= 0 {
 		return nil
 	}
@@ -273,6 +275,7 @@ func buildCards(nodeName string, key corev1.ResourceName, total int, model strin
 					Container: container.Name,
 					Phase:     string(pod.Status.Phase),
 					VGPU:      count != 1 && uuids != nil && len(uuids) == 1,
+					Workload:  workloads[pod.Namespace+"/"+pod.Name],
 				},
 				uuids:   uuids,
 				count:   count,
@@ -449,6 +452,7 @@ func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod)
 		}
 	}
 
+	var pendingPods []corev1.Pod
 	var queued []QueuedPod
 	for i := range pods {
 		pod := &pods[i]
@@ -498,7 +502,15 @@ func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod)
 			continue
 		}
 		entry.Reason = classifyQueueReason(entry.Message)
+		pendingPods = append(pendingPods, *pod)
 		queued = append(queued, entry)
+	}
+
+	// Only the pending set needs attribution: those are the rows people act on.
+	workloads := resolveWorkloads(ctx, cs, pendingPods)
+	for i := range queued {
+		key := queued[i].Namespace + "/" + queued[i].Pod
+		queued[i].Workload = workloads[key]
 	}
 
 	sort.Slice(queued, func(i, j int) bool {

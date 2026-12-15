@@ -34,7 +34,7 @@ func TestBuildCardsPinsByUUID(t *testing.T) {
 	pods := []corev1.Pod{
 		gpuPod("node-a", "trainer", 1, "GPU-11111111-1111-1111-1111-111111111111"),
 	}
-	cards := buildCards("node-a", "nvidia.com/gpu", 4, "NVIDIA-A100", pods)
+	cards := buildCards("node-a", "nvidia.com/gpu", 4, "NVIDIA-A100", pods, nil)
 
 	owned := 0
 	for _, card := range cards {
@@ -58,7 +58,7 @@ func TestBuildCardsFallsBackToInferred(t *testing.T) {
 		gpuPod("node-a", "job-a", 2, ""),
 		gpuPod("node-a", "job-b", 1, ""),
 	}
-	cards := buildCards("node-a", "nvidia.com/gpu", 4, "", pods)
+	cards := buildCards("node-a", "nvidia.com/gpu", 4, "", pods, nil)
 
 	owned := 0
 	for _, card := range cards {
@@ -90,7 +90,7 @@ func TestBuildCardsIgnoresOtherNodes(t *testing.T) {
 	pods := []corev1.Pod{
 		gpuPod("node-b", "elsewhere", 2, "GPU-22222222-2222-2222-2222-222222222222"),
 	}
-	cards := buildCards("node-a", "nvidia.com/gpu", 2, "", pods)
+	cards := buildCards("node-a", "nvidia.com/gpu", 2, "", pods, nil)
 	for _, card := range cards {
 		if card.Owner != nil {
 			t.Fatalf("card %d owned by a pod on another node", card.Index)
@@ -172,7 +172,7 @@ func TestBuildNodeGPUQuarantine(t *testing.T) {
 		},
 	}
 
-	got := buildNodeGPU(node, VendorNVIDIA, "nvidia.com/gpu", nil)
+	got := buildNodeGPU(node, VendorNVIDIA, "nvidia.com/gpu", nil, nil)
 	if !got.Quarantined {
 		t.Error("Quarantined = false, want true for cordoned node with NoSchedule taint")
 	}

@@ -2171,7 +2171,8 @@
       "gpu": "GPU",
       "reason": "Reason",
       "message": "Scheduler message",
-      "age": "Waiting"
+      "age": "Waiting",
+      "workload": "Workload"
     },
     "reasons": {
       "InsufficientGPU": "Not enough cards",
@@ -2179,6 +2180,16 @@
       "SelectorMismatch": "Selector mismatch",
       "Unschedulable": "Nodes unschedulable",
       "Unknown": "Other"
+    },
+    "scheduling": {
+      "title": "Queues and gang scheduling",
+      "description": "Not enough cards is only one reason a job waits. Kueue quota and Volcano PodGroup readiness separate \"waiting for cards\" from \"waiting for quota\" and \"waiting for the gang to fill\".",
+      "kueue": "Kueue quota",
+      "queueLine": "{{used}} cards in use · {{pending}} queued · {{admitting}} admitting",
+      "borrowed": "{{count}} borrowed",
+      "held": "held",
+      "waiting": "Waiting for admission",
+      "gangs": "Gangs below minimum"
     }
   },
   "audit": {

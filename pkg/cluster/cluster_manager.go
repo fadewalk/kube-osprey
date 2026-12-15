@@ -17,6 +17,7 @@ import (
 	"github.com/fadewalk/kube-osprey/pkg/model"
 	"github.com/fadewalk/kube-osprey/pkg/prometheus"
 	"gorm.io/gorm"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
@@ -24,11 +25,12 @@ import (
 )
 
 type ClientSet struct {
-	Name        string
-	Version     string // Kubernetes version
-	K8sClient   *kube.K8sClient
-	PromClient  *prometheus.Client
-	AlertClient *alertmanager.Client
+	Name          string
+	Version       string // Kubernetes version
+	K8sClient     *kube.K8sClient
+	DynamicClient dynamic.Interface
+	PromClient    *prometheus.Client
+	AlertClient   *alertmanager.Client
 
 	DiscoveredPrometheusURL   string
 	DiscoveredAlertManagerURL string
@@ -84,6 +86,14 @@ func newClientSet(name string, k8sConfig *rest.Config, prometheusURL, alertManag
 	if err != nil {
 		klog.Warningf("Failed to create k8s client for cluster %s: %v", name, err)
 		return nil, err
+	}
+	// The dynamic client is what lets read-only views walk owner chains into
+	// CRDs (PyTorchJob, RayCluster, JobSet) without the project having to link
+	// every operator's Go types.
+	if dynamicClient, derr := dynamic.NewForConfig(k8sConfig); derr == nil {
+		cs.DynamicClient = dynamicClient
+	} else {
+		klog.Warningf("Failed to create dynamic client for cluster %s: %v", name, derr)
 	}
 	if prometheusURL == "" {
 		prometheusURL = discoveryPrometheusURL(cs.K8sClient)

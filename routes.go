@@ -249,8 +249,9 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.GET("/gpu/overview", gpuHandler.GetOverview)
 	api.GET("/gpu/nodes", gpuHandler.ListNodes)
 	api.GET("/gpu/queue", gpuHandler.ListQueue)
+	api.GET("/gpu/scheduling", gpuHandler.GetScheduling)
 
-metricsHandler := metrics.NewHandler()
+	metricsHandler := metrics.NewHandler()
 	api.GET("/prometheus/query", metricsHandler.QueryPrometheus)
 	api.GET("/prometheus/query_range", metricsHandler.QueryPrometheus)
 	api.GET("/prometheus/resource-usage-history", metricsHandler.GetResourceUsageHistory)

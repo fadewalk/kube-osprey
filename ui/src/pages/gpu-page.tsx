@@ -22,12 +22,21 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+interface WorkloadRef {
+  kind: string
+  name: string
+  namespace: string
+  group?: string
+  chain?: string[]
+}
+
 interface CardOwner {
   namespace: string
   pod: string
   container?: string
   phase?: string
   vgpu?: boolean
+  workload?: WorkloadRef
 }
 
 interface AcceleratorCard {
@@ -93,6 +102,179 @@ interface QueuedPod {
   hint?: string
   ownerKind?: string
   ownerName?: string
+  workload?: WorkloadRef
+}
+
+// workloadLabel prefers the orchestration object over the pod, because that is
+// the name people use when they talk about a run: "PyTorchJob/train-resnet"
+// beats one of its forty replicas.
+const workloadLabel = (owner?: CardOwner | QueuedPod) => {
+  const workload = owner && 'workload' in owner ? owner.workload : undefined
+  if (workload) return `${workload.kind}/${workload.name}`
+  if ('pod' in (owner ?? {})) {
+    const pod = owner as CardOwner
+    return `${pod.namespace}/${pod.pod}`
+  }
+  return ''
+}
+
+interface SchedulingReport {
+  kueue?: {
+    version: string
+    clusterQueues: {
+      name: string
+      pending: number
+      admitting: number
+      stopped?: boolean
+      condition?: string
+      flavors?: {
+        name: string
+        resources: { name: string; total: string; borrowed?: string }[]
+      }[]
+    }[]
+    pending: {
+      namespace: string
+      name: string
+      localQueue?: string
+      clusterQueue?: string
+      priority?: number
+      reason?: string
+      message?: string
+      age?: string
+    }[]
+    localQueues?: {
+      namespace: string
+      name: string
+      clusterQueue?: string
+      pending: number
+      admitting: number
+    }[]
+  }
+  volcano?: {
+    version: string
+    podGroups: {
+      namespace: string
+      name: string
+      phase?: string
+      minMember: number
+      running: number
+      queue?: string
+      age?: string
+      ready: boolean
+    }[]
+  }
+  notes?: string[]
+}
+
+// SchedulingCard answers the question the rest of the page cannot: a pending
+// job may be waiting for cards, or it may be waiting for quota admission or for
+// a gang to fill up. Kueue and Volcano are both read; either may be absent.
+function SchedulingCard() {
+  const { t } = useTranslation()
+  const { data } = useQuery({
+    queryKey: ['gpu', 'scheduling'],
+    queryFn: ({ signal }) =>
+      apiClient.get<SchedulingReport>('/gpu/scheduling', { signal }),
+    refetchInterval: 30_000,
+  })
+
+  const queues = data?.kueue?.clusterQueues ?? []
+  const kueuePending = data?.kueue?.pending ?? []
+  const podGroups = data?.volcano?.podGroups ?? []
+  const stuckGangs = podGroups.filter((group) => !group.ready)
+  if (queues.length === 0 && stuckGangs.length === 0 && kueuePending.length === 0) {
+    return null
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">{t('gpu.scheduling.title')}</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          {t('gpu.scheduling.description')}
+        </p>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {queues.length > 0 ? (
+          <div className="grid gap-2">
+            <p className="text-xs font-medium">{t('gpu.scheduling.kueue')}</p>
+            <div className="flex flex-wrap gap-2">
+              {queues.map((queue) => {
+                const gpu = queue.flavors
+                  ?.flatMap((flavor) => flavor.resources)
+                  .find((resource) => resource.name.includes('gpu'))
+                return (
+                  <div
+                    key={queue.name}
+                    className="rounded-md border px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 font-mono">
+                      {queue.name}
+                      {queue.stopped ? (
+                        <Badge variant="destructive" className="text-[10px]">
+                          {t('gpu.scheduling.held')}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className="mt-1 text-muted-foreground">
+                      {t('gpu.scheduling.queueLine', {
+                        used: gpu?.total ?? '0',
+                        pending: queue.pending,
+                        admitting: queue.admitting,
+                      })}
+                      {gpu?.borrowed && gpu.borrowed !== '0'
+                        ? ` · ${t('gpu.scheduling.borrowed', { count: gpu.borrowed })}`
+                        : ''}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {kueuePending.length > 0 ? (
+          <div className="grid gap-1">
+            <p className="text-xs font-medium">{t('gpu.scheduling.waiting')}</p>
+            <ul className="space-y-1 text-xs">
+              {kueuePending.slice(0, 6).map((item) => (
+                <li key={`${item.namespace}/${item.name}`} className="truncate">
+                  <span className="font-mono">
+                    {item.namespace}/{item.name}
+                  </span>
+                  <span className="ml-2 text-muted-foreground">
+                    {item.localQueue ?? ''}
+                    {item.reason ? ` · ${item.reason}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {stuckGangs.length > 0 ? (
+          <div className="grid gap-1">
+            <p className="text-xs font-medium">{t('gpu.scheduling.gangs')}</p>
+            <ul className="space-y-1 text-xs">
+              {stuckGangs.slice(0, 6).map((group) => (
+                <li key={`${group.namespace}/${group.name}`} className="truncate">
+                  <span className="font-mono">
+                    {group.namespace}/{group.name}
+                  </span>
+                  <span className="ml-2 text-amber-600 tabular-nums">
+                    {group.running}/{group.minMember}
+                  </span>
+                  <span className="ml-2 text-muted-foreground">
+                    {group.phase ?? ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
 }
 
 const utilizationTone = (ratio: number) =>
@@ -104,8 +286,13 @@ const utilizationTone = (ratio: number) =>
 
 function CardTile({ card }: { card: AcceleratorCard }) {
   const { t } = useTranslation()
+  const ownerLabel = card.owner
+    ? card.owner.workload
+      ? `${card.owner.workload.kind}/${card.owner.workload.name} · ${card.owner.namespace}/${card.owner.pod}`
+      : `${card.owner.namespace}/${card.owner.pod}`
+    : ''
   const label = card.owner
-    ? `#${card.index} · ${card.owner.namespace}/${card.owner.pod}`
+    ? `#${card.index} · ${ownerLabel}`
     : `#${card.index} · ${t('gpu.card.idle')}`
   return (
     <div
@@ -215,9 +402,17 @@ function NodeCard({ node }: { node: NodeGPU }) {
                 key={card.index}
                 className="flex items-center justify-between gap-2 text-xs"
               >
-                <span className="min-w-0 truncate font-mono">
-                  <span className="text-muted-foreground">#{card.index}</span>{' '}
-                  {card.owner?.namespace}/{card.owner?.pod}
+                <span className="min-w-0 truncate">
+                  <span className="font-mono">
+                    <span className="text-muted-foreground">#{card.index}</span>{' '}
+                    {workloadLabel(card.owner)}
+                  </span>
+                  <span
+                    className="block truncate text-[10px] text-muted-foreground"
+                    title={(card.owner?.workload?.chain ?? []).join(' <- ')}
+                  >
+                    {card.owner?.namespace}/{card.owner?.pod}
+                  </span>
                 </span>
                 <Badge
                   variant={card.attribution === 'uuid' ? 'secondary' : 'outline'}
@@ -445,7 +640,7 @@ export function GPUPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('gpu.queue.pod')}</TableHead>
+                  <TableHead>{t('gpu.queue.workload')}</TableHead>
                   <TableHead className="w-16 text-right">
                     {t('gpu.queue.gpu')}
                   </TableHead>
@@ -459,9 +654,19 @@ export function GPUPage() {
               <TableBody>
                 {queued.map((pod) => (
                   <TableRow key={`${pod.namespace}/${pod.pod}`}>
-                    <TableCell className="font-mono text-xs">
-                      <div>{pod.pod}</div>
-                      <div className="text-muted-foreground">{pod.namespace}</div>
+                    <TableCell className="text-xs">
+                      <div className="font-mono">
+                        {pod.workload
+                          ? `${pod.workload.kind}/${pod.workload.name}`
+                          : pod.pod}
+                      </div>
+                      <div
+                        className="text-[10px] text-muted-foreground"
+                        title={(pod.workload?.chain ?? []).join(' <- ')}
+                      >
+                        {pod.namespace}
+                        {pod.workload ? ` · ${pod.pod}` : ''}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {pod.gpu}
@@ -492,6 +697,8 @@ export function GPUPage() {
           )}
         </CardContent>
       </Card>
+
+      <SchedulingCard />
     </div>
   )
 }
