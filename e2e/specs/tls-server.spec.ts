@@ -219,7 +219,7 @@ test('serves HTTPS with self-signed certificate and hot-reloads on rotation', as
       PLUGIN_DIR: pluginDir,
       DISABLE_VERSION_CHECK: 'true',
       JWT_SECRET: 'kite-e2e-tls-jwt-secret',
-      KITE_ENCRYPT_KEY: 'kite-e2e-tls-encrypt-key',
+      KUBE_OSPREY_ENCRYPT_KEY: 'kube-osprey-e2e-tls-encrypt-key-32ch',
       TLS_CERT_FILE: certFile,
       TLS_KEY_FILE: keyFile,
       KUBECONFIG: '',
