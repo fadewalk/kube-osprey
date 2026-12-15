@@ -24,6 +24,8 @@ export PORT
 export HOME="${KUBE_OSPREY_E2E_HOME:-$(mktemp -d "${TMPDIR:-/tmp}/kube-osprey-e2e-home.XXXXXX")}"
 unset KUBE_OSPREY_USERNAME
 unset KUBE_OSPREY_PASSWORD
-unset KUBECONFIG
+# Keep KUBECONFIG: `make e2e-run` points it at the kind cluster kubeconfig, and
+# the app discovers clusters through that file. Unsetting it left the cluster
+# tabs empty and broke every cluster-facing spec.
 
 exec ./kube-osprey -v 3
