@@ -146,7 +146,7 @@ pre-commit: format lint ## Run pre-commit checks
 
 test: ## Run tests
 	@echo "🧪 Running tests..."
-	go test -v ./...
+	go test -v -gcflags="all=-N -l" ./...
 	cd $(UI_DIR) && pnpm run test
 
 e2e-install: ## Install e2e dependencies
