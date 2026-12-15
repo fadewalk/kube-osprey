@@ -68,6 +68,7 @@ export function ClusterCard({
 
   return (
     <div
+      data-cluster-name={cluster.name}
       className={`group bg-card relative flex flex-col justify-between overflow-hidden rounded-xl border p-4 transition-colors ${
         isCurrent
           ? 'border-foreground/25 ring-foreground/10 ring-1'

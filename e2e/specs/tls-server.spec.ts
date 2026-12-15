@@ -20,7 +20,7 @@ import { expect, test } from '@playwright/test'
 
 const specDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(specDir, '../..')
-const kiteBinary = resolve(repoRoot, 'kite')
+const kiteBinary = resolve(repoRoot, 'kube-osprey')
 
 interface HTTPSResponse {
   status: number
