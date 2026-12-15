@@ -41,7 +41,7 @@ func (h *AuthHandler) GetTokenStatus(c *gin.Context) {
 		SecretFingerprint:  fingerprintSecret(secret),
 		SecretSource:       model.JWTSecretSource(),
 		SecretLength:       len(secret),
-		ExpirationHours:    int(common.CookieExpirationSeconds / 3600),
+		ExpirationHours:    common.CookieExpirationSeconds / 3600,
 		CookieMaxAgeSecond: common.CookieExpirationSeconds,
 		Rotatable:          true,
 	}
