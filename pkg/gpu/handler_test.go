@@ -8,7 +8,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-func gpuPod(node, namespace, name string, count int, uuids string) corev1.Pod {
+func gpuPod(node, name string, count int, uuids string) corev1.Pod {
 	container := corev1.Container{
 		Name: "main",
 		Resources: corev1.ResourceRequirements{
@@ -21,7 +21,7 @@ func gpuPod(node, namespace, name string, count int, uuids string) corev1.Pod {
 		container.Env = []corev1.EnvVar{{Name: "NVIDIA_VISIBLE_DEVICES", Value: uuids}}
 	}
 	return corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name},
+		ObjectMeta: metav1.ObjectMeta{Namespace: "ml", Name: name},
 		Spec: corev1.PodSpec{
 			NodeName:   node,
 			Containers: []corev1.Container{container},
@@ -32,7 +32,7 @@ func gpuPod(node, namespace, name string, count int, uuids string) corev1.Pod {
 
 func TestBuildCardsPinsByUUID(t *testing.T) {
 	pods := []corev1.Pod{
-		gpuPod("node-a", "ml", "trainer", 1, "GPU-11111111-1111-1111-1111-111111111111"),
+		gpuPod("node-a", "trainer", 1, "GPU-11111111-1111-1111-1111-111111111111"),
 	}
 	cards := buildCards("node-a", "nvidia.com/gpu", 4, "NVIDIA-A100", pods)
 
@@ -55,8 +55,8 @@ func TestBuildCardsPinsByUUID(t *testing.T) {
 
 func TestBuildCardsFallsBackToInferred(t *testing.T) {
 	pods := []corev1.Pod{
-		gpuPod("node-a", "ml", "job-a", 2, ""),
-		gpuPod("node-a", "ml", "job-b", 1, ""),
+		gpuPod("node-a", "job-a", 2, ""),
+		gpuPod("node-a", "job-b", 1, ""),
 	}
 	cards := buildCards("node-a", "nvidia.com/gpu", 4, "", pods)
 
@@ -88,7 +88,7 @@ func TestBuildCardsFallsBackToInferred(t *testing.T) {
 
 func TestBuildCardsIgnoresOtherNodes(t *testing.T) {
 	pods := []corev1.Pod{
-		gpuPod("node-b", "ml", "elsewhere", 2, "GPU-22222222-2222-2222-2222-222222222222"),
+		gpuPod("node-b", "elsewhere", 2, "GPU-22222222-2222-2222-2222-222222222222"),
 	}
 	cards := buildCards("node-a", "nvidia.com/gpu", 2, "", pods)
 	for _, card := range cards {
