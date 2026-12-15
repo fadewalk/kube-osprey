@@ -51,7 +51,9 @@
       "viewDiff": "View Diff",
       "viewError": "View Error",
       "watch": "Watch",
-      "logout": "Log out"
+      "logout": "Log out",
+      "back": "Back",
+      "clear": "Clear"
     },
     "fields": {
       "accessModes": "Access Modes",
@@ -219,7 +221,8 @@
       "yamlConfiguration": "YAML Configuration",
       "yamlContent": "YAML Content",
       "yamlDiff": "YAML Diff",
-      "logs": "Logs"
+      "logs": "Logs",
+      "mfa": "MFA"
     },
     "messages": {
       "addNewItem": "Add a new {{resource}}",
@@ -494,7 +497,12 @@
     "settings": "Settings",
     "alertCenter": "Alert Center",
     "logCenter": "Log Center",
-    "diagnostics": "Health Diagnostics"
+    "diagnostics": "Health Diagnostics",
+    "gatewayclasses": "GatewayClasses",
+    "tlsroutes": "TLSRoutes",
+    "tcproutes": "TCPRoutes",
+    "udproutes": "UDPRoutes",
+    "workloadImages": "Image Versions"
   },
   "overview": {
     "title": "Overview",
@@ -581,7 +589,12 @@
     "storage": "Storage",
     "recentEvents": "Recent Events",
     "noEvents": "No recent events in this namespace.",
-    "viewAllEvents": "View all events"
+    "viewAllEvents": "View all events",
+    "applications": "Applications",
+    "applicationsHint": "Pods grouped by app.kubernetes.io/name / app / k8s-app, with replica health and linked services.",
+    "noApplications": "No pods in this namespace yet.",
+    "unlabeledApp": "Unlabeled",
+    "restarts": "{{count}} restarts"
   },
   "deployments": {
     "title": "Deployments",
@@ -723,20 +736,66 @@
   "monitoring": {
     "cpuUsage": "CPU Usage",
     "memoryUsage": "Memory Usage",
+    "memoryWorkingSet": "Working Set",
+    "memoryCache": "Cache",
     "networkUsage": "Network Usage",
     "diskUsage": "Disk Usage",
+    "diskIOUsage": "Disk I/O Usage",
+    "cpuThrottling": "CPU Throttling",
+    "containerRestarts": "Container Restarts",
+    "filesystemUsage": "Ephemeral Filesystem Usage",
+    "networkDropsAndErrors": "Network Drops & Errors",
+    "dropsIn": "Drops In",
+    "dropsOut": "Drops Out",
+    "errorsIn": "Errors In",
+    "errorsOut": "Errors Out",
+    "loadAverage": "Load Average",
+    "podCount": "Running Pods",
+    "volumeUsage": "Volume Usage",
+    "volumeUsed": "Used",
+    "inodesUsage": "Inodes Usage",
+    "inodesUsed": "Inodes Used",
+    "used": "Used",
+    "capacity": "Capacity",
+    "read": "Read",
+    "write": "Write",
+    "current": "Current",
+    "peak": "Max",
+    "perPodBreakdown": "Per-Pod Breakdown",
+    "allContainers": "All Containers",
     "resourceUtilization": "Resource Utilization",
     "usage": "Usage",
     "incoming": "Incoming",
     "outgoing": "Outgoing",
     "selectTimeRange": "Select time range",
+    "selectRefreshInterval": "Refresh interval",
+    "refreshOff": "Auto-refresh: Off",
+    "refreshOffShort": "Off",
+    "refreshSeconds": "Every {{count}}s",
+    "last15Minutes": "Last 15 minutes",
     "last30Minutes": "Last 30 minutes",
-    "lastHour": "Last hour",
+    "lastHour": "Last 1 hour",
+    "last6Hours": "Last 6 hours",
     "last24Hours": "Last 24 hours",
+    "last7Days": "Last 7 days",
+    "customTimeRange": "Custom time range",
+    "resetTimeRange": "Reset",
+    "startTime": "Start time",
+    "endTime": "End time",
+    "invalidTimeRange": "Please enter valid start and end times",
+    "endMustBeAfterStart": "End time must be after start time",
+    "maxTimeRangeExceeded": "Time range cannot exceed 30 days",
+    "metricsServerFallbackNotice": "Current data is from metrics-server with limited history. Configure Prometheus for full network, disk, throttling, and historical metrics.",
+    "noDataAvailable": "No data available",
+    "noCpuUsageData": "No CPU usage data available",
+    "noMemoryUsageData": "No memory usage data available",
+    "noDiskIOUsageData": "No disk I/O data available",
+    "noVolumeUsageData": "No volume usage data available",
     "noResourceUtilizationData": "No resource utilization data available",
     "noNetworkUsageData": "No network usage data available",
     "requests": "Requests",
     "limits": "Limits",
+    "toggleQuotaLines": "Toggle Requests / Limits reference lines",
     "total": "Total"
   },
   "login": {
@@ -809,7 +868,11 @@
   },
   "multiCluster": {
     "unreachable": "Unreachable",
-    "openCluster": "Open cluster"
+    "openCluster": "Open cluster",
+    "description": "Aggregated scale and reachability for every cluster you can access. Numbers refresh every minute.",
+    "empty": "No accessible clusters yet.",
+    "reachable": "Reachable",
+    "healthy": "All clusters reporting."
   },
   "roleExpiry": {
     "label": "Expiry date (optional)",
@@ -860,7 +923,8 @@
       "imageLabel": "Image",
       "imageContainerLabel": "Container (optional)",
       "imageContainerPlaceholder": "All containers",
-      "exportYaml": "Export YAML"
+      "exportYaml": "Export YAML",
+      "exportCsv": "Export CSV"
     },
     "watch": "Watch",
     "namespace": "Namespace",
@@ -883,7 +947,8 @@
     "rowsTotal": "{{total}} row(s) total.",
     "rowsPerPage": "Rows per page:",
     "pageInfo": "Page {{page}} of {{total}}",
-    "allRows": "All"
+    "allRows": "All",
+    "exportCsv": "Export CSV"
   },
   "errors": {
     "crdNotInstalledTitle": "Resource Type Not Available",
@@ -928,6 +993,11 @@
       "byRoleTitle": "Per role",
       "fromRoles": "Granted by: {{roles}}",
       "scopeIn": "clusters {{clusters}} · namespaces {{namespaces}}"
+    },
+    "title": "RBAC management",
+    "get": "View",
+    "actions": {
+      "add": "Add role"
     }
   },
   "settings": {
@@ -940,7 +1010,132 @@
       "rbac": "RBAC",
       "users": "User",
       "groups": "Groups",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "backup": "Configuration snapshot",
+      "authToken": "Signing key",
+      "nodePools": "Node pools",
+      "license": "License",
+      "apikeys": "API Keys"
+    },
+    "backup": {
+      "title": "Configuration snapshot",
+      "description": "Export cluster, user and role configuration as a JSON snapshot for auditing or migration. Credentials are excluded.",
+      "export": "Export snapshot",
+      "exporting": "Exporting...",
+      "exported": "Configuration snapshot exported",
+      "exportFailed": "Failed to export snapshot",
+      "includes": {
+        "clusters": "Includes: cluster name, type, version and flags",
+        "users": "Includes: usernames, providers, enabled state, MFA and role names",
+        "roles": "Includes: role names and descriptions"
+      },
+      "excludes": "Excludes: kubeconfig, passwords, API keys and tokens",
+      "restoreNote": "Restore is manual: use the snapshot as a reviewed reference when rebuilding."
+    },
+    "token": {
+      "statusTitle": "Signing key",
+      "statusDescription": "Console sessions are signed with HMAC-SHA256. Only a fingerprint is shown; the key never leaves the server.",
+      "algorithm": "Algorithm",
+      "expiration": "Token lifetime",
+      "expirationValue": "{{hours}} hours (cookie up to {{seconds}}s)",
+      "sourceLabel": "Key source",
+      "source": {
+        "database": "Database",
+        "environment": "Environment",
+        "generated": "Generated",
+        "default": "Built-in default"
+      },
+      "lengthValue": "{{length}} chars",
+      "fingerprint": "Key fingerprint",
+      "fingerprintHint": "On a multi-replica deployment, matching fingerprints mean all replicas share one key.",
+      "copyFailed": "Copy failed, select the text manually",
+      "rotateTitle": "Rotate signing key",
+      "rotateWarningTitle": "Every session is invalidated immediately",
+      "rotateWarning": "Including the session you are using now. Users must sign in again; already issued API tokens are unaffected.",
+      "confirmLabel": "Type {{phrase}} to confirm",
+      "rotateAction": "Rotate key",
+      "rotating": "Rotating…",
+      "rotate": {
+        "success": "Key rotated, new fingerprint {{fingerprint}}. Please sign in again."
+      },
+      "blockedTitle": "Key comes from an environment variable",
+      "blockedHint": "This instance injects the key through JWT_SECRET, so console changes would be overwritten. Update JWT_SECRET and restart instead."
+    },
+    "nodePools": {
+      "title": "Node pools",
+      "description": "Group machines with a node label so workloads can pin themselves with nodeSelector. Pooling only writes labels; it never moves nodes between clusters.",
+      "labelKey": "Label key",
+      "createAction": "New node pool",
+      "nodeCount": "{{ready}}/{{total}} ready",
+      "poolMeta": "{{cpu}} cores · {{memory}} RAM · {{pods}} pod cap",
+      "versions": "kubelet",
+      "cordoned": "cordoned",
+      "emptyPool": "This pool has no nodes yet.",
+      "unassignedTitle": "Unassigned nodes",
+      "unassignedDescription": "These nodes carry no pool label, so any workload without a nodeSelector can land on them.",
+      "empty": {
+        "title": "This cluster has no nodes",
+        "hint": "Once nodes join, their capacity and readiness show up here grouped by pool."
+      },
+      "create": {
+        "title": "New node pool",
+        "description": "Label the selected nodes as one pool. A node belongs to a single pool, so re-assigning overwrites its previous label.",
+        "nameLabel": "Pool name",
+        "nameHint": "Lowercase letters, digits and dashes, up to 63 characters, e.g. gpu-a100.",
+        "nameInvalid": "Use lowercase letters, digits and dashes only, and do not start or end with a dash",
+        "nameTooLong": "Name must be 63 characters or fewer",
+        "nameTaken": "A pool with this name already exists",
+        "reservedName": "That name is reserved",
+        "nodesLabel": "Select nodes",
+        "loadingNodes": "Loading nodes…",
+        "noNodes": "No assignable nodes in this cluster",
+        "selected": "{{count}} of {{total}} selected",
+        "submit": "Create pool",
+        "submitting": "Creating…",
+        "success": "Created pool {{name}} with {{count}} nodes"
+      },
+      "delete": {
+        "title": "Delete node pool",
+        "description": "This clears the pool label from every node in {{name}}. The nodes stay put, but workload nodeSelectors lose their match.",
+        "confirm": "Delete pool",
+        "deleting": "Deleting…",
+        "success": "Deleted pool {{name}}"
+      }
+    },
+    "license": {
+      "statusTitle": "License status",
+      "status": {
+        "community": "Community",
+        "active": "Licensed",
+        "expiring": "Expiring",
+        "expired": "Expired"
+      },
+      "communityTitle": "Running the community edition",
+      "communityHint": "Import a license file to unlock the listed features and get expiry reminders.",
+      "licensee": "Licensed to",
+      "maxNodes": "Node limit",
+      "unlimited": "Unlimited",
+      "issuedAt": "Issued",
+      "expiresAt": "Expires",
+      "daysRemaining": "({{days}} days left)",
+      "expiringHint": "The license expires within 30 days. Renew it early.",
+      "expiredHint": "The license has expired; gated features may already be disabled.",
+      "features": "Features",
+      "noFeatures": "No features declared",
+      "fingerprint": "File fingerprint",
+      "removeAction": "Remove license",
+      "remove": {
+        "success": "License removed, back to the community edition"
+      },
+      "importTitle": "Import license",
+      "importDescription": "Paste the license content as JSON or base64-encoded JSON. Required: licensee and expiresAt (RFC3339). Optional: maxNodes, features, issuedAt.",
+      "importPlaceholder": "{\n  \"licensee\": \"Acme Inc\",\n  \"expiresAt\": \"2027-12-01T00:00:00Z\",\n  \"maxNodes\": 50,\n  \"features\": [\"multi-cluster\"]\n}",
+      "import": {
+        "submit": "Save license",
+        "submitting": "Validating…",
+        "success": "Imported the license for {{licensee}}"
+      },
+      "localVerification": "Verified locally, no online activation"
     }
   },
   "generalManagement": {
@@ -996,6 +1191,15 @@
       "title": "Plugin catalog",
       "description": "Catalog URL for browsing and installing plugins. Leave empty to use the official KubeOsprey catalog.",
       "url": "Catalog URL"
+    },
+    "allowedImageRegistries": {
+      "title": "Allowed Private Image Registries",
+      "description": "Allow image tag lookups against private or internal registries (one per line, e.g. harbor.internal, 10.0.0.5:5000, *.corp.local). Public registries are allowed by default.",
+      "managedByConfig": "Allowed image registries are managed by the configuration file and are read-only here.",
+      "form": {
+        "registries": "Registries",
+        "placeholder": "harbor.internal\n10.0.0.5:5000\n*.corp.local"
+      }
     },
     "mcp": {
       "title": "MCP Server",
@@ -1131,7 +1335,9 @@
       "revokeTokenDesc": "The agent disconnects until you rotate a new token"
     },
     "table": {
-      "prometheus": "Prometheus"
+      "prometheus": "Prometheus",
+      "scale": "Nodes / Pods",
+      "resources": "Namespaces / Services"
     },
     "type": {
       "inCluster": "In-Cluster",
@@ -1206,7 +1412,49 @@
       "agentRolePlaceholder": "Existing ClusterRole name",
       "enabled": "Enabled",
       "isDefault": "Set as Default",
-      "alertManagerUrl": "AlertManager URL"
+      "alertManagerUrl": "AlertManager URL",
+      "createDescription": "Register a cluster so KubeOsprey can read its resources and workloads.",
+      "editDescription": "Adjust connection details, observability endpoints and runtime flags. The cluster name is the stable identifier and cannot be changed.",
+      "nameReadonly": "The identifier is fixed once the cluster is created.",
+      "typeHint": "External uses a kubeconfig, in-cluster uses the pod service account, and Cluster Agent connects outbound from the target cluster.",
+      "configHint": "Paste the full kubeconfig. It is stored server-side and never rendered back to the browser.",
+      "agentRole": "ClusterRole name",
+      "sections": {
+        "basic": "Basic information",
+        "basicHint": "Used across the sidebar, API and CLI. Keep it short and stable.",
+        "connection": "Connection",
+        "connectionHint": "How KubeOsprey reaches the API server.",
+        "observability": "Observability",
+        "observabilityHint": "Optional. Enables metric and alert links from resource views.",
+        "runtime": "Runtime",
+        "agent": "Cluster Agent",
+        "agentHint": "The agent runs in the target cluster and dials back over a reverse tunnel, so no inbound firewall rule is needed."
+      },
+      "steps": {
+        "paste": "Provide kubeconfig",
+        "confirm": "Review and import"
+      },
+      "importWarning": "Each context above becomes a separate cluster. Names come from context names and can be edited afterwards.",
+      "next": "Next"
+    },
+    "subtitle": "Connect clusters, check their health, and switch the workspace between them.",
+    "health": {
+      "connected": "Connected",
+      "waiting": "Waiting for agent",
+      "disabled": "Disabled",
+      "error": "Connection error"
+    },
+    "summary": {
+      "total": "Total",
+      "attention": "Needs attention"
+    },
+    "default": "Default",
+    "enter": "Open",
+    "current": "Current cluster",
+    "view": {
+      "label": "View",
+      "cards": "Card view",
+      "table": "Table view"
     }
   },
   "oauthManagement": {
@@ -1242,6 +1490,10 @@
       "scopes": "Scopes",
       "issuer": "Issuer",
       "enabled": "Enabled"
+    },
+    "empty": {
+      "title": "No OAuth providers yet",
+      "description": "Add your first OAuth provider"
     }
   },
   "initialization": {
@@ -1435,6 +1687,33 @@
   "apikeyManagement": {
     "actions": {
       "add": "Add API Key"
+    },
+    "title": "API key management",
+    "description": "Manage API keys for programmatic access",
+    "empty": {
+      "title": "No API keys yet",
+      "description": "Create your first API key to get started"
+    },
+    "messages": {
+      "created": "API key created",
+      "deleted": "API key deleted",
+      "createError": "Failed to create API key",
+      "deleteError": "Failed to delete API key",
+      "copied": "Copied to clipboard",
+      "copyError": "Copy failed"
+    },
+    "errors": {
+      "loadFailed": "Failed to load API keys"
+    },
+    "deleteConfirmation": "Delete this API key? This cannot be undone.",
+    "neverUsed": "Never used",
+    "dialog": {
+      "createTitle": "Create API key",
+      "editTitle": "Edit API key",
+      "title": "Create API key",
+      "description": "Create a new API key for programmatic access.",
+      "namePlaceholder": "e.g. production API key",
+      "nameRequired": "Name is required"
     }
   },
   "deleteConfirmation": {
@@ -1684,7 +1963,10 @@
     },
     "messages": {
       "approved": "Plan approved",
-      "rejected": "Plan rejected"
+      "rejected": "Plan rejected",
+      "batchApproved": "Approved {{ok}} plan(s), {{fail}} failed",
+      "batchRejected": "Rejected {{ok}} plan(s), {{fail}} failed",
+      "batchFailHint": "{{count}} plan(s) failed — creators cannot approve their own plans, and already-reviewed plans are skipped."
     },
     "detail": {
       "title": "Change Plan #{{id}}",
@@ -1697,6 +1979,15 @@
     },
     "badge": {
       "pending": "{{count}} change plan(s) awaiting approval"
+    },
+    "batch": {
+      "selectAll": "Select all pending",
+      "selectRow": "Select plan #{{id}}",
+      "selected": "{{count}} selected",
+      "approve": "Approve selected",
+      "reject": "Reject selected",
+      "conflict": "{{count}} with conflicting targets",
+      "conflictBadge": "Target conflict"
     }
   },
   "topology": {
@@ -1976,5 +2267,126 @@
     "skippedModulesHint": "Changes in the selected modules are not written to the audit log.",
     "save": "Save policy",
     "saved": "Audit policy saved"
+  },
+  "userManagement": {
+    "subtitle": "Password users authenticate locally. OAuth users are created by their identity provider and appear here read-only.",
+    "summary": "{{count}} users",
+    "editDescription": "Only profile fields can be changed here. Use role assignment for permissions and reset password for credentials.",
+    "createDescription": "Creates a local account. Assign roles afterwards; with no roles the user can sign in but sees nothing.",
+    "resetDescription": "The old password stops working immediately.",
+    "usernameReadonly": "The login identifier is immutable.",
+    "avatarHint": "Public image URL. Falls back to initials when empty.",
+    "passwordHint": "Hand this off out of band and ask the user to rotate it after the first sign-in.",
+    "sections": {
+      "account": "Account",
+      "profile": "Profile",
+      "credentials": "Credentials"
+    },
+    "title": "User management",
+    "actions": {
+      "add": "Add user"
+    },
+    "dialog": {
+      "editTitle": "Edit user",
+      "resetPassword": "Reset password",
+      "assignRoles": "Assign roles"
+    },
+    "empty": {
+      "title": "No users yet",
+      "description": "Add your first user to get started"
+    }
+  },
+  "notificationCenter": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "empty": "Nothing needs your attention right now.",
+    "viewAll": "View alert center"
+  },
+  "clusterManagement.filter": {
+    "searchPlaceholder": "Search by name or description",
+    "searchLabel": "Search clusters",
+    "status": "Status filter",
+    "all": "All",
+    "expand": "More filters",
+    "collapse": "Hide filters",
+    "connection": "Connection",
+    "direct": "Direct",
+    "noMatch": "No clusters match the current filters.",
+    "clear": "Clear filters"
+  },
+  "clusterManagement.dialog": {
+    "detectedContexts": "Detected contexts",
+    "parseError": "Kubeconfig parse failed"
+  },
+  "workloadImages": {
+    "title": "Image Versions",
+    "description": "Review and change container images across Deployments, StatefulSets and DaemonSets in one place. Useful for rolling out a base image upgrade or switching tags in bulk. Each row updates exactly one container.",
+    "searchPlaceholder": "Search workload, namespace, container or image",
+    "stats": {
+      "workloads": "{{count}} workloads",
+      "containers": "{{count}} containers",
+      "pending": "{{count}} pending"
+    },
+    "columns": {
+      "type": "Type",
+      "name": "Name",
+      "namespace": "Namespace",
+      "replicas": "Replicas",
+      "container": "Container",
+      "currentImage": "Current image",
+      "targetImage": "Target image"
+    },
+    "empty": {
+      "loading": "Loading workloads…",
+      "title": "No workloads in the current scope",
+      "hint": "Toggle the workload types, pick another namespace, or clear the search keyword."
+    },
+    "submit": {
+      "action": "Apply changes ({{count}})",
+      "running": "Submitting…",
+      "success": "Updated {{count}} container images",
+      "partialFailure": "{{count}} updates failed. First: {{first}}"
+    },
+    "replacement": {
+      "title": "Replace by tag",
+      "description": "Rewrite every filtered container whose image uses the given tag. Handy for a fleet-wide base image bump, e.g. v1.24.3 to v1.25.0.",
+      "fromPlaceholder": "Old tag, e.g. v1.24.3",
+      "toPlaceholder": "New tag, e.g. v1.25.0",
+      "apply": "Fill table",
+      "clear": "Clear drafts",
+      "incomplete": "Enter both the old and the new tag",
+      "noMatch": "No image uses tag {{tag}}",
+      "applied": "Prefilled {{count}} containers with {{tag}}, review then apply"
+    }
+  },
+  "templateManagement": {
+    "title": "Template management",
+    "description": "Manage YAML templates used when creating resources.",
+    "actions": {
+      "add": "Add template"
+    },
+    "messages": {
+      "created": "Template created",
+      "updated": "Template updated",
+      "deleted": "Template deleted"
+    },
+    "errors": {
+      "required": "Name and YAML content are required"
+    },
+    "empty": {
+      "description": "No templates yet"
+    },
+    "dialog": {
+      "createTitle": "Create template",
+      "editTitle": "Edit template",
+      "createDescription": "Add a new resource template",
+      "updateDescription": "Edit an existing template"
+    },
+    "hints": {
+      "nameImmutable": "Name cannot be changed after creation"
+    }
+  },
+  "log": {
+    "jumpToBottom": "Jump to bottom"
   }
 }

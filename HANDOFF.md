@@ -570,6 +570,19 @@ Kuboard v4.3 走查加固：
 
 **未吸收（特性/生态，需产品决策）**：#755 pod 命令执行 API（此前判定 YAGNI）、侧边栏自定义（#807）、工作负载总览改镜像、默认字体/90% 缩放、插件 SDK 0.18、desktop Linux CI。（#742/#795 已于 2026-11-28 补轮吸收，见上节。）
 
+### 上游吸收轮（2026-12-12，v0.20.0 安全/TLS 批次）
+
+> 对照 `upstream/main`（`bc3fd84`，v0.20.0 + 8 个提交）与 `dev` 的差异，只吸收与 fork 当前架构兼容、无需产品决策的 4 项；AI Workspace、Kubernetes impersonation、remote MCP、AI Helm 全量工具链未合并，避免冲掉本地 AI chatbox / change-plan 工作流。
+
+| 上游 | 本地提交 | 说明 |
+| --- | --- | --- |
+| #816 代理响应沙箱 | `b44c49d` | Pod/Service 代理响应强制 CSP sandbox + nosniff，剥离 `Set-Cookie`、HSTS、CORS 等 origin 级响应头 |
+| #817 YAML 编辑改 merge patch | `13a7620` | 资源 YAML 保存不再回传整份对象，避免 `resourceVersion` 冲突 |
+| #818 镜像仓库 SSRF 防护 | `7a695fb` | 镜像标签查询增加 HTTPS、DNS/IP 校验、私网阻断与 `allowedImageRegistries` 白名单；设置页/配置文件可管理 |
+| #833 HTTPS/TLS | `816afa6` | `TLS_CERT_FILE` / `TLS_KEY_FILE` 直接提供 HTTPS，证书变更自动重载；Helm `tls.enabled` / `tls.secretName`，探针自动切 HTTPS |
+
+验证：`go build ./...`、`go test ./...`、UI `tsc`、`vitest` 67 用例、`make pre-commit`、`helm lint` + TLS/no-TLS `helm template` 全过；自签证书启动实例 `https://127.0.0.1:18089/healthz` 返回 `{"status":"ok"}`。
+
 ### 上游吸收轮（2026-11-11，v0.19.1 已发布）
 
 > 本轮对照评估了上游 10-25 以来的 13 个提交，逐项结论：

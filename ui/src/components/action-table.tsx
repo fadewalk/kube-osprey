@@ -1,8 +1,16 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import {
+  IconArrowsSort,
+  IconChevronDown,
+  IconChevronUp,
+  IconDots,
+} from '@tabler/icons-react'
 import {
   ColumnDef,
+  SortingState,
   flexRender,
   getCoreRowModel,
+  getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
@@ -42,6 +50,7 @@ export function ActionTable<T>({
   actions,
 }: ActionTableProps<T>) {
   const { t } = useTranslation()
+  const [sorting, setSorting] = useState<SortingState>([])
   const tableColumns = useMemo(() => {
     if (actions.length > 0) {
       const actionColumn: ColumnDef<T> = {
@@ -55,8 +64,9 @@ export function ActionTable<T>({
                   variant="ghost"
                   size="sm"
                   aria-label={t('common.fields.actions', 'Actions')}
+                  className="size-8"
                 >
-                  •••
+                  <IconDots className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -85,7 +95,10 @@ export function ActionTable<T>({
   const table = useReactTable<T>({
     data,
     columns: tableColumns,
+    state: { sorting },
+    onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
   })
 
   return (
@@ -94,16 +107,55 @@ export function ActionTable<T>({
         <TableHeader className="bg-muted sticky top-0 z-10">
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead
-                  key={header.id}
-                  className={header.id === 'actions' ? 'w-14 text-right' : ''}
-                >
-                  {header.isPlaceholder
-                    ? null
-                    : (header.column.columnDef.header as React.ReactNode)}
-                </TableHead>
-              ))}
+              {headerGroup.headers.map((header) => {
+                const sortable =
+                  (
+                    header.column.columnDef.meta as
+                      | { sortable?: boolean }
+                      | undefined
+                  )?.sortable === true
+                const sorted = header.column.getIsSorted()
+                return (
+                  <TableHead
+                    key={header.id}
+                    className={header.id === 'actions' ? 'w-14 text-right' : ''}
+                    aria-sort={
+                      sorted === 'asc'
+                        ? 'ascending'
+                        : sorted === 'desc'
+                          ? 'descending'
+                          : sortable
+                            ? 'none'
+                            : undefined
+                    }
+                  >
+                    {header.isPlaceholder
+                      ? null
+                      : sortable
+                        ? (
+                            <button
+                              type="button"
+                              onClick={header.column.getToggleSortingHandler()}
+                              className="hover:text-foreground inline-flex items-center gap-1"
+                              aria-label={`${header.column.id}: sort`}
+                            >
+                              {
+                                header.column.columnDef
+                                  .header as React.ReactNode
+                              }
+                              {sorted === 'asc' ? (
+                                <IconChevronUp className="size-3.5" />
+                              ) : sorted === 'desc' ? (
+                                <IconChevronDown className="size-3.5" />
+                              ) : (
+                                <IconArrowsSort className="size-3.5 opacity-40" />
+                              )}
+                            </button>
+                          )
+                        : (header.column.columnDef.header as React.ReactNode)}
+                  </TableHead>
+                )
+              })}
             </TableRow>
           ))}
         </TableHeader>

@@ -14,6 +14,7 @@ import (
 	"github.com/fadewalk/kube-osprey/pkg/mcpserver"
 	"github.com/fadewalk/kube-osprey/pkg/metrics"
 	"github.com/fadewalk/kube-osprey/pkg/middleware"
+	"github.com/fadewalk/kube-osprey/pkg/nodepools"
 	"github.com/fadewalk/kube-osprey/pkg/notify"
 	"github.com/fadewalk/kube-osprey/pkg/plugins"
 	"github.com/fadewalk/kube-osprey/pkg/proxy"
@@ -167,6 +168,15 @@ func registerAdminRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, cm *
 	generalSettingAPI.GET("/", settings.HandleGetGeneralSetting)
 	generalSettingAPI.PUT("/", settings.HandleUpdateGeneralSetting)
 
+	tokenAPI := adminAPI.Group("/auth-token")
+	tokenAPI.GET("/", authHandler.GetTokenStatus)
+	tokenAPI.POST("/rotate", authHandler.RotateJWTSecret)
+
+	licenseAPI := adminAPI.Group("/license")
+	licenseAPI.GET("/", system.GetLicense)
+	licenseAPI.PUT("/", system.PutLicense)
+	licenseAPI.DELETE("/", system.DeleteLicense)
+
 	notify.RegisterAdminRoutes(adminAPI)
 
 	adminAPI.GET("/sync-engine/status", syncengine.HandleStatus)
@@ -214,6 +224,14 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 	defaultAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
 	registerClusterProtectedRoutes(defaultAPI, helmChartsHandler)
 
+	nodePoolAPI := defaultAPI.Group("/node-pools")
+	nodePoolAPI.Use(authHandler.RequireAdmin())
+	nodePoolAPI.GET("/", nodepools.ListNodePools)
+	nodePoolAPI.GET("/nodes", nodepools.AvailableNodes)
+	nodePoolAPI.POST("/", nodepools.CreateNodePool)
+	nodePoolAPI.PATCH("/:name", nodepools.UpdateNodePool)
+	nodePoolAPI.DELETE("/:name", nodepools.DeleteNodePool)
+
 	clusterAPI := api.Group("/_clusters/:cluster")
 	clusterAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
 	registerClusterProtectedRoutes(clusterAPI, helmChartsHandler)
@@ -223,11 +241,12 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.GET("/overview", system.GetOverview)
 	api.GET("/health-report", system.GetHealthReport)
 
-	metricsHandler := metrics.NewHandler()
+metricsHandler := metrics.NewHandler()
 	api.GET("/prometheus/query", metricsHandler.QueryPrometheus)
 	api.GET("/prometheus/query_range", metricsHandler.QueryPrometheus)
 	api.GET("/prometheus/resource-usage-history", metricsHandler.GetResourceUsageHistory)
 	api.GET("/prometheus/pods/:namespace/:podName/metrics", metricsHandler.GetPodMetrics)
+	api.GET("/prometheus/pvcs/:namespace/:pvcName/metrics", metricsHandler.GetPVCMetrics)
 
 	alertManagerHandler := metrics.NewAlertManagerHandler()
 	api.GET("/alertmanager/alerts", alertManagerHandler.ListAlerts)

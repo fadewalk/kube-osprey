@@ -186,6 +186,13 @@ rbac:
 | `service.ipDualStack.ipFamilies` | IP 族列表（`IPv4`/`IPv6`），首项为主族 | `[]` |
 | `service.ipDualStack.ipFamilyPolicy` | `SingleStack` / `PreferDualStack` / `RequireDualStack` | `PreferDualStack` |
 
+## TLS 配置
+
+| 参数 | 描述 | 默认值 |
+| --- | --- | --- |
+| `tls.enabled` | 由 KubeOsprey 直接提供 HTTPS；探针会自动切换为 HTTPS | `false` |
+| `tls.secretName` | 包含 `tls.crt`、`tls.key` 的 `kubernetes.io/tls` Secret 名称；`tls.enabled` 为 true 时必填 | `""` |
+
 ## Ingress 配置
 
 | 参数                  | 描述             | 默认值     |

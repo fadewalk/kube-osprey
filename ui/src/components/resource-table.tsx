@@ -24,6 +24,7 @@ import {
   getResourceMetadata,
   getResourceSingularLabel,
 } from '@/lib/resource-catalog'
+import { exportResourcesAsCSV } from '@/lib/csv-export'
 import { exportResourcesAsYaml } from '@/lib/yaml-export'
 import { useCluster } from '@/hooks/use-cluster'
 import { useResourceTable } from '@/hooks/use-resource-table'
@@ -65,6 +66,9 @@ export interface ResourceTableProps<T> {
   // If true, adds a built-in "Export YAML" batch action that downloads the
   // selected rows as a multi-document YAML file.
   enableYamlExport?: boolean
+  // If true, adds a built-in "Export CSV" batch action and a toolbar button
+  // that exports the current filtered rows.
+  enableCsvExport?: boolean
 }
 
 export function ResourceTable<T>(props: ResourceTableProps<T>) {
@@ -87,6 +91,7 @@ function ResourceTableContent<T>({
   batchActions = [],
   defaultHiddenColumns = [],
   enableYamlExport = false,
+  enableCsvExport = true,
 }: ResourceTableProps<T>) {
   const { t } = useTranslation()
   const tableState = useResourceTableState({
@@ -367,17 +372,25 @@ function ResourceTableContent<T>({
   })
 
   const effectiveBatchActions = useMemo<ResourceTableBatchAction<T>[]>(() => {
-    if (!enableYamlExport) return batchActions
-    return [
-      {
+    const exports: ResourceTableBatchAction<T>[] = []
+    if (enableYamlExport) {
+      exports.push({
         id: 'export-yaml',
         label: t('resourceTable.batchActions.exportYaml'),
         icon: <IconDownload className="size-4" />,
         onSelect: (rows) => exportResourcesAsYaml(rows, resourceName),
-      },
-      ...batchActions,
-    ]
-  }, [batchActions, enableYamlExport, resourceName, t])
+      })
+    }
+    if (enableCsvExport) {
+      exports.push({
+        id: 'export-csv',
+        label: t('resourceTable.batchActions.exportCsv'),
+        icon: <IconDownload className="size-4" />,
+        onSelect: (rows) => exportResourcesAsCSV(rows, resourceName),
+      })
+    }
+    return [...exports, ...batchActions]
+  }, [batchActions, enableCsvExport, enableYamlExport, resourceName, t])
 
   // Handle batch delete - must be after table is defined
   const handleBatchDelete = useCallback(async () => {
@@ -557,6 +570,15 @@ function ResourceTableContent<T>({
               : undefined
           }
           refreshInterval={refreshInterval}
+          onExportCsv={
+            enableCsvExport
+              ? () =>
+                  exportResourcesAsCSV(
+                    table.getFilteredRowModel().rows.map((row) => row.original),
+                    resourceName
+                  )
+              : undefined
+          }
           onRefreshIntervalChange={handleRefreshIntervalChange}
           onOpenDeleteDialog={() => setDeleteDialogOpen(true)}
           batchActions={effectiveBatchActions}

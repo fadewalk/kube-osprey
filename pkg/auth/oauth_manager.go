@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/fadewalk/kube-osprey/pkg/common"
@@ -15,7 +16,24 @@ import (
 )
 
 type OAuthManager struct {
+	mu        sync.RWMutex
 	jwtSecret string
+}
+
+// signingKey returns a copy of the current secret so the value cannot change
+// between the length check and the signature call.
+func (om *OAuthManager) signingKey() []byte {
+	om.mu.RLock()
+	defer om.mu.RUnlock()
+	return []byte(om.jwtSecret)
+}
+
+// SetJWTSecret swaps the signing key at runtime. Every token signed with the
+// previous key stops validating, which is what a forced re-login needs.
+func (om *OAuthManager) SetJWTSecret(secret string) {
+	om.mu.Lock()
+	defer om.mu.Unlock()
+	om.jwtSecret = secret
 }
 
 // Keep headroom for cookie name and attributes within common 4096-byte browser limits.
@@ -105,7 +123,7 @@ func (om *OAuthManager) GenerateJWT(user *model.User, refreshToken string) (stri
 
 func (om *OAuthManager) signJWT(claims Claims) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString([]byte(om.jwtSecret))
+	return token.SignedString(om.signingKey())
 }
 
 func (om *OAuthManager) ValidateJWT(tokenString string) (*Claims, error) {
@@ -113,7 +131,7 @@ func (om *OAuthManager) ValidateJWT(tokenString string) (*Claims, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return []byte(om.jwtSecret), nil
+		return om.signingKey(), nil
 	})
 
 	if err != nil {
@@ -137,7 +155,7 @@ func (om *OAuthManager) RefreshJWT(c *gin.Context, tokenString string) (string, 
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return []byte(om.jwtSecret), nil
+		return om.signingKey(), nil
 	}, jwt.WithoutClaimsValidation())
 	if err != nil {
 		return "", err

@@ -24,75 +24,78 @@ func HandleGetGeneralSetting(c *gin.Context) {
 func generalSettingResponse(setting *model.GeneralSetting) gin.H {
 	hasAIAPIKey := strings.TrimSpace(string(setting.AIAPIKey)) != ""
 	return gin.H{
-		"aiManaged":                common.IsSectionManaged("ai"),
-		"aiAgentEnabled":           setting.AIAgentEnabled,
-		"aiProvider":               setting.AIProvider,
-		"aiModel":                  setting.AIModel,
-		"aiApiKey":                 "",
-		"aiApiKeyConfigured":       hasAIAPIKey,
-		"aiBaseUrl":                setting.AIBaseURL,
-		"aiMaxTokens":              setting.AIMaxTokens,
-		"aiChangePlanMode":         setting.AIChangePlanMode,
-		"webhookChangePlanMode":    setting.WebhookChangePlanMode,
-		"kubectlEnabled":           setting.KubectlEnabled,
-		"kubectlImage":             setting.KubectlImage,
-		"kubectlPermissionMode":    setting.KubectlPermissionMode,
-		"kubectlClusterRole":       setting.KubectlClusterRole,
-		"nodeTerminalEnabled":      setting.NodeTerminalEnabled,
-		"nodeTerminalImage":        setting.NodeTerminalImage,
-		"clusterAgentImage":        setting.ClusterAgentImage,
-		"pluginCatalogUrl":         setting.PluginCatalogURL,
-		"mcpEnabled":               setting.MCPEnabled,
-		"mcpRateLimitPerMinute":    setting.MCPRateLimitPerMinute,
-		"syncEngineEnabled":        setting.SyncEngineEnabled,
-		"syncEngineResources":      setting.SyncEngineResources,
-		"enableVersionCheck":       setting.EnableVersionCheck,
-		"passwordLoginDisabled":    setting.PasswordLoginDisabled,
-		"enableMFA":                setting.EnableMFA,
-		"enablePasskeyLogin":       setting.EnablePasskeyLogin,
-		"loginPrompt":              setting.LoginPrompt,
-		"siteTitle":                setting.SiteTitle,
-		"siteLogo":                 setting.SiteLogo,
-		"passwordExpireDays":       setting.PasswordExpireDays,
-		"passwordMinLength":        setting.PasswordMinLength,
-		"passwordRequireUppercase": setting.PasswordRequireUppercase,
-		"passwordRequireLowercase": setting.PasswordRequireLowercase,
-		"passwordRequireDigit":     setting.PasswordRequireDigit,
-		"passwordRequireSpecial":   setting.PasswordRequireSpecial,
-		"passwordHistoryCount":     setting.PasswordHistoryCount,
-		"auditRetentionDays":       setting.AuditRetentionDays,
-		"auditSkippedModules":      setting.AuditSkippedModules,
+		"aiManaged":                     common.IsSectionManaged("ai"),
+		"aiAgentEnabled":                setting.AIAgentEnabled,
+		"aiProvider":                    setting.AIProvider,
+		"aiModel":                       setting.AIModel,
+		"aiApiKey":                      "",
+		"aiApiKeyConfigured":            hasAIAPIKey,
+		"aiBaseUrl":                     setting.AIBaseURL,
+		"aiMaxTokens":                   setting.AIMaxTokens,
+		"aiChangePlanMode":              setting.AIChangePlanMode,
+		"webhookChangePlanMode":         setting.WebhookChangePlanMode,
+		"kubectlEnabled":                setting.KubectlEnabled,
+		"kubectlImage":                  setting.KubectlImage,
+		"kubectlPermissionMode":         setting.KubectlPermissionMode,
+		"kubectlClusterRole":            setting.KubectlClusterRole,
+		"nodeTerminalEnabled":           setting.NodeTerminalEnabled,
+		"nodeTerminalImage":             setting.NodeTerminalImage,
+		"clusterAgentImage":             setting.ClusterAgentImage,
+		"pluginCatalogUrl":              setting.PluginCatalogURL,
+		"allowedImageRegistriesManaged": common.IsSectionManaged("allowedImageRegistries"),
+		"allowedImageRegistries":        []string(setting.AllowedImageRegistries),
+		"mcpEnabled":                    setting.MCPEnabled,
+		"mcpRateLimitPerMinute":         setting.MCPRateLimitPerMinute,
+		"syncEngineEnabled":             setting.SyncEngineEnabled,
+		"syncEngineResources":           setting.SyncEngineResources,
+		"enableVersionCheck":            setting.EnableVersionCheck,
+		"passwordLoginDisabled":         setting.PasswordLoginDisabled,
+		"enableMFA":                     setting.EnableMFA,
+		"enablePasskeyLogin":            setting.EnablePasskeyLogin,
+		"loginPrompt":                   setting.LoginPrompt,
+		"siteTitle":                     setting.SiteTitle,
+		"siteLogo":                      setting.SiteLogo,
+		"passwordExpireDays":            setting.PasswordExpireDays,
+		"passwordMinLength":             setting.PasswordMinLength,
+		"passwordRequireUppercase":      setting.PasswordRequireUppercase,
+		"passwordRequireLowercase":      setting.PasswordRequireLowercase,
+		"passwordRequireDigit":          setting.PasswordRequireDigit,
+		"passwordRequireSpecial":        setting.PasswordRequireSpecial,
+		"passwordHistoryCount":          setting.PasswordHistoryCount,
+		"auditRetentionDays":            setting.AuditRetentionDays,
+		"auditSkippedModules":           setting.AuditSkippedModules,
 	}
 }
 
 type UpdateGeneralSettingRequest struct {
-	AIAgentEnabled        *bool   `json:"aiAgentEnabled"`
-	AIProvider            *string `json:"aiProvider"`
-	AIModel               *string `json:"aiModel"`
-	AIAPIKey              *string `json:"aiApiKey"`
-	AIBaseURL             *string `json:"aiBaseUrl"`
-	AIMaxTokens           *int    `json:"aiMaxTokens"`
-	KubectlEnabled        *bool   `json:"kubectlEnabled"`
-	KubectlImage          *string `json:"kubectlImage"`
-	KubectlPermissionMode *string `json:"kubectlPermissionMode"`
-	KubectlClusterRole    *string `json:"kubectlClusterRole"`
-	NodeTerminalEnabled   *bool   `json:"nodeTerminalEnabled"`
-	NodeTerminalImage     *string `json:"nodeTerminalImage"`
-	ClusterAgentImage     *string `json:"clusterAgentImage"`
-	PluginCatalogURL      *string `json:"pluginCatalogUrl"`
-	MCPEnabled            *bool   `json:"mcpEnabled"`
-	MCPRateLimitPerMinute *int    `json:"mcpRateLimitPerMinute"`
-	AIChangePlanMode      *bool   `json:"aiChangePlanMode"`
-	WebhookChangePlanMode *bool   `json:"webhookChangePlanMode"`
-	SyncEngineEnabled     *bool   `json:"syncEngineEnabled"`
-	SyncEngineResources   *string `json:"syncEngineResources"`
-	EnableVersionCheck    *bool   `json:"enableVersionCheck"`
-	PasswordLoginDisabled *bool   `json:"passwordLoginDisabled"`
-	EnableMFA             *bool   `json:"enableMFA"`
-	EnablePasskeyLogin    *bool   `json:"enablePasskeyLogin"`
-	LoginPrompt           *string `json:"loginPrompt"`
-	SiteTitle             *string `json:"siteTitle"`
-	SiteLogo              *string `json:"siteLogo"`
+	AIAgentEnabled         *bool     `json:"aiAgentEnabled"`
+	AIProvider             *string   `json:"aiProvider"`
+	AIModel                *string   `json:"aiModel"`
+	AIAPIKey               *string   `json:"aiApiKey"`
+	AIBaseURL              *string   `json:"aiBaseUrl"`
+	AIMaxTokens            *int      `json:"aiMaxTokens"`
+	KubectlEnabled         *bool     `json:"kubectlEnabled"`
+	KubectlImage           *string   `json:"kubectlImage"`
+	KubectlPermissionMode  *string   `json:"kubectlPermissionMode"`
+	KubectlClusterRole     *string   `json:"kubectlClusterRole"`
+	NodeTerminalEnabled    *bool     `json:"nodeTerminalEnabled"`
+	NodeTerminalImage      *string   `json:"nodeTerminalImage"`
+	ClusterAgentImage      *string   `json:"clusterAgentImage"`
+	PluginCatalogURL       *string   `json:"pluginCatalogUrl"`
+	AllowedImageRegistries *[]string `json:"allowedImageRegistries"`
+	MCPEnabled             *bool     `json:"mcpEnabled"`
+	MCPRateLimitPerMinute  *int      `json:"mcpRateLimitPerMinute"`
+	AIChangePlanMode       *bool     `json:"aiChangePlanMode"`
+	WebhookChangePlanMode  *bool     `json:"webhookChangePlanMode"`
+	SyncEngineEnabled      *bool     `json:"syncEngineEnabled"`
+	SyncEngineResources    *string   `json:"syncEngineResources"`
+	EnableVersionCheck     *bool     `json:"enableVersionCheck"`
+	PasswordLoginDisabled  *bool     `json:"passwordLoginDisabled"`
+	EnableMFA              *bool     `json:"enableMFA"`
+	EnablePasskeyLogin     *bool     `json:"enablePasskeyLogin"`
+	LoginPrompt            *string   `json:"loginPrompt"`
+	SiteTitle              *string   `json:"siteTitle"`
+	SiteLogo               *string   `json:"siteLogo"`
 
 	PasswordExpireDays       *int  `json:"passwordExpireDays"`
 	PasswordMinLength        *int  `json:"passwordMinLength"`
@@ -114,6 +117,10 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 	}
 	if common.IsSectionManaged("ai") && (req.AIAgentEnabled != nil || req.AIProvider != nil ||
 		req.AIModel != nil || req.AIAPIKey != nil || req.AIBaseURL != nil || req.AIMaxTokens != nil) {
+		c.JSON(http.StatusForbidden, gin.H{"error": common.ManagedSectionError})
+		return
+	}
+	if common.IsSectionManaged("allowedImageRegistries") && req.AllowedImageRegistries != nil {
 		c.JSON(http.StatusForbidden, gin.H{"error": common.ManagedSectionError})
 		return
 	}
@@ -264,6 +271,14 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 			}
 		}
 		updates["plugin_catalog_url"] = address
+	}
+	if req.AllowedImageRegistries != nil {
+		normalized, err := common.NormalizeAllowedImageRegistries(*req.AllowedImageRegistries)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		updates["allowed_image_registries"] = model.SliceString(normalized)
 	}
 	if req.MCPEnabled != nil {
 		updates["mcp_enabled"] = *req.MCPEnabled

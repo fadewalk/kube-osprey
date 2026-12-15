@@ -17,5 +17,5 @@ KubeOsprey 内置了 kubectl Proxy 功能，让您可以直接通过 KubeOsprey 
 
 ## 注意事项
 
-1. 如果需要访问的 Pod 或 Service 是前端服务，则可能无法正常访问。
+1. 出于安全考虑，代理响应会被沙箱化到独立源，无法使用你的 KubeOsprey 会话或浏览器存储。依赖模块脚本、API 调用或 `localStorage` 的 Web UI 通常无法正常工作，这类服务请使用 `kubectl port-forward`。
 2. 只支持代理 HTTP 服务。

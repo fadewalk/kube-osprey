@@ -51,7 +51,9 @@
       "viewDiff": "查看差异",
       "viewError": "查看错误",
       "watch": "监听",
-      "logout": "退出登录"
+      "logout": "退出登录",
+      "back": "返回",
+      "clear": "清空"
     },
     "fields": {
       "accessModes": "Access Modes",
@@ -219,7 +221,8 @@
       "yamlConfiguration": "YAML 配置",
       "yamlContent": "YAML 内容",
       "yamlDiff": "YAML Diff",
-      "logs": "日志"
+      "logs": "日志",
+      "mfa": "MFA"
     },
     "messages": {
       "addNewItem": "添加新的{{resource}}",
@@ -491,10 +494,15 @@
     "gateways": "网关",
     "httproutes": "HTTP 路由",
     "grpcroutes": "gRPC 路由",
-    "referencegrants": "引用授权",
+    "referencegrants": "跨命名空间引用授权",
     "alertCenter": "告警中心",
     "logCenter": "日志中心",
-    "diagnostics": "健康诊断"
+    "diagnostics": "健康诊断",
+    "gatewayclasses": "网关类",
+    "tlsroutes": "TLS 路由",
+    "tcproutes": "TCP 路由",
+    "udproutes": "UDP 路由",
+    "workloadImages": "镜像版本管理"
   },
   "overview": {
     "title": "概览",
@@ -581,7 +589,12 @@
     "storage": "存储",
     "recentEvents": "最近事件",
     "noEvents": "该命名空间暂无最近事件。",
-    "viewAllEvents": "查看全部事件"
+    "viewAllEvents": "查看全部事件",
+    "applications": "应用",
+    "applicationsHint": "按 app.kubernetes.io/name / app / k8s-app 分组的 Pod，含副本健康度与关联 Service。",
+    "noApplications": "该名称空间暂无 Pod。",
+    "unlabeledApp": "未标注应用",
+    "restarts": "{{count}} 次重启"
   },
   "deployments": {
     "title": "Deployments",
@@ -721,22 +734,68 @@
     "warning": "警告"
   },
   "monitoring": {
-    "cpuUsage": "CPU 使用率",
-    "memoryUsage": "内存使用率",
+    "cpuUsage": "CPU 使用量",
+    "memoryUsage": "内存使用量",
+    "memoryWorkingSet": "工作集",
+    "memoryCache": "缓存",
     "networkUsage": "网络使用量",
     "diskUsage": "磁盘使用率",
+    "diskIOUsage": "磁盘 I/O",
+    "cpuThrottling": "CPU 限流率",
+    "containerRestarts": "容器重启次数",
+    "filesystemUsage": "临时文件系统使用量",
+    "networkDropsAndErrors": "网络丢包与错误",
+    "dropsIn": "入站丢包",
+    "dropsOut": "出站丢包",
+    "errorsIn": "入站错误",
+    "errorsOut": "出站错误",
+    "loadAverage": "系统负载",
+    "podCount": "运行中 Pod 数",
+    "volumeUsage": "存储卷使用量",
+    "volumeUsed": "已使用",
+    "inodesUsage": "Inode 使用量",
+    "inodesUsed": "已用 Inode",
+    "used": "已用",
+    "capacity": "容量",
+    "read": "读取",
+    "write": "写入",
+    "current": "当前",
+    "peak": "峰值",
+    "perPodBreakdown": "按 Pod 对比",
+    "allContainers": "全部容器",
     "resourceUtilization": "资源利用率",
     "usage": "使用率",
     "incoming": "流入",
     "outgoing": "流出",
     "selectTimeRange": "选择时间范围",
+    "selectRefreshInterval": "自动刷新频率",
+    "refreshOff": "自动刷新：关闭",
+    "refreshOffShort": "关闭",
+    "refreshSeconds": "每 {{count}} 秒刷新",
+    "last15Minutes": "最近 15 分钟",
     "last30Minutes": "最近 30 分钟",
     "lastHour": "最近 1 小时",
+    "last6Hours": "最近 6 小时",
     "last24Hours": "最近 24 小时",
+    "last7Days": "最近 7 天",
+    "customTimeRange": "自定义时间段",
+    "resetTimeRange": "重置",
+    "startTime": "开始时间",
+    "endTime": "结束时间",
+    "invalidTimeRange": "请输入有效的开始和结束时间",
+    "endMustBeAfterStart": "结束时间必须晚于开始时间",
+    "maxTimeRangeExceeded": "自定义时间跨度不能超过 30 天",
+    "metricsServerFallbackNotice": "当前数据来自 metrics-server，仅保留有限的历史记录。配置 Prometheus 后可查看完整的网络、磁盘、限流及更长周期监控。",
+    "noDataAvailable": "暂无监控数据",
+    "noCpuUsageData": "暂无 CPU 使用数据",
+    "noMemoryUsageData": "暂无内存使用数据",
+    "noDiskIOUsageData": "暂无磁盘 I/O 数据",
+    "noVolumeUsageData": "暂无存储卷使用数据",
     "noResourceUtilizationData": "暂无资源利用率数据",
     "noNetworkUsageData": "暂无网络使用量数据",
     "requests": "Requests",
     "limits": "Limits",
+    "toggleQuotaLines": "显示/隐藏 Requests / Limits 参考线",
     "total": "总计"
   },
   "login": {
@@ -809,7 +868,11 @@
   },
   "multiCluster": {
     "unreachable": "无法连接",
-    "openCluster": "进入集群"
+    "openCluster": "进入集群",
+    "description": "汇总你可访问的全部集群规模与连通性，数据每分钟刷新。",
+    "empty": "暂无可访问的集群。",
+    "reachable": "可连接",
+    "healthy": "所有集群运行正常。"
   },
   "roleExpiry": {
     "label": "失效日期（可选）",
@@ -860,7 +923,8 @@
       "imageLabel": "镜像",
       "imageContainerLabel": "容器（可选）",
       "imageContainerPlaceholder": "全部容器",
-      "exportYaml": "导出 YAML"
+      "exportYaml": "导出 YAML",
+      "exportCsv": "导出 CSV"
     },
     "watch": "监听",
     "namespace": "命名空间",
@@ -883,7 +947,8 @@
     "rowsTotal": "共 {{total}} 条",
     "rowsPerPage": "每页条数",
     "pageInfo": "第 {{page}} / {{total}} 页",
-    "allRows": "全部"
+    "allRows": "全部",
+    "exportCsv": "导出 CSV"
   },
   "errors": {
     "crdNotInstalledTitle": "资源类型不可用",
@@ -946,7 +1011,131 @@
       "users": "用户",
       "apikeys": "API 密钥",
       "groups": "用户组",
-      "notifications": "通知"
+      "notifications": "通知",
+      "backup": "配置备份",
+      "authToken": "签名密钥",
+      "nodePools": "节点分池",
+      "license": "授权文件"
+    },
+    "backup": {
+      "title": "配置备份",
+      "description": "把集群、用户与角色配置导出为 JSON 快照，便于审计或迁移。密钥类信息不包含在内。",
+      "export": "导出快照",
+      "exporting": "导出中…",
+      "exported": "配置快照已导出",
+      "exportFailed": "导出失败",
+      "includes": {
+        "clusters": "包含：集群名称、类型、版本、标记",
+        "users": "包含：用户名、来源、启用状态、MFA、角色名",
+        "roles": "包含：角色名与描述"
+      },
+      "excludes": "不包含：kubeconfig、密码、API Key、Token",
+      "restoreNote": "恢复需人工按快照核对后重建，不提供一键导入。"
+    },
+    "token": {
+      "statusTitle": "签名密钥",
+      "statusDescription": "控制台登录凭证用 HMAC-SHA256 签名。这里只展示指纹，密钥本身不会离开服务端。",
+      "algorithm": "签名算法",
+      "expiration": "凭证有效期",
+      "expirationValue": "{{hours}} 小时（Cookie 最长 {{seconds}} 秒）",
+      "sourceLabel": "密钥来源",
+      "source": {
+        "database": "数据库",
+        "environment": "环境变量",
+        "generated": "自动生成",
+        "default": "内置默认值"
+      },
+      "lengthValue": "{{length}} 字符",
+      "fingerprint": "密钥指纹",
+      "fingerprintHint": "多副本部署时，各实例指纹一致才说明用的是同一把密钥。",
+      "copyFailed": "复制失败，请手动选中",
+      "rotateTitle": "轮换签名密钥",
+      "rotateWarningTitle": "轮换后所有会话立即失效",
+      "rotateWarning": "包括你当前这个会话。所有用户需要用原有账号重新登录，已签发的 API Token 不受影响。",
+      "confirmLabel": "输入 {{phrase}} 以确认",
+      "rotateAction": "轮换密钥",
+      "rotating": "正在轮换…",
+      "rotate": {
+        "success": "密钥已轮换，新指纹 {{fingerprint}}，请重新登录"
+      },
+      "blockedTitle": "密钥由环境变量管理",
+      "blockedHint": "当前实例通过 JWT_SECRET 注入密钥，控制台改会被环境变量覆盖。请修改 JWT_SECRET 后重启。"
+    },
+    "nodePools": {
+      "title": "节点分池",
+      "description": "用节点标签把机器分成逻辑分组，工作负载通过 nodeSelector 指定池即可固定调度范围。分池只改标签，不改变节点归属集群。",
+      "labelKey": "标签键",
+      "createAction": "新建节点池",
+      "nodeCount": "{{ready}}/{{total}} 就绪",
+      "poolMeta": "{{cpu}} 核 · {{memory}} 内存 · {{pods}} Pod 上限",
+      "versions": "kubelet 版本",
+      "cordoned": "已封锁",
+      "emptyPool": "这个池暂时没有节点。",
+      "unassignedTitle": "未分池节点",
+      "unassignedDescription": "这些节点没有分池标签，所有未指定 nodeSelector 的工作负载都可能调度到它们。",
+      "empty": {
+        "title": "当前集群没有节点",
+        "hint": "接入节点后这里会按池展示容量与就绪状态。"
+      },
+      "create": {
+        "title": "新建节点池",
+        "description": "给选中的节点打上分池标签。同一个节点只能属于一个池，重新分配会自动覆盖原标签。",
+        "nameLabel": "池名称",
+        "nameHint": "小写字母、数字和连字符，最长 63 字符，例如 gpu-a100。",
+        "nameInvalid": "只能用小写字母、数字和连字符，且不能以连字符开头或结尾",
+        "nameTooLong": "名称不能超过 63 个字符",
+        "nameTaken": "已存在同名节点池",
+        "reservedName": "该名称是保留值",
+        "nodesLabel": "选择节点",
+        "loadingNodes": "正在读取节点…",
+        "noNodes": "当前集群没有可分配的节点",
+        "selected": "已选 {{count}} / {{total}}",
+        "submit": "创建节点池",
+        "submitting": "正在创建…",
+        "success": "已创建节点池 {{name}}，包含 {{count}} 个节点"
+      },
+      "delete": {
+        "title": "删除节点池",
+        "description": "将移除 {{name}} 下所有节点的分池标签。节点本身不受影响，工作负载的 nodeSelector 会失去匹配。",
+        "confirm": "删除节点池",
+        "deleting": "正在删除…",
+        "success": "已删除节点池 {{name}}"
+      }
+    },
+    "license": {
+      "statusTitle": "授权状态",
+      "status": {
+        "community": "社区版",
+        "active": "已授权",
+        "expiring": "即将到期",
+        "expired": "已过期"
+      },
+      "communityTitle": "当前运行在社区版",
+      "communityHint": "导入授权文件后可解锁对应功能项，并显示到期提醒。",
+      "licensee": "授权对象",
+      "maxNodes": "节点上限",
+      "unlimited": "不限",
+      "issuedAt": "签发时间",
+      "expiresAt": "到期时间",
+      "daysRemaining": "（剩余 {{days}} 天）",
+      "expiringHint": "授权将在 30 天内到期，请提前续期。",
+      "expiredHint": "授权已过期，受限功能可能已经停用。",
+      "features": "包含功能",
+      "noFeatures": "未声明功能项",
+      "fingerprint": "文件指纹",
+      "removeAction": "移除授权文件",
+      "remove": {
+        "success": "已移除授权文件，回到社区版"
+      },
+      "importTitle": "导入授权文件",
+      "importDescription": "粘贴授权文件内容，支持 JSON 或 Base64 编码的 JSON。必填字段：licensee、expiresAt（RFC3339），可选 maxNodes、features、issuedAt。",
+      "importPlaceholder": "{\n  \"licensee\": \"公司名称\",\n  \"expiresAt\": \"2027-12-01T00:00:00Z\",\n  \"maxNodes\": 50,\n  \"features\": [\"multi-cluster\"]\n}",
+      "import": {
+        "submit": "保存授权",
+        "submitting": "正在校验…",
+        "success": "已导入 {{licensee}} 的授权文件"
+      },
+      "localVerification": "本地校验，不做联网激活"
     }
   },
   "generalManagement": {
@@ -1002,6 +1191,15 @@
       "title": "Plugin catalog",
       "description": "用于浏览和安装插件的 Catalog 地址。留空时使用 KubeOsprey 官方 Catalog。",
       "url": "Catalog URL"
+    },
+    "allowedImageRegistries": {
+      "title": "允许的内网镜像仓库",
+      "description": "允许在查询镜像标签时访问的内网或私有镜像仓库（每行一个，如 harbor.internal、10.0.0.5:5000、*.corp.local）。公网镜像仓库默认允许。",
+      "managedByConfig": "允许的镜像仓库由配置文件管理，在此处只读。",
+      "form": {
+        "registries": "仓库地址列表",
+        "placeholder": "harbor.internal\n10.0.0.5:5000\n*.corp.local"
+      }
     },
     "mcp": {
       "title": "MCP 服务",
@@ -1137,7 +1335,9 @@
       "revokeTokenDesc": "吊销后 Agent 将断开连接，直到轮换出新的令牌"
     },
     "table": {
-      "prometheus": "Prometheus"
+      "prometheus": "Prometheus",
+      "scale": "节点 / Pod",
+      "resources": "名称空间 / 服务"
     },
     "type": {
       "inCluster": "集群内",
@@ -1212,7 +1412,49 @@
       "agentRolePlaceholder": "已有 ClusterRole 名称",
       "enabled": "启用",
       "isDefault": "设为默认",
-      "alertManagerUrl": "AlertManager URL"
+      "alertManagerUrl": "AlertManager URL",
+      "createDescription": "登记一个集群，KubeOsprey 即可读取它的资源与工作负载。",
+      "editDescription": "调整连接信息、可观测性端点与运行开关。集群名称是稳定标识，创建后不可修改。",
+      "nameReadonly": "集群创建后标识不可修改。",
+      "typeHint": "External 使用 kubeconfig；In-Cluster 使用本 Pod 的服务账号；Cluster Agent 由目标集群主动向外建立隧道。",
+      "configHint": "粘贴完整 kubeconfig，仅保存在服务端，不会回传到浏览器。",
+      "agentRole": "ClusterRole 名称",
+      "sections": {
+        "basic": "基础信息",
+        "basicHint": "用于侧边栏、API 与 CLI 展示，建议简短且稳定。",
+        "connection": "连接方式",
+        "connectionHint": "KubeOsprey 如何访问该集群的 API Server。",
+        "observability": "可观测性",
+        "observabilityHint": "可选。用于资源页面跳转指标与告警。",
+        "runtime": "运行状态",
+        "agent": "Cluster Agent",
+        "agentHint": "Agent 运行在目标集群内，通过反向隧道回连，无需开放入站端口。"
+      },
+      "steps": {
+        "paste": "提供 kubeconfig",
+        "confirm": "确认并导入"
+      },
+      "importWarning": "以上 context 会分别导入为独立集群；名称取自 context 名，导入后可再修改。",
+      "next": "下一步"
+    },
+    "subtitle": "连接集群、查看健康状态，并在集群之间切换工作区。",
+    "health": {
+      "connected": "已连接",
+      "waiting": "等待 Agent 接入",
+      "disabled": "已停用",
+      "error": "连接异常"
+    },
+    "summary": {
+      "total": "共",
+      "attention": "需关注"
+    },
+    "default": "默认",
+    "enter": "进入",
+    "current": "当前集群",
+    "view": {
+      "label": "视图",
+      "cards": "卡片视图",
+      "table": "表格视图"
     }
   },
   "oauthManagement": {
@@ -1267,6 +1509,19 @@
     "empty": {
       "title": "暂无用户",
       "description": "添加第一个用户开始使用"
+    },
+    "subtitle": "密码用户在本平台认证；OAuth 用户由身份提供商创建，此处只读。",
+    "summary": "{{count}} 个用户",
+    "editDescription": "此处仅修改资料字段。权限请用角色分配，凭据请用重置密码。",
+    "createDescription": "创建本地账号。创建后需分配角色，否则用户可登录但看不到任何资源。",
+    "resetDescription": "旧密码立即失效。",
+    "usernameReadonly": "登录标识不可修改。",
+    "avatarHint": "公开图片地址，留空则显示姓名首字母。",
+    "passwordHint": "请通过可信渠道单独发送，并要求用户首次登录后修改。",
+    "sections": {
+      "account": "账号",
+      "profile": "资料",
+      "credentials": "凭据"
     }
   },
   "initialization": {
@@ -1766,7 +2021,10 @@
     },
     "messages": {
       "approved": "已批准",
-      "rejected": "已拒绝"
+      "rejected": "已拒绝",
+      "batchApproved": "已批准 {{ok}} 个，{{fail}} 个失败",
+      "batchRejected": "已拒绝 {{ok}} 个，{{fail}} 个失败",
+      "batchFailHint": "{{count}} 个计划处理失败——创建者不能审批自己的计划，已被他人处理的计划会跳过。"
     },
     "detail": {
       "title": "变更计划 #{{id}}",
@@ -1779,6 +2037,15 @@
     },
     "badge": {
       "pending": "{{count}} 个变更计划待审批"
+    },
+    "batch": {
+      "selectAll": "全选待审批",
+      "selectRow": "选择计划 #{{id}}",
+      "selected": "已选 {{count}} 个",
+      "approve": "批量批准",
+      "reject": "批量拒绝",
+      "conflict": "{{count}} 个存在目标冲突",
+      "conflictBadge": "目标冲突"
     }
   },
   "topology": {
@@ -2058,5 +2325,68 @@
     "skippedModulesHint": "所选模块的变更不会写入审计日志。",
     "save": "保存策略",
     "saved": "审计策略已保存"
+  },
+  "notificationCenter": {
+    "title": "通知",
+    "open": "通知",
+    "empty": "暂无需要处理的事项。",
+    "viewAll": "查看告警中心"
+  },
+  "clusterManagement.filter": {
+    "searchPlaceholder": "按名称或描述搜索",
+    "searchLabel": "搜索集群",
+    "status": "状态筛选",
+    "all": "全部",
+    "expand": "展开筛选",
+    "collapse": "收起筛选",
+    "connection": "连接方式",
+    "direct": "直连",
+    "noMatch": "没有符合当前筛选条件的集群。",
+    "clear": "清除筛选"
+  },
+  "clusterManagement.dialog": {
+    "detectedContexts": "已识别 context",
+    "parseError": "kubeconfig 解析失败"
+  },
+  "workloadImages": {
+    "title": "镜像版本管理",
+    "description": "跨 Deployment、StatefulSet、DaemonSet 统一查看和调整容器镜像，适合批量升级基础镜像或灰度切换版本。改动逐条提交，每行只影响一个容器。",
+    "searchPlaceholder": "搜索工作负载、名称空间、容器或镜像",
+    "stats": {
+      "workloads": "{{count}} 个工作负载",
+      "containers": "{{count}} 个容器",
+      "pending": "{{count}} 项待变更"
+    },
+    "columns": {
+      "type": "类型",
+      "name": "名称",
+      "namespace": "名称空间",
+      "replicas": "副本数",
+      "container": "容器",
+      "currentImage": "当前镜像",
+      "targetImage": "目标镜像"
+    },
+    "empty": {
+      "loading": "正在加载工作负载…",
+      "title": "当前筛选范围内没有工作负载",
+      "hint": "切换类型、更换名称空间，或清空搜索关键字后再试。"
+    },
+    "submit": {
+      "action": "执行变更（{{count}}）",
+      "running": "正在提交…",
+      "success": "已更新 {{count}} 个容器镜像",
+      "partialFailure": "{{count}} 项更新失败，首条：{{first}}"
+    },
+    "replacement": {
+      "title": "按标签批量替换",
+      "description": "把当前筛选结果中镜像标签为指定值的容器，一次性改成新标签。适合基础镜像整体升级，例如 v1.24.3 升到 v1.25.0。",
+      "fromPlaceholder": "原标签，如 v1.24.3",
+      "toPlaceholder": "新标签，如 v1.25.0",
+      "apply": "填入表格",
+      "clear": "清空草稿",
+      "incomplete": "请同时填写原标签和新标签",
+      "noMatch": "没有镜像使用标签 {{tag}}",
+      "applied": "已为 {{count}} 个容器填入新标签 {{tag}}，确认后点执行变更"
+    }
   }
 }

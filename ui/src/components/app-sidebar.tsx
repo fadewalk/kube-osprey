@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useCallback, useMemo, useState } from 'react'
-import Icon from '@/assets/icon.svg'
+import Icon from '@/assets/logo-mark.png'
 import { useAuth } from '@/contexts/auth-context'
 import { useSidebarConfig } from '@/contexts/sidebar-config-context'
 import { CollapsibleContent } from '@radix-ui/react-collapsible'
@@ -263,7 +263,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <img
                     src={brandLogo}
                     alt={`${brandTitle} Logo`}
-                    className="ml-1 h-8 w-8 object-contain"
+                    className="ml-1 h-9 w-9 object-contain"
                   />
                   <span className="text-base font-semibold">{brandTitle}</span>
                 </Link>
@@ -295,7 +295,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     <img
                       src={brandLogo}
                       alt={`${brandTitle} Logo`}
-                      className="h-8 w-8 object-contain"
+                      className="h-9 w-9 object-contain"
                     />
                     <div className="flex flex-col">
                       <span className="text-base font-semibold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">

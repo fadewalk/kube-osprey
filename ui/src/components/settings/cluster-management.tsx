@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   IconCopy,
-  IconEdit,
+  IconLayoutGrid,
+  IconList,
   IconPlus,
   IconServer,
-  IconTrash,
   IconUpload,
 } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { Cluster } from '@/types/api'
 import {
   ClusterCreateRequest,
+  ClusterOverviewSummary,
   ClusterUpdateRequest,
   createCluster,
   deleteCluster,
@@ -23,6 +24,7 @@ import {
   rotateClusterAgentToken,
   updateCluster,
   useClusterList,
+  useClusterOverview,
 } from '@/lib/api'
 import { useCluster } from '@/hooks/use-cluster'
 import { Badge } from '@/components/ui/badge'
@@ -41,21 +43,32 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { Action, ActionTable } from '@/components/action-table'
 import { DeleteConfirmationDialog } from '@/components/delete-confirmation-dialog'
 
-import { Action, ActionTable } from '../action-table'
+import { ClusterCard } from './cluster-card'
 import { ClusterDialog } from './cluster-dialog'
 import { ClusterImportDialog } from './cluster-import-dialog'
+import { ClusterStatus } from './cluster-status'
+
+const VIEW_STORAGE_KEY = 'kube-osprey:cluster-view'
+type ClusterView = 'cards' | 'table'
+
+function readStoredView(): ClusterView {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === 'table'
+      ? 'table'
+      : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
 
 export function ClusterManagement() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const { refreshClusters } = useCluster()
+  const { currentCluster, setCurrentCluster, isSwitching, refreshClusters } =
+    useCluster()
 
   const {
     data: clusters = [],
@@ -65,6 +78,25 @@ export function ClusterManagement() {
     refetchInterval: 5000,
   })
 
+  // Scale numbers come from the backend aggregation; they lag slightly behind
+  // the 5s cluster status poll on purpose.
+  const { data: overview } = useClusterOverview()
+  const overviewByName = useMemo(() => {
+    const map = new Map<string, ClusterOverviewSummary>()
+    for (const summary of overview || []) map.set(summary.name, summary)
+    return map
+  }, [overview])
+
+  const changeView = (next: ClusterView) => {
+    setView(next)
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, next)
+    } catch {
+      // Storage can be unavailable (private mode); the toggle still works.
+    }
+  }
+
+  const [view, setView] = useState<ClusterView>(readStoredView)
   const [showClusterDialog, setShowClusterDialog] = useState(false)
   const [showImportDialog, setShowImportDialog] = useState(false)
   const [editingCluster, setEditingCluster] = useState<Cluster | null>(null)
@@ -81,149 +113,13 @@ export function ClusterManagement() {
     'command' | 'yaml' | null
   >(null)
   const clusterAgentYamlRequestID = useRef(0)
-
-  const getClusterTypeBadge = useCallback(
-    (cluster: Cluster) => {
-      if (cluster.clusterAgent) {
-        const badge = (
-          <Badge
-            variant="outline"
-            className="bg-violet-50 text-violet-700 border-violet-200"
-          >
-            {t('clusterManagement.type.clusterAgent', 'Cluster Agent')}
-          </Badge>
-        )
-        if (!cluster.clusterAgentVersion) return badge
-        return (
-          <Tooltip>
-            <TooltipTrigger asChild>{badge}</TooltipTrigger>
-            <TooltipContent>
-              {t('clusterManagement.clusterAgent.version', {
-                defaultValue: 'Version: {{version}}',
-                version: cluster.clusterAgentVersion,
-              })}
-            </TooltipContent>
-          </Tooltip>
-        )
-      }
-      if (cluster.inCluster) {
-        return (
-          <Badge
-            variant="outline"
-            className="bg-blue-50 text-blue-700 border-blue-200"
-          >
-            {t('clusterManagement.type.inCluster', 'In-Cluster')}
-          </Badge>
-        )
-      }
-      return (
-        <Badge
-          variant="outline"
-          className="bg-gray-50 text-gray-700 border-gray-200"
-        >
-          {t('clusterManagement.type.external', 'External')}
-        </Badge>
-      )
-    },
-    [t]
-  )
-
-  const getStatusBadge = useCallback(
-    (cluster: Cluster) => {
-      if (!cluster.enabled) {
-        return (
-          <Badge variant="secondary">{t('status.disabled', 'Disabled')}</Badge>
-        )
-      }
-      if (cluster.clusterAgent && !cluster.connected) {
-        return (
-          <Badge variant="outline">
-            {t('clusterManagement.status.waiting', 'Waiting for Cluster Agent')}
-          </Badge>
-        )
-      }
-      if (cluster.clusterAgent) {
-        return (
-          <Badge variant="default">
-            {t('clusterManagement.status.connected', 'Connected')}
-          </Badge>
-        )
-      }
-      return <Badge variant="default">{t('status.enabled', 'Enabled')}</Badge>
-    },
-    [t]
-  )
-
-  const columns = useMemo<ColumnDef<Cluster>[]>(
-    () => [
-      {
-        id: 'name',
-        header: t('common.fields.name', 'Name'),
-        cell: ({ row: { original: cluster } }) => (
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-medium">{cluster.name}</span>
-              {cluster.isDefault && <Badge variant="secondary">Default</Badge>}
-            </div>
-            {cluster.description && (
-              <div className="text-sm text-muted-foreground">
-                {cluster.description}
-              </div>
-            )}
-          </div>
-        ),
-      },
-      {
-        id: 'version',
-        header: t('common.fields.version', 'Version'),
-        cell: ({ row: { original: cluster } }) => {
-          if (cluster.clusterAgent && !cluster.connected) {
-            return <span className="text-muted-foreground">-</span>
-          }
-          if (cluster.error) {
-            return (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Badge variant="destructive">Error</Badge>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p className="max-w-xs break-all">{cluster.error}</p>
-                </TooltipContent>
-              </Tooltip>
-            )
-          }
-          return (
-            <Badge variant="secondary" className="font-mono">
-              {cluster.version || '-'}
-            </Badge>
-          )
-        },
-      },
-      {
-        id: 'type',
-        header: t('common.fields.type', 'Type'),
-        cell: ({ row: { original: cluster } }) => getClusterTypeBadge(cluster),
-      },
-      {
-        id: 'status',
-        header: t('common.fields.status', 'Status'),
-        cell: ({ row: { original: cluster } }) => (
-          <div className="flex items-center gap-3">
-            {getStatusBadge(cluster)}
-          </div>
-        ),
-      },
-      {
-        id: 'Prometheus',
-        header: t('common.fields.prometheus', 'Prometheus'),
-        cell: ({ row: { original: cluster } }) => (
-          <div className="text-sm text-muted-foreground">
-            {cluster.prometheusURL ? 'Yes' : 'No'}
-          </div>
-        ),
-      },
-    ],
-    [getClusterTypeBadge, getStatusBadge, t]
+  const [query, setQuery] = useState('')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'healthy' | 'attention' | 'disabled'
+  >('all')
+  const [agentFilter, setAgentFilter] = useState<'all' | 'agent' | 'direct'>(
+    'all'
   )
 
   const rotateMutation = useMutation({
@@ -264,56 +160,6 @@ export function ClusterManagement() {
       )
     },
   })
-
-  const actions = useMemo<Action<Cluster>[]>(
-    () => [
-      {
-        label: (
-          <>
-            <IconEdit className="h-4 w-4" />
-            {t('common.actions.edit', 'Edit')}
-          </>
-        ),
-        onClick: (cluster) => {
-          setEditingCluster(cluster)
-          setShowClusterDialog(true)
-        },
-      },
-      {
-        label: (
-          <>{t('clusterManagement.actions.rotateToken', 'Rotate Token')}</>
-        ),
-        shouldDisable: (cluster) => !cluster.clusterAgent,
-        onClick: (cluster) => {
-          rotateMutation.mutate(cluster.id)
-        },
-      },
-      {
-        label: (
-          <div className="inline-flex items-center gap-2 text-destructive">
-            {t('clusterManagement.actions.revokeToken', 'Revoke Token')}
-          </div>
-        ),
-        shouldDisable: (cluster) => !cluster.clusterAgent,
-        onClick: (cluster) => {
-          revokeMutation.mutate(cluster.id)
-        },
-      },
-      {
-        label: (
-          <div className="inline-flex items-center gap-2 text-destructive">
-            <IconTrash className="h-4 w-4" />
-            {t('common.actions.delete', 'Delete')}
-          </div>
-        ),
-        shouldDisable: (cluster) => cluster.isDefault,
-        onClick: (cluster) => {
-          setDeletingCluster(cluster)
-        },
-      },
-    ],
-    [t, rotateMutation, revokeMutation]
-  )
 
   const presentAgentToken = useCallback(
     async (result: {
@@ -480,6 +326,125 @@ export function ClusterManagement() {
     deleteMutation.mutate(deletingCluster.id)
   }
 
+  const typeLabel = useCallback(
+    (cluster: Cluster) =>
+      cluster.clusterAgent
+        ? t('clusterManagement.type.clusterAgent', 'Cluster Agent')
+        : cluster.inCluster
+          ? t('clusterManagement.type.inCluster', 'In-Cluster')
+          : t('clusterManagement.type.external', 'External'),
+    [t]
+  )
+
+  const tableColumns = useMemo<ColumnDef<Cluster>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        meta: { sortable: true },
+        header: t('common.fields.name', 'Name'),
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{row.original.name}</span>
+            {row.original.isDefault && (
+              <Badge variant="secondary" className="text-xs">
+                {t('clusterManagement.default', 'Default')}
+              </Badge>
+            )}
+          </div>
+        ),
+      },
+      {
+        id: 'status',
+        header: t('common.fields.status', 'Status'),
+        cell: ({ row }) => <ClusterStatus cluster={row.original} />,
+      },
+      {
+        id: 'type',
+        header: t('clusterManagement.dialog.type', 'Type'),
+        cell: ({ row }) => (
+          <span className="text-muted-foreground text-sm">
+            {typeLabel(row.original)}
+          </span>
+        ),
+      },
+      {
+        id: 'scale',
+        header: t('clusterManagement.table.scale', 'Nodes / Pods'),
+        cell: ({ row }) => {
+          const summary = overviewByName.get(row.original.name)
+          return (
+            <span className="font-mono text-xs tabular-nums">
+              {summary
+                ? `${summary.readyNodes}/${summary.totalNodes} · ${summary.runningPods}/${summary.totalPods}`
+                : '—'}
+            </span>
+          )
+        },
+      },
+      {
+        id: 'resources',
+        header: t('clusterManagement.table.resources', 'Namespaces / Services'),
+        cell: ({ row }) => {
+          const summary = overviewByName.get(row.original.name)
+          return (
+            <span className="font-mono text-xs tabular-nums">
+              {summary
+                ? `${summary.totalNamespaces} · ${summary.totalServices}`
+                : '—'}
+            </span>
+          )
+        },
+      },
+      {
+        accessorKey: 'version',
+        meta: { sortable: true },
+        header: t('common.fields.version', 'Version'),
+        cell: ({ row }) => (
+          <span className="text-muted-foreground font-mono text-xs">
+            {row.original.version || '-'}
+          </span>
+        ),
+      },
+    ],
+    [overviewByName, t, typeLabel]
+  )
+
+  const rowActions = useMemo<Action<Cluster>[]>(
+    () => [
+      {
+        label: t('clusterManagement.enter', 'Open'),
+        onClick: (cluster) => {
+          void setCurrentCluster(cluster.name)
+        },
+        shouldDisable: (cluster) => !cluster.enabled,
+      },
+      {
+        label: t('common.actions.edit', 'Edit'),
+        onClick: (cluster) => {
+          setEditingCluster(cluster)
+          setShowClusterDialog(true)
+        },
+      },
+      {
+        label: t('clusterManagement.actions.rotateToken', 'Rotate Token'),
+        onClick: (cluster) => rotateMutation.mutate(cluster.id),
+        shouldDisable: (cluster) => !cluster.clusterAgent,
+      },
+      {
+        label: t('clusterManagement.actions.revokeToken', 'Revoke Token'),
+        onClick: (cluster) => revokeMutation.mutate(cluster.id),
+        shouldDisable: (cluster) => !cluster.clusterAgent,
+      },
+      {
+        label: t('common.actions.delete', 'Delete'),
+        onClick: (cluster) => setDeletingCluster(cluster),
+      },
+    ],
+    // Mutations are stable for the component lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rotateMutation.mutate, revokeMutation.mutate, setCurrentCluster, t]
+  )
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
@@ -500,6 +465,44 @@ export function ClusterManagement() {
     )
   }
 
+  const connectedCount = clusters.filter(
+    (cluster) =>
+      cluster.enabled &&
+      !cluster.error &&
+      (!cluster.clusterAgent || cluster.connected)
+  ).length
+  const needsAttentionCount = clusters.filter(
+    (cluster) =>
+      cluster.enabled &&
+      (cluster.error || (cluster.clusterAgent && !cluster.connected))
+  ).length
+  const disabledCount = clusters.filter((cluster) => !cluster.enabled).length
+
+  const isHealthy = (cluster: Cluster) =>
+    cluster.enabled &&
+    !cluster.error &&
+    (!cluster.clusterAgent || cluster.connected)
+  const visibleClusters = clusters.filter((cluster) => {
+    const normalizedQuery = query.trim().toLowerCase()
+    if (
+      normalizedQuery &&
+      !`${cluster.name} ${cluster.description ?? ''}`
+        .toLowerCase()
+        .includes(normalizedQuery)
+    ) {
+      return false
+    }
+    if (statusFilter === 'healthy' && !isHealthy(cluster)) return false
+    if (statusFilter === 'attention' && !(cluster.enabled && !isHealthy(cluster)))
+      return false
+    if (statusFilter === 'disabled' && cluster.enabled) return false
+    if (agentFilter === 'agent' && !cluster.clusterAgent) return false
+    if (agentFilter === 'direct' && cluster.clusterAgent) return false
+    return true
+  })
+  const hasActiveFilters =
+    query.trim() !== '' || statusFilter !== 'all' || agentFilter !== 'all'
+
   return (
     <div className="space-y-6">
       <Card>
@@ -510,8 +513,42 @@ export function ClusterManagement() {
                 <IconServer className="h-5 w-5" />
                 {t('clusterManagement.title', 'Cluster Management')}
               </CardTitle>
+              <p className="text-muted-foreground mt-1 text-sm">
+                {t(
+                  'clusterManagement.subtitle',
+                  'Connect clusters, check their health, and switch the workspace between them.'
+                )}
+              </p>
             </div>
             <div className="flex items-center gap-2">
+              <div
+                className="bg-muted/40 flex items-center rounded-md border p-0.5"
+                role="group"
+                aria-label={t('clusterManagement.view.label', 'View')}
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={view === 'cards' ? 'secondary' : 'ghost'}
+                  className="h-7 px-2"
+                  aria-pressed={view === 'cards'}
+                  title={t('clusterManagement.view.cards', 'Card view')}
+                  onClick={() => changeView('cards')}
+                >
+                  <IconLayoutGrid className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={view === 'table' ? 'secondary' : 'ghost'}
+                  className="h-7 px-2"
+                  aria-pressed={view === 'table'}
+                  title={t('clusterManagement.view.table', 'Table view')}
+                  onClick={() => changeView('table')}
+                >
+                  <IconList className="size-4" />
+                </Button>
+              </div>
               <Button
                 variant="outline"
                 onClick={() => {
@@ -536,20 +573,202 @@ export function ClusterManagement() {
             </div>
           </div>
         </CardHeader>
-        <CardContent>
-          <ActionTable data={clusters} columns={columns} actions={actions} />
-          {clusters.length === 0 && (
-            <div className="text-center py-8 text-muted-foreground">
-              <IconServer className="h-12 w-12 mx-auto mb-4 opacity-50" />
+        <CardContent className="space-y-5">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <span className="text-muted-foreground">
+              {t('clusterManagement.summary.total', 'Total')}{' '}
+              <span className="text-foreground font-medium tabular-nums">
+                {clusters.length}
+              </span>
+            </span>
+            <span className="text-muted-foreground">
+              {t('clusterManagement.health.connected', 'Connected')}{' '}
+              <span className="text-foreground font-medium tabular-nums">
+                {connectedCount}
+              </span>
+            </span>
+            <span className="text-muted-foreground">
+              {t('clusterManagement.summary.attention', 'Needs attention')}{' '}
+              <span
+                className={`font-medium tabular-nums ${
+                  needsAttentionCount > 0 ? 'text-amber-600' : ''
+                }`}
+              >
+                {needsAttentionCount}
+              </span>
+            </span>
+            {disabledCount > 0 && (
+              <span className="text-muted-foreground">
+                {t('clusterManagement.health.disabled', 'Disabled')}{' '}
+                <span className="text-foreground font-medium tabular-nums">
+                  {disabledCount}
+                </span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t(
+                'clusterManagement.filter.searchPlaceholder',
+                'Search by name or description'
+              )}
+              className="h-8 w-full sm:w-64"
+              aria-label={t(
+                'clusterManagement.filter.searchLabel',
+                'Search clusters'
+              )}
+            />
+            <div
+              className="bg-muted/40 flex items-center rounded-md border p-0.5"
+              role="group"
+              aria-label={t('clusterManagement.filter.status', 'Status filter')}
+            >
+              {(
+                [
+                  ['all', t('clusterManagement.filter.all', 'All')],
+                  ['healthy', t('clusterManagement.health.connected', 'Healthy')],
+                  [
+                    'attention',
+                    t('clusterManagement.summary.attention', 'Needs attention'),
+                  ],
+                  ['disabled', t('clusterManagement.health.disabled', 'Disabled')],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === value ? 'secondary' : 'ghost'}
+                  className="h-7 px-2 text-xs"
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2 text-xs"
+              aria-expanded={advancedOpen}
+              onClick={() => setAdvancedOpen((prev) => !prev)}
+            >
+              {advancedOpen
+                ? t('clusterManagement.filter.collapse', 'Hide filters')
+                : t('clusterManagement.filter.expand', 'More filters')}
+            </Button>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 px-2 text-xs"
+                onClick={() => {
+                  setQuery('')
+                  setStatusFilter('all')
+                  setAgentFilter('all')
+                }}
+              >
+                {t('common.actions.reset', 'Reset')}
+              </Button>
+            )}
+          </div>
+
+          {advancedOpen && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">
+                {t('clusterManagement.filter.connection', 'Connection')}
+              </span>
+              {(
+                [
+                  ['all', t('clusterManagement.filter.all', 'All')],
+                  ['agent', t('clusterManagement.type.agent', 'Cluster Agent')],
+                  ['direct', t('clusterManagement.filter.direct', 'Direct')],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={agentFilter === value ? 'secondary' : 'ghost'}
+                  className="h-7 px-2 text-xs"
+                  aria-pressed={agentFilter === value}
+                  onClick={() => setAgentFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {clusters.length === 0 ? (
+            <div className="text-muted-foreground py-12 text-center">
+              <IconServer className="mx-auto mb-4 h-12 w-12 opacity-50" />
               <p>
                 {t('clusterManagement.empty.title', 'No clusters configured')}
               </p>
-              <p className="text-sm mt-1">
+              <p className="mt-1 text-sm">
                 {t(
                   'clusterManagement.empty.description',
                   'Add your first cluster to get started'
                 )}
               </p>
+            </div>
+          ) : visibleClusters.length === 0 ? (
+            <div className="text-muted-foreground py-10 text-center text-sm">
+              <p>
+                {t(
+                  'clusterManagement.filter.noMatch',
+                  'No clusters match the current filters.'
+                )}
+              </p>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={() => {
+                  setQuery('')
+                  setStatusFilter('all')
+                  setAgentFilter('all')
+                }}
+              >
+                {t('clusterManagement.filter.clear', 'Clear filters')}
+              </Button>
+            </div>
+          ) : view === 'table' ? (
+            <div className="overflow-hidden rounded-lg border">
+              <ActionTable
+                data={visibleClusters}
+                columns={tableColumns}
+                actions={rowActions}
+              />
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+              {visibleClusters.map((cluster) => (
+                <ClusterCard
+                  key={cluster.id}
+                  cluster={cluster}
+                  summary={overviewByName.get(cluster.name)}
+                  isCurrent={currentCluster === cluster.name}
+                  isSwitching={isSwitching ?? false}
+                  onEnter={(target) => {
+                    void setCurrentCluster(target.name)
+                  }}
+                  onEdit={(target) => {
+                    setEditingCluster(target)
+                    setShowClusterDialog(true)
+                  }}
+                  onRotateToken={(target) => rotateMutation.mutate(target.id)}
+                  onRevokeToken={(target) => revokeMutation.mutate(target.id)}
+                  onDelete={(target) => setDeletingCluster(target)}
+                />
+              ))}
             </div>
           )}
         </CardContent>

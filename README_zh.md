@@ -2,7 +2,7 @@
 
 [English](./README.md) · **简体中文**
 
-<img src="./docs/assets/logo.svg" alt="KubeOsprey Logo" width="220">
+<img src="./assets/logo.png" alt="KubeOsprey Logo" width="120">
 
 # KubeOsprey
 
@@ -16,10 +16,10 @@ KubeOsprey 是一个单二进制 Kubernetes 工作空间，面向多集群运维
 
 </div>
 
-<img width="1586" height="1167" alt="image" src="https://github.com/user-attachments/assets/a88a63b7-5b71-444d-8d98-66f147a68ef7" />
+<img width="1600" alt="KubeOsprey 概览" src="./assets/screenshot-overview.png" />
 
 > [!NOTE]
-> KubeOsprey 是 [Kite](https://github.com/kite-org/kite)（Apache-2.0）的独立维护 fork：已与上游分叉，独立发展、不向上游回传改动。KubeOsprey 是独立的社区项目，与 Kubernetes 项目及 CNCF 无隶属或背书关系。
+> KubeOsprey 是 [Kite](https://github.com/kite-org/kite)（Apache-2.0）的独立维护 fork：已与上游分叉，独立发展、不向上游回传改动。KubeOsprey 是独立的社区项目，与 Kubernetes 项目及 CNCF 无隶属或背书关系。归属与修改说明见 [NOTICE](NOTICE)。
 
 ## 为什么选择 KubeOsprey
 
@@ -43,7 +43,7 @@ KubeOsprey 是一个单二进制 Kubernetes 工作空间，面向多集群运维
 
 - 使用内置 AI 助手检查资源、日志和 Prometheus 指标。
 - 写操作执行前需要用户确认，且 AI 助手遵循当前用户的 RBAC 权限。
-- Claude Code、Cursor 等 MCP 客户端可接入内置 [MCP 服务器](https://fadewalk.github.io/kube-osprey/zh/guide/mcp-server)；Agent 的写操作会以[变更计划](https://fadewalk.github.io/kube-osprey/zh/guide/change-plans)形式挂起，经人工批准后才会执行。
+- Claude Code、Cursor 等 MCP 客户端可接入内置 [MCP 服务器](https://fadewalk.github.io/kube-osprey/guide/mcp-server)；Agent 的写操作会以[变更计划](https://fadewalk.github.io/kube-osprey/guide/change-plans)形式挂起，经人工批准后才会执行。
 
 ## 快速开始
 
@@ -81,20 +81,21 @@ docker run -d --name kube-osprey \
 ```
 
 > [!IMPORTANT]
-> Chart 默认值仅适合快速体验。用于生产环境前，请启用持久化存储或配置外部数据库、显式固定 `encryptKey` 而不要依赖自动生成的值，并检查 Chart 创建的集群级 RBAC 权限。KubeOsprey 会拒绝使用上游默认加密密钥或短于 32 个字符的密钥启动。详见上游[安装指南](https://fadewalk.github.io/kube-osprey/zh/guide/installation)和 [Chart Values](https://fadewalk.github.io/kube-osprey/zh/config/chart-values)。
+> Chart 默认值仅适合快速体验。用于生产环境前，请启用持久化存储或配置外部数据库、显式固定 `encryptKey` 而不要依赖自动生成的值，并检查 Chart 创建的集群级 RBAC 权限。KubeOsprey 会拒绝使用上游默认加密密钥或短于 32 个字符的密钥启动。详见[安装指南](https://fadewalk.github.io/kube-osprey/guide/installation)和 [Chart Values](https://fadewalk.github.io/kube-osprey/config/chart-values)。
 
 ## 文档
 
-| 主题             | 上游指南                                                                                                                        |
+| 主题             | 指南                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 安装与访问       | [安装指南](https://fadewalk.github.io/kube-osprey/zh/guide/installation)                                                                            |
-| 用户、认证和权限 | [用户管理](https://fadewalk.github.io/kube-osprey/zh/config/user-management) · [RBAC](https://fadewalk.github.io/kube-osprey/zh/config/rbac-config)                     |
-| 监控             | [Prometheus 配置](https://fadewalk.github.io/kube-osprey/zh/config/prometheus-setup) · [告警中心](https://fadewalk.github.io/kube-osprey/zh/guide/alert-center) · [健康诊断](https://fadewalk.github.io/kube-osprey/zh/guide/health-diagnostics)                                  |
-| 运维             | [Helm 管理](https://fadewalk.github.io/kube-osprey/zh/guide/helm-management) · [Kite Cluster Agent](https://fadewalk.github.io/kube-osprey/zh/guide/cluster-agent) · [批量运维](https://fadewalk.github.io/kube-osprey/zh/guide/batch-operations)                             |
-| 变更管理         | [变更计划](https://fadewalk.github.io/kube-osprey/zh/guide/change-plans) · [通知渠道](https://fadewalk.github.io/kube-osprey/zh/config/notification-channels)                                                                                            |
-| 规模与搜索       | [资源同步](https://fadewalk.github.io/kube-osprey/zh/guide/resource-sync) · [全局搜索](https://fadewalk.github.io/kube-osprey/zh/guide/global-search)                                                                                                                   |
-| AI               | [AI 助手](https://fadewalk.github.io/kube-osprey/zh/guide/ai-assistant) · [MCP 服务器](https://fadewalk.github.io/kube-osprey/zh/guide/mcp-server)                                                                             |
-| API              | [API 文档](https://fadewalk.github.io/kube-osprey/zh/api/authentication)                                                                            |
+| 快速上手         | [安装指南](https://fadewalk.github.io/kube-osprey/guide/installation) · [快速上手](https://fadewalk.github.io/kube-osprey/guide/quickstart) |
+| 与 Kite 的区别    | [差异说明](https://fadewalk.github.io/kube-osprey/guide/differences) |
+| 用户、认证和权限 | [用户管理](https://fadewalk.github.io/kube-osprey/config/user-management) · [RBAC](https://fadewalk.github.io/kube-osprey/config/rbac-config)                     |
+| 监控             | [Prometheus 配置](https://fadewalk.github.io/kube-osprey/config/prometheus-setup) · [告警中心](https://fadewalk.github.io/kube-osprey/guide/alert-center) · [健康诊断](https://fadewalk.github.io/kube-osprey/guide/health-diagnostics)                                  |
+| 运维             | [Helm 管理](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [批量运维](https://fadewalk.github.io/kube-osprey/guide/batch-operations)                             |
+| 变更管理         | [变更计划](https://fadewalk.github.io/kube-osprey/guide/change-plans) · [通知渠道](https://fadewalk.github.io/kube-osprey/config/notification-channels)                                                                                            |
+| 规模与搜索       | [资源同步](https://fadewalk.github.io/kube-osprey/guide/resource-sync) · [全局搜索](https://fadewalk.github.io/kube-osprey/guide/global-search)                                                                                                                   |
+| AI               | [AI 助手](https://fadewalk.github.io/kube-osprey/guide/ai-assistant) · [MCP 服务器](https://fadewalk.github.io/kube-osprey/guide/mcp-server)                                                                             |
+| API              | [API 文档](https://fadewalk.github.io/kube-osprey/api/authentication)                                                                            |
 
 ## 许可证
 

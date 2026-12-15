@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   IconArrowBackUp,
   IconCircleCheck,
@@ -24,6 +24,7 @@ import { MonacoDiffEditor } from '@/lib/monaco-loader'
 import { translateError } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Collapsible,
   CollapsibleContent,
@@ -105,6 +106,52 @@ function StatusBadge({ status }: { status: string }) {
       {status}
     </Badge>
   )
+}
+
+// Step targets are only fully derivable from argsJson (Namespace/Resource
+// columns stay empty until apply), so parse the mutation arguments: k8s tools
+// carry kind/name/namespace, the helm tool carries namespace/release.
+function stepTargetKeys(plan: ChangePlan): string[] {
+  const keys: string[] = []
+  for (const step of plan.steps ?? []) {
+    let target = ''
+    try {
+      const args = JSON.parse(step.argsJson || '{}')
+      const kind = typeof args.kind === 'string' ? args.kind : ''
+      const name = typeof args.name === 'string' ? args.name : ''
+      const release = typeof args.release === 'string' ? args.release : ''
+      const ns = typeof args.namespace === 'string' ? args.namespace : ''
+      if (name) target = `${kind}/${name}`
+      else if (release) target = `helm/${release}`
+      if (target) keys.push(`${step.cluster}|${ns}|${target}`)
+    } catch {
+      // Unparseable args: skip this step for conflict purposes.
+    }
+  }
+  return keys
+}
+
+function detectConflicts(plans: ChangePlan[]): Set<number> {
+  const owner = new Map<string, number[]>()
+  const ids = plans
+    .filter((p) => p.status === 'PENDING')
+    .map((p) => ({ id: p.id, keys: stepTargetKeys(p) }))
+    .filter((p) => p.keys.length > 0)
+  for (const { id, keys } of ids) {
+    for (const key of keys) {
+      const list = owner.get(key)
+      if (list) {
+        if (list[list.length - 1] !== id) list.push(id)
+      } else {
+        owner.set(key, [id])
+      }
+    }
+  }
+  const conflicting = new Set<number>()
+  for (const list of owner.values()) {
+    if (list.length > 1) list.forEach((id) => conflicting.add(id))
+  }
+  return conflicting
 }
 
 function StepDiff({ step, theme }: { step: ChangePlanStep; theme: string }) {
@@ -334,8 +381,11 @@ function PlanDetail({
 
 export function ChangePlansPage() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const [statusFilter, setStatusFilter] = useState<string>('PENDING')
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['change-plans', 'list', statusFilter],
@@ -346,8 +396,72 @@ export function ChangePlansPage() {
 
   const plans = useMemo(() => data?.plans ?? [], [data])
   const canApprove = data?.canApprove ?? false
+  const conflicting = useMemo(() => detectConflicts(plans), [plans])
 
-  const pendingCount = plans.filter((p) => p.status === 'PENDING').length
+  const pendingPlans = useMemo(
+    () => plans.filter((p) => p.status === 'PENDING'),
+    [plans]
+  )
+  const pendingCount = pendingPlans.length
+  // Selection only makes sense for approvers on pending plans.
+  const selectable = useMemo(
+    () => (canApprove ? pendingPlans : []),
+    [canApprove, pendingPlans]
+  )
+
+  // Prune stale ids when the list refreshes (approved elsewhere, expired).
+  useEffect(() => {
+    const valid = new Set(selectable.map((p) => p.id))
+    const stale = [...selected].filter((id) => !valid.has(id))
+    if (stale.length > 0) {
+      setSelected((current) => {
+        const next = new Set(current)
+        stale.forEach((id) => next.delete(id))
+        return next
+      })
+    }
+  }, [selectable, selected])
+
+  const allSelected =
+    selectable.length > 0 && selectable.every((p) => selected.has(p.id))
+  const selectedConflicting = [...selected].filter((id) =>
+    conflicting.has(id)
+  ).length
+
+  const toggleSelect = (id: number) => {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const bulkReview = useMutation({
+    mutationFn: async (action: 'approve' | 'reject') => {
+      const ids = [...selected]
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          action === 'approve' ? approveChangePlan(id) : rejectChangePlan(id)
+        )
+      )
+      const ok = results.filter((r) => r.status === 'fulfilled').length
+      return { ok, fail: results.length - ok }
+    },
+    onSuccess: ({ ok, fail }, action) => {
+      const key = action === 'approve' ? 'batchApproved' : 'batchRejected'
+      toast.success(t(`changePlans.messages.${key}`, { ok, fail }))
+      if (fail > 0) {
+        toast.error(t('changePlans.messages.batchFailHint', { count: fail }))
+      }
+      setSelected(new Set())
+      queryClient.invalidateQueries({ queryKey: ['change-plans'] })
+    },
+    onError: (error) => {
+      toast.error(translateError(error, t))
+    },
+    onSettled: () => setBulkBusy(false),
+  })
 
   return (
     <div className="space-y-4 p-4">
@@ -382,10 +496,70 @@ export function ChangePlansPage() {
         </div>
       </div>
 
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 p-3">
+          <span className="text-sm font-medium">
+            {t('changePlans.batch.selected', { count: selected.size })}
+          </span>
+          {selectedConflicting > 0 && (
+            <Badge
+              variant="outline"
+              className="bg-orange-500/15 text-orange-600 dark:text-orange-400"
+            >
+              {t('changePlans.batch.conflict', { count: selectedConflicting })}
+            </Badge>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={() => bulkReview.mutate('approve')}
+              disabled={bulkBusy}
+              className="gap-1"
+            >
+              <IconCircleCheck className="size-4" />
+              {t('changePlans.batch.approve')}
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => bulkReview.mutate('reject')}
+              disabled={bulkBusy}
+              className="gap-1"
+            >
+              <IconCircleX className="size-4" />
+              {t('changePlans.batch.reject')}
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-lg border">
         <Table>
           <TableHeader>
             <TableRow>
+              {canApprove && (
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={
+                      selectable.length > 0
+                        ? allSelected
+                          ? true
+                          : selected.size > 0
+                            ? 'indeterminate'
+                            : false
+                        : false
+                    }
+                    onCheckedChange={(checked) => {
+                      setSelected(
+                        checked
+                          ? new Set(selectable.map((p) => p.id))
+                          : new Set()
+                      )
+                    }}
+                    aria-label={t('changePlans.batch.selectAll')}
+                  />
+                </TableHead>
+              )}
               <TableHead>{t('changePlans.table.plan')}</TableHead>
               <TableHead>{t('changePlans.table.creator')}</TableHead>
               <TableHead>{t('changePlans.table.danger')}</TableHead>
@@ -398,7 +572,7 @@ export function ChangePlansPage() {
             {isLoading && (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={canApprove ? 7 : 6}
                   className="text-center text-muted-foreground"
                 >
                   Loading...
@@ -408,7 +582,7 @@ export function ChangePlansPage() {
             {!isLoading && plans.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={canApprove ? 7 : 6}
                   className="text-center text-muted-foreground"
                 >
                   <div className="flex flex-col items-center gap-2 py-6">
@@ -418,35 +592,62 @@ export function ChangePlansPage() {
                 </TableCell>
               </TableRow>
             )}
-            {plans.map((plan: ChangePlan) => (
-              <TableRow
-                key={plan.id}
-                className="cursor-pointer"
-                onClick={() => setSelectedId(plan.id)}
-              >
-                <TableCell className="max-w-72">
-                  <div className="truncate font-medium">
-                    {plan.description || `#${plan.id}`}
-                  </div>
-                  {plan.clientName && (
-                    <div className="text-xs text-muted-foreground">
-                      {plan.clientName}
-                    </div>
+            {plans.map((plan: ChangePlan) => {
+              const selectableRow = canApprove && plan.status === 'PENDING'
+              const isConflicting = conflicting.has(plan.id)
+              return (
+                <TableRow
+                  key={plan.id}
+                  className="cursor-pointer"
+                  onClick={() => setSelectedId(plan.id)}
+                >
+                  {canApprove && (
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      {selectableRow && (
+                        <Checkbox
+                          checked={selected.has(plan.id)}
+                          onCheckedChange={() => toggleSelect(plan.id)}
+                          aria-label={t('changePlans.batch.selectRow', {
+                            id: plan.id,
+                          })}
+                        />
+                      )}
+                    </TableCell>
                   )}
-                </TableCell>
-                <TableCell>{plan.username}</TableCell>
-                <TableCell>
-                  <DangerBadge level={plan.dangerLevel} />
-                </TableCell>
-                <TableCell>{plan.steps?.length ?? 0}</TableCell>
-                <TableCell>
-                  <StatusBadge status={plan.status} />
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {new Date(plan.updatedAt).toLocaleString()}
-                </TableCell>
-              </TableRow>
-            ))}
+                  <TableCell className="max-w-72">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-medium">
+                        {plan.description || `#${plan.id}`}
+                      </span>
+                      {isConflicting && (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 border-orange-500/40 bg-orange-500/15 text-orange-600 dark:text-orange-400"
+                        >
+                          {t('changePlans.batch.conflictBadge')}
+                        </Badge>
+                      )}
+                    </div>
+                    {plan.clientName && (
+                      <div className="text-xs text-muted-foreground">
+                        {plan.clientName}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>{plan.username}</TableCell>
+                  <TableCell>
+                    <DangerBadge level={plan.dangerLevel} />
+                  </TableCell>
+                  <TableCell>{plan.steps?.length ?? 0}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={plan.status} />
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {new Date(plan.updatedAt).toLocaleString()}
+                  </TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </Table>
       </div>

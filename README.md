@@ -2,7 +2,7 @@
 
 **English** · [简体中文](./README_zh.md)
 
-<img src="./docs/assets/logo.svg" alt="KubeOsprey logo" width="220">
+<img src="./assets/logo.png" alt="KubeOsprey logo" width="120">
 
 # KubeOsprey
 
@@ -16,10 +16,10 @@ KubeOsprey is a single-binary Kubernetes workspace for multi-cluster operations,
 
 </div>
 
-<img width="1586" height="1167" alt="image" src="https://github.com/user-attachments/assets/5710204d-5d34-44af-85dc-3b436e205c12" />
+<img width="1600" alt="KubeOsprey overview" src="./assets/screenshot-overview.png" />
 
 > [!NOTE]
-> KubeOsprey is an independently maintained fork of [Kite](https://github.com/kite-org/kite) (Apache-2.0). It has diverged from upstream and is developed separately; changes are not contributed back. KubeOsprey is an independent community project and is not affiliated with or endorsed by the Kubernetes project or the CNCF.
+> KubeOsprey is an independently maintained fork of [Kite](https://github.com/kite-org/kite) (Apache-2.0). It has diverged from upstream and is developed separately; changes are not contributed back. KubeOsprey is an independent community project and is not affiliated with or endorsed by the Kubernetes project or the CNCF. See [NOTICE](NOTICE) for the attribution and modification summary.
 
 ## Why KubeOsprey
 
@@ -85,12 +85,13 @@ docker run -d --name kube-osprey \
 
 ## Documentation
 
-| Topic                                  | Upstream guide                                                                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Installation and exposure              | [Installation](https://fadewalk.github.io/kube-osprey/guide/installation)                                                                           |
+| Topic                                  | Guide                                                                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Getting started                        | [Installation](https://fadewalk.github.io/kube-osprey/guide/installation) · [Quickstart](https://fadewalk.github.io/kube-osprey/guide/quickstart) |
+| How it differs from Kite               | [Differences](https://fadewalk.github.io/kube-osprey/guide/differences) |
 | Users, authentication, and permissions | [User management](https://fadewalk.github.io/kube-osprey/config/user-management) · [RBAC](https://fadewalk.github.io/kube-osprey/config/rbac-config)                    |
 | Monitoring                             | [Prometheus setup](https://fadewalk.github.io/kube-osprey/config/prometheus-setup) · [Alert Center](https://fadewalk.github.io/kube-osprey/guide/alert-center) · [Health diagnostics](https://fadewalk.github.io/kube-osprey/guide/health-diagnostics)                                 |
-| Operations                             | [Helm management](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Kite Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [Batch operations](https://fadewalk.github.io/kube-osprey/guide/batch-operations)                                            |
+| Operations                             | [Helm management](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [Batch operations](https://fadewalk.github.io/kube-osprey/guide/batch-operations)                                            |
 | Change management                      | [Change plans](https://fadewalk.github.io/kube-osprey/guide/change-plans) · [Notification channels](https://fadewalk.github.io/kube-osprey/config/notification-channels)                                                                                              |
 | Scale & search                        | [Resource sync](https://fadewalk.github.io/kube-osprey/guide/resource-sync) · [Global search](https://fadewalk.github.io/kube-osprey/guide/global-search)                                                                                                            |
 | AI                                     | [AI assistant](https://fadewalk.github.io/kube-osprey/guide/ai-assistant) · [MCP server](https://fadewalk.github.io/kube-osprey/guide/mcp-server)                                                                           |

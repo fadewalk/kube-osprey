@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import {
+  IconArrowsExchange,
   IconBell,
   IconBox,
   IconChartLine,
@@ -120,6 +121,11 @@ defaultMenus['sidebar.groups.application'].push({
   url: '/charts',
   icon: getResourceIconComponent('IconPackage'),
 })
+defaultMenus['sidebar.groups.workloads'].push({
+  titleKey: 'nav.workloadImages',
+  url: '/workload-images',
+  icon: IconArrowsExchange,
+})
 
 // Kuboard-style nested subgroups: entries listed here are pulled out of
 // their flat group and rendered as collapsible parents with children.
@@ -138,6 +144,9 @@ const nestedSubgroups: Record<string, MenuItemData[]> = {}
     const children = urls
       .map(take)
       .filter((item): item is MenuItemData => item !== undefined)
+      // Inside a collapsible subgroup the parent already keeps the list compact,
+      // so previously "advanced" entries become visible by default.
+      .map((item) => ({ ...item, defaultHidden: false }))
     if (children.length === 0) return undefined
     return { titleKey, icon, url: '', children }
   }
@@ -149,8 +158,14 @@ const nestedSubgroups: Record<string, MenuItemData[]> = {}
       '/networkpolicies',
     ]),
     subgroup('sidebar.subgroups.gatewayApi', IconLoadBalancer, [
+      '/gatewayclasses',
       '/gateways',
       '/httproutes',
+      '/grpcroutes',
+      '/tlsroutes',
+      '/tcproutes',
+      '/udproutes',
+      '/referencegrants',
     ]),
   ].filter((item): item is MenuItemData => item !== undefined)
 
@@ -163,7 +178,7 @@ const nestedSubgroups: Record<string, MenuItemData[]> = {}
   }
 }
 
-export const SIDEBAR_CONFIG_VERSION = 10
+export const SIDEBAR_CONFIG_VERSION = 11
 
 function getIconName(iconComponent: ComponentType<{ className?: string }>) {
   const entry = Object.entries(sidebarIconMap).find(

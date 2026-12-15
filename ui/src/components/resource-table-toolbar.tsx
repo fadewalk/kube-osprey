@@ -2,6 +2,7 @@ import React from 'react'
 import { ColumnDef, Table } from '@tanstack/react-table'
 import {
   ChevronDown,
+  Download,
   Plus,
   RefreshCw,
   Search,
@@ -57,6 +58,7 @@ interface ResourceTableToolbarProps<T> {
   }
   refreshInterval?: number
   onRefreshIntervalChange?: (value: number) => void
+  onExportCsv?: () => void
   onRefresh?: () => void
   isRefreshing?: boolean
   onOpenDeleteDialog?: () => void
@@ -75,6 +77,7 @@ export function ResourceTableToolbar<T>({
   watch,
   refreshInterval,
   onRefreshIntervalChange,
+  onExportCsv,
   onRefresh,
   isRefreshing,
   onOpenDeleteDialog,
@@ -304,6 +307,12 @@ export function ResourceTableToolbar<T>({
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
+            )}
+            {onExportCsv && (
+              <Button variant="outline" onClick={onExportCsv} className="gap-2">
+                <Download className="size-4" />
+                {t('resourceTable.exportCsv')}
+              </Button>
             )}
             {onRefresh && (
               <Button
