@@ -1,7 +1,7 @@
 {
   "name": "kube-osprey-gpu",
   "displayName": "GPU 与加速卡",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
   "description": "Card-level GPU ownership, node health and queue attribution for KubeOsprey",

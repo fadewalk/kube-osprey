@@ -176,6 +176,45 @@ Upload the archive through **Plugins → Install from file**; once enabled, "GPU
 
 With the plugin installed, both the built-in Accelerators entry and the plugin entry appear in the sidebar and show identical data. Hide either one in the sidebar settings if you only want a single entry.
 
+## Which training run a card belongs to
+
+Stopping at the pod name is useless in a real cluster: `train-resnet-worker-0` is one of forty replicas, while the name on the call is `PyTorchJob/train-resnet`.
+
+The page walks ownerReferences upward, at most four hops:
+
+- Pod -> ReplicaSet -> Deployment
+- Pod -> Job -> CronJob
+- Pod -> Job -> JobSet
+- Pod -> PyTorchJob / TFJob / RayCluster / RayJob / InferenceService
+
+The walk uses the **dynamic client**, so any CRD the cluster has installed is readable without linking that operator's Go types. Kubeflow, KubeRay, JobSet and KServe are all the same code path.
+
+Cost is one list per kind per namespace per layer, not one get per pod: a hundred pods sharing three Jobs cost one request.
+
+When a hop cannot be read — CRD removed, RBAC too narrow, object already collected — it degrades to the closest parent it could prove instead of failing, and a bare pod shows as `Pod/xxx`.
+
+<figure>
+  <img src="/screenshots/gpu-workload.png" alt="Card attributed to a TrainingRun" />
+</figure>
+
+## Queues and gang scheduling
+
+A pending pod has three different causes and a pod list shows none of them:
+
+1. No free cards (the scheduler says insufficient)
+2. Quota not granted (Kueue never reserved it)
+3. Gang not filled (Volcano is one member short)
+
+`GET /api/v1/gpu/scheduling` reads both systems:
+
+- **Kueue**: each ClusterQueue's flavorsUsage (used and borrowed), pendingWorkloads, admittingWorkloads, plus unadmitted Workloads with their reason, and LocalQueue holdings
+- **Volcano**: each PodGroup's `status.running` against `spec.minMember`; `running < minMember` is a gang that will never start on its own
+
+Versions are not hard-coded: discovery is asked for the group's preferred version first. Kueue `v1beta2` renamed `flavorsUsage` to `flavorsReservation`, so both keys are tried and an upgrade never blanks the page.
+
+A cluster running neither component is the common case: the response is empty with a note, never a 500.
+
+
 ## Differences from upstream Kite
 
 - Upstream Kite has no GPU code and no corresponding page; a community PR for a card-level view was closed with the suggestion to build it as a plugin and never merged.

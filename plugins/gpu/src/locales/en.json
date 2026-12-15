@@ -52,5 +52,12 @@
     "SelectorMismatch": "Selector mismatch",
     "Unschedulable": "Nodes unschedulable",
     "Unknown": "Other"
+  },
+  "scheduling": {
+    "title": "Queues and gang scheduling",
+    "description": "Not enough cards is only one reason to wait; this separates waiting for cards, quota and gang members.",
+    "kueue": "Kueue quota",
+    "queueLine": "{{n}} cards in use · {{pending}} queued",
+    "gangs": "Gangs below minimum"
   }
 }

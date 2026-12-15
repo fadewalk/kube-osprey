@@ -52,5 +52,12 @@
     "SelectorMismatch": "选择器不匹配",
     "Unschedulable": "节点不可调度",
     "Unknown": "其他原因"
+  },
+  "scheduling": {
+    "title": "队列与成组调度",
+    "description": "卡不够只是排队的一种原因，这里区分等卡、等配额、等成员凑齐。",
+    "kueue": "Kueue 配额",
+    "queueLine": "已用 {{n}} 卡 · 排队 {{pending}}",
+    "gangs": "未凑齐的成组任务"
   }
 }

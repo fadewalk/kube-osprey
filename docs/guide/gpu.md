@@ -176,6 +176,45 @@ pnpm run pack    # 产出 kube-osprey-gpu-<version>.tar.gz
 
 装了插件后，侧边栏会同时存在内置的「算力资源」与插件的「GPU 与加速卡」，两者数据完全一致。只想留一个的话，在侧边栏设置里把另一项设为隐藏即可。
 
+## 卡属于哪个训练任务
+
+卡归属只到 Pod 名，在真实集群里等于没说：`train-resnet-worker-0` 只是四十个副本里的一个，值班时要的是 `PyTorchJob/train-resnet`。
+
+页面会沿 ownerReferences 逐层往上走，最多四层：
+
+- Pod → ReplicaSet → Deployment（普通服务）
+- Pod → Job → CronJob（批处理）
+- Pod → Job → JobSet（多模板训练）
+- Pod → PyTorchJob / TFJob / RayCluster / RayJob / InferenceService（各家编排器）
+
+关键是走**动态客户端**：只要集群里装了那个 CRD，不用把每个 Operator 的 Go 类型链进来就能读，所以 Kubeflow、KubeRay、JobSet、KServe 是同一套代码。
+
+开销上是「每层、每种 kind、每个命名空间一次 list」，不是「每个 Pod 一次 get」。100 个 Pod 共用 3 个 Job，只有 1 次请求。
+
+读不到时不会报错，而是退到能证明的最上一层：CRD 被删了、RBAC 不够、对象已回收，都会显示 `Job/xxx` 而不是空白。裸 Pod 显示 `Pod/xxx`。
+
+<figure>
+  <img src="/screenshots/gpu-workload.png" alt="卡归属到 TrainingRun" />
+</figure>
+
+## 队列与成组调度
+
+一个 Pod 卡在 Pending 有三种完全不同的原因，而 Pod 列表一种都看不出来：
+
+1. 集群没有空闲卡（调度器会说 insufficient）
+2. 配额没批（Kueue 没给 QuotaReserved）
+3. 成组任务人没凑齐（Volcano 的 gang 差一个成员）
+
+`GET /api/v1/gpu/scheduling` 同时读这两套：
+
+- **Kueue**：每个 ClusterQueue 的 flavorsUsage（已用、借用）、pendingWorkloads、admittingWorkloads，以及未准入的 Workload 及其原因；还有 LocalQueue 的持有量
+- **Volcano**：每个 PodGroup 的 `status.running` 对 `spec.minMember`，`running < minMember` 就是「凑不齐」
+
+版本不是写死的：先问 discovery 这个 group 的首选版本，再去 list。Kueue 的 `v1beta2` 把 `flavorsUsage` 改成了 `flavorsReservation`，两个键都会试，集群升级不会让页面变空。
+
+集群没装这两个组件是最常见的情况，此时返回空结果加一条说明，不会 500。
+
+
 ## 与上游 Kite 的差异
 
 - Kite 上游没有 GPU 相关代码，也没有对应页面；社区曾有卡级视图的 PR 提案，最终以「建议做成插件」关闭，未合并。

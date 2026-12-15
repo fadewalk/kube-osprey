@@ -6,12 +6,20 @@ import { Badge, Button, Card, CardContent } from '@kite-dev/plugin-sdk/ui'
 import { useTranslation } from '../i18n'
 import styles from './gpu.module.css'
 
+interface WorkloadRef {
+  kind: string
+  name: string
+  namespace: string
+  chain?: string[]
+}
+
 interface CardOwner {
   namespace: string
   pod: string
   container?: string
   phase?: string
   vgpu?: boolean
+  workload?: WorkloadRef
 }
 
 interface AcceleratorCard {
@@ -74,6 +82,33 @@ interface QueuedPod {
   message?: string
   age?: string
   hint?: string
+  workload?: WorkloadRef
+}
+
+interface SchedulingReport {
+  kueue?: {
+    clusterQueues: {
+      name: string
+      pending: number
+      admitting: number
+      stopped?: boolean
+      flavors?: {
+        name: string
+        resources: { name: string; total: string; borrowed?: string }[]
+      }[]
+    }[]
+    pending: { namespace: string; name: string; localQueue?: string; reason?: string }[]
+  }
+  volcano?: {
+    podGroups: {
+      namespace: string
+      name: string
+      phase?: string
+      minMember: number
+      running: number
+      ready: boolean
+    }[]
+  }
 }
 
 const POLL_MS = 30000
@@ -188,8 +223,10 @@ function NodeCard({ node }: { node: NodeGPU }) {
             {owners.map((card) => (
               <li key={card.index}>
                 <span className={styles.ownerName}>
-                  <span className={styles.ownerIndex}>#{card.index}</span> {card.owner?.namespace}/
-                  {card.owner?.pod}
+                  <span className={styles.ownerIndex}>#{card.index}</span>{' '}
+                  {card.owner?.workload
+                    ? `${card.owner.workload.kind}/${card.owner.workload.name}`
+                    : `${card.owner?.namespace}/${card.owner?.pod}`}
                 </span>
                 <Badge variant={card.attribution === 'uuid' ? 'secondary' : 'outline'}>
                   {card.attribution === 'uuid' ? t('attribution.uuid') : t('attribution.inferred')}
@@ -237,6 +274,7 @@ export default function GpuPage() {
   const [overview, setOverview] = useState<Overview>()
   const [nodes, setNodes] = useState<NodeGPU[]>([])
   const [queued, setQueued] = useState<QueuedPod[]>([])
+  const [scheduling, setScheduling] = useState<SchedulingReport>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string>()
   const alive = useRef(true)
@@ -244,15 +282,17 @@ export default function GpuPage() {
   const load = useCallback(async () => {
     if (!currentCluster) return
     try {
-      const [nextOverview, nextNodes, nextQueue] = await Promise.all([
+      const [nextOverview, nextNodes, nextQueue, nextScheduling] = await Promise.all([
         apiClient.get<Overview>('/gpu/overview'),
         apiClient.get<{ nodes: NodeGPU[] }>('/gpu/nodes'),
         apiClient.get<{ pods: QueuedPod[] }>('/gpu/queue'),
+        apiClient.get<SchedulingReport>('/gpu/scheduling').catch(() => undefined),
       ])
       if (!alive.current) return
       setOverview(nextOverview)
       setNodes(nextNodes.nodes ?? [])
       setQueued(nextQueue.pods ?? [])
+      setScheduling(nextScheduling)
       setError(undefined)
     } catch (err) {
       if (!alive.current) return
@@ -274,6 +314,11 @@ export default function GpuPage() {
   }, [load])
 
   const usage = overview && overview.capacity > 0 ? overview.allocated / overview.capacity : 0
+
+
+  const clusterQueues = scheduling?.kueue?.clusterQueues ?? []
+  const stuckGangs = (scheduling?.volcano?.podGroups ?? []).filter((group) => !group.ready)
+  const hasScheduling = clusterQueues.length > 0 || stuckGangs.length > 0
 
   return (
     <main className={styles.page}>
@@ -375,8 +420,15 @@ export default function GpuPage() {
                 {queued.map((pod) => (
                   <tr key={`${pod.namespace}/${pod.pod}`}>
                     <td>
-                      <span className={styles.cellMain}>{pod.pod}</span>
-                      <span className={styles.cellSub}>{pod.namespace}</span>
+                      <span className={styles.cellMain}>
+                        {pod.workload
+                          ? `${pod.workload.kind}/${pod.workload.name}`
+                          : pod.pod}
+                      </span>
+                      <span className={styles.cellSub}>
+                        {pod.namespace}
+                        {pod.workload ? ` · ${pod.pod}` : ''}
+                      </span>
                     </td>
                     <td className={styles.numeric}>{pod.gpu}</td>
                     <td>
@@ -393,6 +445,50 @@ export default function GpuPage() {
           )}
         </CardContent>
       </Card>
+      {hasScheduling ? (
+        <Card>
+          <CardContent>
+            <div className={styles.cardTitle}>{t('scheduling.title')}</div>
+            <p className={styles.cardHint}>{t('scheduling.description')}</p>
+            {clusterQueues.length > 0 ? (
+              <div className={styles.queueBlock}>
+                <div className={styles.sectionLabel}>{t('scheduling.kueue')}</div>
+                <div className={styles.chips}>
+                  {clusterQueues.map((queue) => {
+                    const gpu = queue.flavors
+                      ?.flatMap((flavor) => flavor.resources)
+                      .find((resource) => resource.name.includes('gpu'))
+                    return (
+                      <span key={queue.name} className={styles.chip}>
+                        {queue.name}
+                        <span className={styles.chipEffect}>
+                          {t('scheduling.queueLine', { n: gpu?.total ?? '0', pending: queue.pending })}
+                        </span>
+                      </span>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : null}
+            {stuckGangs.length > 0 ? (
+              <div className={styles.queueBlock}>
+                <div className={styles.sectionLabel}>{t('scheduling.gangs')}</div>
+                <div className={styles.chips}>
+                  {stuckGangs.slice(0, 6).map((group) => (
+                    <span key={`${group.namespace}/${group.name}`} className={`${styles.chip} ${styles.chipWarn}`}>
+                      {group.namespace}/{group.name}
+                      <span className={styles.chipEffect}>
+                        {group.running}/{group.minMember}
+                        {group.phase ? ` ${group.phase}` : ''}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
     </main>
   )
 }
