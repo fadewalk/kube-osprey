@@ -15,14 +15,6 @@ import (
 // either a controller loop or a CRD nesting we do not need to resolve.
 const maxOwnerDepth = 4
 
-// gvkRef identifies a kind without pinning its version: a cluster may serve
-// kubeflow.org/v1 while another serves kubeflow.org/v1beta1, and the owner
-// reference always tells us which one to ask for.
-type gvkRef struct {
-	group string
-	kind  string
-}
-
 // objectRef is one candidate object in the owner graph.
 type objectRef struct {
 	group     string
