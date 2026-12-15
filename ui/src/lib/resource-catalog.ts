@@ -7,6 +7,7 @@ import {
   IconClipboardCheck,
   IconClockHour4,
   IconCode,
+  IconCpu,
   IconDatabase,
   IconFileDatabase,
   IconKey,
@@ -65,6 +66,7 @@ export const resourceIconMap = {
   IconBell,
   IconCode,
   IconClipboardCheck,
+  IconCpu,
 } as const
 
 export type ResourceIconName = keyof typeof resourceIconMap

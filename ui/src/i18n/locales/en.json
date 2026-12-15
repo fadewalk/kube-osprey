@@ -502,7 +502,8 @@
     "tlsroutes": "TLSRoutes",
     "tcproutes": "TCPRoutes",
     "udproutes": "UDPRoutes",
-    "workloadImages": "Image Versions"
+    "workloadImages": "Image Versions",
+    "gpu": "Accelerators"
   },
   "overview": {
     "title": "Overview",
@@ -2125,6 +2126,59 @@
     "topPods": {
       "title": "Top pods by usage",
       "memory": "Memory"
+    }
+  },
+  "gpu": {
+    "title": "Accelerators",
+    "description": "Which card each pod holds, why a node is out of rotation, and where queued GPU work is stuck. Read-only, nothing is changed in the cluster.",
+    "card": {
+      "idle": "idle"
+    },
+    "node": {
+      "usage": "{{allocated}} / {{capacity}} cards allocated",
+      "free": "{{count}} free",
+      "ready": "Ready",
+      "notReady": "NotReady",
+      "quarantined": "Quarantined",
+      "cordoned": "Cordoned",
+      "allIdle": "All cards idle",
+      "modelUnknown": "Model unknown"
+    },
+    "attribution": {
+      "uuid": "Exact",
+      "inferred": "Inferred",
+      "uuidHint": "Resolved from the GPU UUID written by the device plugin, so ownership is exact",
+      "inferredHint": "The pod only declared a card count, so slots are assigned in order and may not match the real index"
+    },
+    "summary": {
+      "capacity": "Total cards",
+      "nodes": "{{count}} nodes · {{healthy}} healthy",
+      "allocated": "Allocated",
+      "free": "Free cards",
+      "quarantined": "{{count}} nodes quarantined",
+      "pending": "Queued GPU pods",
+      "pendingHint": "GPU pods not scheduled yet"
+    },
+    "empty": {
+      "title": "No GPU nodes in this cluster",
+      "description": "A node shows up here as soon as it advertises the nvidia.com/gpu or amd.com/gpu extended resource. Nothing extra to install."
+    },
+    "queue": {
+      "title": "Queue attribution",
+      "description": "The scheduler's own wording, passed through unchanged",
+      "empty": "No GPU pods waiting to be scheduled",
+      "pod": "Pod",
+      "gpu": "GPU",
+      "reason": "Reason",
+      "message": "Scheduler message",
+      "age": "Waiting"
+    },
+    "reasons": {
+      "InsufficientGPU": "Not enough cards",
+      "TaintMismatch": "Taint mismatch",
+      "SelectorMismatch": "Selector mismatch",
+      "Unschedulable": "Nodes unschedulable",
+      "Unknown": "Other"
     }
   },
   "audit": {

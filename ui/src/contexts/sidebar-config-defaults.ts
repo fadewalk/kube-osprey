@@ -5,6 +5,7 @@ import {
   IconBox,
   IconChartLine,
   IconClipboardCheck,
+  IconCpu,
   IconFileText,
   IconGauge,
   IconLayoutGrid,
@@ -102,6 +103,11 @@ defaultMenus['sidebar.groups.application'].push({
   icon: IconGauge,
 })
 defaultMenus['sidebar.groups.application'].push({
+  titleKey: 'nav.gpu',
+  url: '/gpu',
+  icon: IconCpu,
+})
+defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.changePlans',
   url: '/change-plans',
   icon: IconClipboardCheck,
@@ -178,7 +184,7 @@ const nestedSubgroups: Record<string, MenuItemData[]> = {}
   }
 }
 
-export const SIDEBAR_CONFIG_VERSION = 11
+export const SIDEBAR_CONFIG_VERSION = 12
 
 function getIconName(iconComponent: ComponentType<{ className?: string }>) {
   const entry = Object.entries(sidebarIconMap).find(
