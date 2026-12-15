@@ -161,6 +161,21 @@ Read the queue attribution. `Taint mismatch` means the target node is quarantine
 
 Usually HAMi slicing or memory sharing, which is expected. If neither is installed, check whether something sets `NVIDIA_VISIBLE_DEVICES=all` and bypasses the device plugin; that usage is outside scheduler accounting, and this page can only report the conflict honestly.
 
+## Installing it as a plugin
+
+The same page also ships as a **plugin package** under `plugins/gpu/`, for clusters that would rather not upgrade the host:
+
+```bash
+cd plugins/gpu
+pnpm install
+pnpm run build   # type-check and build
+pnpm run pack    # produces kube-osprey-gpu-<version>.tar.gz
+```
+
+Upload the archive through **Plugins → Install from file**; once enabled, "GPU & Accelerators" appears under the Application group. The plugin is frontend-only and still calls the three `/api/v1/gpu/*` endpoints above, so the backend must be this repository's build — if the host lacks those endpoints the page reports the error instead of inventing data.
+
+With the plugin installed, both the built-in Accelerators entry and the plugin entry appear in the sidebar and show identical data. Hide either one in the sidebar settings if you only want a single entry.
+
 ## Differences from upstream Kite
 
 - Upstream Kite has no GPU code and no corresponding page; a community PR for a card-level view was closed with the suggestion to build it as a plugin and never merged.

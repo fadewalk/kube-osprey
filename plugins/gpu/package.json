@@ -1,0 +1,53 @@
+{
+  "name": "kube-osprey-gpu",
+  "displayName": "GPU 与加速卡",
+  "version": "0.1.1",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Card-level GPU ownership, node health and queue attribution for KubeOsprey",
+  "keywords": [
+    "kite-plugin"
+  ],
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "engines": {
+    "kite": ">=0.16.0"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "dev": "kite-plugin dev",
+    "pack": "kite-plugin pack",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@kite-dev/plugin-sdk": "0.18.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "6.0.3",
+    "vite": "^8.0.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.9.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
+    "typescript-eslint": "^8.68.0",
+    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+    "prettier": "^3.9.6"
+  },
+  "author": "fadewalk",
+  "homepage": "https://github.com/fadewalk/kube-osprey/tree/main/plugins/gpu"
+}

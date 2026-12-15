@@ -161,6 +161,21 @@ curl -s -b cookie.txt -H "x-cluster-name: prod" \
 
 大概率是 HAMi 切片或显存共享，属预期。若两者都没有装，检查是否有人用 `NVIDIA_VISIBLE_DEVICES=all` 绕过 device plugin——这种用法不受调度约束，本页只能如实显示冲突。
 
+## 以插件方式安装
+
+这一页同时以**插件包**的形式提供，位于仓库 `plugins/gpu/`。适合"不想升级主仓、只想加一页"的场景：
+
+```bash
+cd plugins/gpu
+pnpm install
+pnpm run build   # 类型检查 + 构建
+pnpm run pack    # 产出 kube-osprey-gpu-<version>.tar.gz
+```
+
+在 KubeOsprey 的 **插件管理 → 从文件安装** 上传该包，启用后侧边栏「应用」分组出现「GPU 与加速卡」。插件是纯前端，读的仍是上面三个 `/api/v1/gpu/*` 接口，所以**后端必须是本仓库的版本**；宿主没有这些接口时页面会直接报错，不会伪造数据。
+
+装了插件后，侧边栏会同时存在内置的「算力资源」与插件的「GPU 与加速卡」，两者数据完全一致。只想留一个的话，在侧边栏设置里把另一项设为隐藏即可。
+
 ## 与上游 Kite 的差异
 
 - Kite 上游没有 GPU 相关代码，也没有对应页面；社区曾有卡级视图的 PR 提案，最终以「建议做成插件」关闭，未合并。
