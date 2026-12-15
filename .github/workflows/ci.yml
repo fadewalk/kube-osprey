@@ -24,6 +24,7 @@ on:
       - "ui/tsconfig*.json"
       - "ui/eslint.config.js"
       - "Dockerfile*"
+      - ".github/workflows/**"
   pull_request:
     branches: [main]
     paths:
@@ -39,6 +40,7 @@ on:
       - "ui/tsconfig*.json"
       - "ui/eslint.config.js"
       - "Dockerfile*"
+      - ".github/workflows/**"
 
 env:
   GO_VERSION: "1.27"
