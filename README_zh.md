@@ -27,7 +27,7 @@ KubeOsprey 是一个轻量、单二进制的云原生 Kubernetes 工作空间，
 
 - 通过各集群独立配置的 Prometheus 查看实时 CPU、内存和网络指标。
 - 实时查看并过滤 Pod 日志，在同一上下文中检查事件、状态和关联资源。
-- 用 [AI Infra 落地地图](https://fadewalk.github.io/kube-osprey/guide/ai-infra-atlas)把 7 层 AI 基础设施地图映射到每个集群的真实安装情况：检测证据、能力缺口与学习入口一处看全。
+- 查看[哪个 Pod 占着哪张加速卡](https://fadewalk.github.io/kube-osprey/guide/gpu)，为什么 GPU 节点被摘掉，以及排队中的 GPU Pod 卡在哪里。
 
 ### 运维
 
@@ -93,6 +93,7 @@ docker run -d --name kube-osprey \
 | 与 Kite 的区别    | [差异说明](https://fadewalk.github.io/kube-osprey/guide/differences) |
 | 用户、认证和权限 | [用户管理](https://fadewalk.github.io/kube-osprey/config/user-management) · [RBAC](https://fadewalk.github.io/kube-osprey/config/rbac-config)                     |
 | 监控             | [Prometheus 配置](https://fadewalk.github.io/kube-osprey/config/prometheus-setup) · [告警中心](https://fadewalk.github.io/kube-osprey/guide/alert-center) · [健康诊断](https://fadewalk.github.io/kube-osprey/guide/health-diagnostics)                                  |
+| AI Infra 地图    | [AI Infra Atlas 与 KubeOsprey](https://fadewalk.github.io/kube-osprey/guide/ai-infra-atlas) |
 | 运维             | [Helm 管理](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [批量运维](https://fadewalk.github.io/kube-osprey/guide/batch-operations) · [Karmada 只读视图](https://fadewalk.github.io/kube-osprey/guide/karmada)                             |
 | 变更管理         | [变更计划](https://fadewalk.github.io/kube-osprey/guide/change-plans) · [通知渠道](https://fadewalk.github.io/kube-osprey/config/notification-channels)                                                                                            |
 | 规模与搜索       | [资源同步](https://fadewalk.github.io/kube-osprey/guide/resource-sync) · [全局搜索](https://fadewalk.github.io/kube-osprey/guide/global-search)                                                                                                                   |

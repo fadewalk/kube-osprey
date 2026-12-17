@@ -7,7 +7,6 @@ import { getSubPath } from './lib/subpath'
 import { AlertCenterPage } from './pages/alert-center-page'
 import { ChangePlansPage } from './pages/change-plans'
 import { CRListPage } from './pages/cr-list-page'
-import { AIInfraPage } from './pages/ai-infra-page'
 import { GPUPage } from './pages/gpu-page'
 import { HealthDiagnosticsPage } from './pages/health-diagnostics-page'
 import { HelmChartDetailPage } from './pages/helm-chart-detail-page'
@@ -119,10 +118,6 @@ export const router = createBrowserRouter(
         {
           path: 'gpu',
           element: <GPUPage />,
-        },
-        {
-          path: 'ai-infra',
-          element: <AIInfraPage />,
         },
         {
           path: 'karmada',

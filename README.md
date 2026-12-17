@@ -28,7 +28,6 @@ KubeOsprey is a lightweight, single-binary Kubernetes workspace for multi-cluste
 - Monitor CPU, memory, and network usage with per-cluster Prometheus integrations.
 - Stream and filter pod logs, then inspect events, conditions, and related resources in context.
 - See [which pod holds which accelerator card](https://fadewalk.github.io/kube-osprey/guide/gpu), why a GPU node was pulled out of rotation, and where queued GPU pods are stuck.
-- Map the 7-layer [AI Infra Atlas](https://fadewalk.github.io/kube-osprey/guide/ai-infra-atlas) onto what is actually installed in each cluster — with runtime evidence, gaps and links to learning material.
 
 ### Operate
 
@@ -94,7 +93,7 @@ docker run -d --name kube-osprey \
 | How it differs from Kite               | [Differences](https://fadewalk.github.io/kube-osprey/guide/differences) |
 | Users, authentication, and permissions | [User management](https://fadewalk.github.io/kube-osprey/config/user-management) · [RBAC](https://fadewalk.github.io/kube-osprey/config/rbac-config)                    |
 | Monitoring                             | [Prometheus setup](https://fadewalk.github.io/kube-osprey/config/prometheus-setup) · [Alert Center](https://fadewalk.github.io/kube-osprey/guide/alert-center) · [Health diagnostics](https://fadewalk.github.io/kube-osprey/guide/health-diagnostics)                                 |
-| Accelerators                           | [GPU and accelerators](https://fadewalk.github.io/kube-osprey/guide/gpu)                                                                                                                                                                                                                     |
+| Accelerators                           | [GPU and accelerators](https://fadewalk.github.io/kube-osprey/guide/gpu) · [AI Infra Atlas and KubeOsprey](https://fadewalk.github.io/kube-osprey/guide/ai-infra-atlas) |
 | Operations                             | [Helm management](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [Batch operations](https://fadewalk.github.io/kube-osprey/guide/batch-operations) · [Karmada view](https://fadewalk.github.io/kube-osprey/guide/karmada)                                            |
 | Change management                      | [Change plans](https://fadewalk.github.io/kube-osprey/guide/change-plans) · [Notification channels](https://fadewalk.github.io/kube-osprey/config/notification-channels)                                                                                              |
 | Scale & search                        | [Resource sync](https://fadewalk.github.io/kube-osprey/guide/resource-sync) · [Global search](https://fadewalk.github.io/kube-osprey/guide/global-search)                                                                                                            |

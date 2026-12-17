@@ -10,7 +10,6 @@ import {
   IconGauge,
   IconLayoutGrid,
   IconLoadBalancer,
-  IconMap,
   IconRoute,
   IconTopologyBus,
   type Icon,
@@ -107,11 +106,6 @@ defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.gpu',
   url: '/gpu',
   icon: IconCpu,
-})
-defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.aiInfra',
-  url: '/ai-infra',
-  icon: IconMap,
 })
 defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.karmada',

@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { pluginLabel } from '@/plugins/sidebar'
 import {
+  BookOpen,
   CaseSensitive,
   Check,
   LogOut,
@@ -348,6 +349,18 @@ export function UserMenu() {
           {(user.isAdmin() || !hasGlobalSidebarPreference) && (
             <SidebarCustomizer onOpenChange={(d) => setOpen(d)} />
           )}
+
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <a
+              href="https://fadewalk.github.io/kube-osprey/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <BookOpen className="h-4 w-4" />
+              <span>{t('common.actions.documentation')}</span>
+            </a>
+          </DropdownMenuItem>
 
           {user.provider !== 'Anonymous' && (
             <>

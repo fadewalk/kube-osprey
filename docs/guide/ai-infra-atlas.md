@@ -1,206 +1,73 @@
-# AI Infra 落地地图
+# AI Infra 地图与 KubeOsprey
 
-KubeOsprey 的定位是**轻量、云原生、AI 原生**的 Kubernetes 工作台。AI Infra 落地地图把 [AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/) 的 7 层 69 个组件知识图谱，和当前集群里真实安装的组件对上号：
+[AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/) 是一张从 GPU 到 Token 的云原生 AI 基础设施地图，按 **7 层、69 个组件**梳理算力、调度、训练、推理、数据、网络与平台观测/GitOps。
 
-- 已经有什么：从 CRD、工作负载、节点资源与 Prometheus 集成里找运行时证据；
-- 还缺什么：按 Atlas 的常问组件与分层给出待评估清单；
-- 为什么重要：每个组件都带着 Atlas 的定位说明、专题、课程与手册入口。
+这张地图放在文档里，用来回答“一套 AI Infra 应该由哪些组件组成、每一层为什么重要”。KubeOsprey 产品本身只保留日常真正会用到的运维功能；本页说明 **Atlas 的七层和 KubeOsprey 现有功能如何对应，以及 KubeOsprey 怎样把这些层串成一条可操作的工作流**。
 
-它是一张**只读落地地图**，不是安装器、不是调度器、也不是新的控制面。KubeOsprey 不替你装 GPU Operator、Kueue、vLLM 或 Argo CD，只负责把「地图」和「现场」对齐。
+![AI Infra Atlas 首页](/screenshots/ai-infra-atlas.png)
 
-![AI Infra 落地地图](/screenshots/ai-infra.png)
+[打开 AI Infra Atlas 交互地图 ↗](https://fadewalk.github.io/ai-infra-atlas/)
 
-## 快速开始
+## 地图与工作台的分工
 
-进入侧边栏 **AI Infra 地图**（路径 `/ai-infra`）。不需要额外安装任何组件，只要有当前集群的访问权限就能看到：
-
-- 检测出的组件与证据（例如 `Deployment gpu-operator/gpu-operator · 1/1 ready`）；
-- 未检测到的组件与人工确认提示；
-- 每个组件跳转到 Atlas 专题、交互课程与 AI-Fundamentals 手册的链接。
-
-如果侧边栏配置是旧版本，按界面提示更新侧边栏，或直接访问 `/ai-infra`。
-
-::: tip 插件版
-不想升级主仓二进制时，可以安装同仓库的 `plugins/ai-infra-atlas` 插件（`AI Infra 地图`）。插件复用同一套后端接口，检测口径一致；可从 GitHub Release 附件下载 `kube-osprey-ai-infra-atlas-0.1.0.tar.gz`。
-:::
-
-## 页面怎么读
-
-### 顶部四个数
-
-| 指标 | 含义 |
-| --- | --- |
-| 已检测组件 | 当前集群中找到运行时证据的组件数 / Atlas 组件总数（69） |
-| 重点组件覆盖 | Atlas 标出的 39 个「常问」组件中，当前集群已检测到的数量 |
-| 覆盖分层 | 7 层中有至少 1 个组件被检测到的层数 |
-| GPU 资源 | 节点上报的 GPU 资源总数与 GPU 节点数 |
-
-### 分层与筛选
-
-页面按 Atlas 的七层组织：
-
-1. **L1 算力与设备**：GPU 怎么被发现、切开、分配；
-2. **L2 队列与调度**：Kueue、Volcano、KAI、Koordinator 等；
-3. **L3 训练编排**：Kubeflow Trainer、JobSet、KubeRay、Argo Workflows 等；
-4. **L4 推理服务**：vLLM、SGLang、KServe、Gateway API Inference Extension、llm-d 等；
-5. **L5 数据与存储**：Fluid、JuiceFS、3FS、MinIO、Ceph 等；
-6. **L6 高速网络**：Multus、SR-IOV、RDMA、Cilium 等；
-7. **L7 平台与观测 + GitOps**：Prometheus、Grafana、DCGM Exporter、Argo CD、Flux、Karmada 等。
-
-点击分层卡片只看该层，或选「全部」按层浏览；支持按组件名、组织、描述搜索，以及按状态和「常问」筛选。
-
-### 组件状态
-
-组件卡片上的状态只有三种，避免把「不知道」说成「没有」：
-
-| 状态 | 含义 | 怎么处理 |
+| | 负责回答 | 边界 |
 | --- | --- | --- |
-| 已检测 | 找到了明确的运行时证据 | 展开「检测依据」核对命名空间、工作负载与就绪副本 |
-| 未检测到 | 扫描正常完成，但没有匹配到该组件的特征 | 如果确认没有部署，按需从 Atlas 专题评估；如果用了其他部署方式，以集群实际配置为准 |
-| 需确认 | 没有可靠的自动识别规则，或读取资源时部分失败 | 看卡片里的人工确认提示，或点专题链接核对 |
+| **AI Infra Atlas（文档地图）** | 应该有哪些组件、每一层怎么选型、组件之间怎么协作 | 知识地图与学习入口，不连接集群、不改集群 |
+| **KubeOsprey（运维工作台）** | 这些组件在集群里跑得怎么样、哪里卡住、怎么定位和变更 | 轻量单二进制工作台，不安装组件、不接管调度与控制面 |
 
-已检测的工作负载如果存在副本未就绪，会额外标记「副本未就绪」。
+KubeOsprey 不会重复实现 GPU Operator、HAMi、Kueue、Volcano、vLLM、Argo CD 这些组件；它做的是把这些组件产生的资源、状态、事件、指标和日志放进同一个视图，用统一的资源关系把它们串起来。
 
-### 下一步可补齐的能力
+## 七层地图与 KubeOsprey 功能对应
 
-页面会把每层尚未检测到的「常问」组件汇总成建议清单，并链接到对应 Atlas 专题。它是**评估入口**，不是强制安装清单：例如只做推理的集群不需要为了凑覆盖度安装训练编排组件。
+| Atlas 层 | 这一层解决什么 | KubeOsprey 对应能力 | 相关文档 |
+| --- | --- | --- | --- |
+| **L1 算力与设备** | GPU 如何被发现、切分、分配 | [算力资源](./gpu)页展示节点与卡级归属、精确/推断标记、NVSentinel 等组件写入的健康条件与节点 Taint；[健康诊断](./health-diagnostics)检查 NotReady 与节点压力；[监控](./monitoring)接 Prometheus/DCGM 看利用率趋势 | [GPU 与加速卡](./gpu) · [监控](./monitoring) |
+| **L2 队列与调度** | 作业如何排队、成组、抢占 | 算力资源页的排队归因与队列视图会读取 Kueue 的 ClusterQueue/Workload 与 Volcano 的 PodGroup，保留调度器失败原文；Pod 事件与工作负载状态用于确认是否卡在配额或 gang 调度 | [GPU 与加速卡](./gpu) |
+| **L3 训练编排** | 把 N 个 Pod 变成可恢复作业 | 算力资源页沿 ownerReferences 把卡归属到 Job、JobSet、PyTorchJob、TFJob、RayCluster、RayJob 等上层对象；[批处理任务](./batch-operations)与工作负载页查看对象状态；[日志中心](./log-center)聚合多 Pod 日志，[AI 助手](./ai-assistant)辅助排障 | [GPU 与加速卡](./gpu) · [日志中心](./log-center) · [AI 助手](./ai-assistant) |
+| **L4 推理服务** | 把权重变成可服务的在线服务 | 工作负载、服务与路由、Gateway API 资源统一查看；[Kube Proxy](./kube-proxy)直接访问 Pod/Service；[监控](./monitoring)、日志、事件定位服务异常；推理工作负载同样支持上层对象归属追踪（如 InferenceService） | [Kube Proxy](./kube-proxy) · [监控](./monitoring) · [日志](./logs) |
+| **L5 数据与存储** | 原料从哪里来、模型和 checkpoint 放哪里 | 存储卷声明、持久卷、存储类资源视图；[健康诊断](./health-diagnostics)的 storage 检查项覆盖 PVC 绑定与容量问题；事件与[资源历史](./resource-history)用于追查变更 | [健康诊断](./health-diagnostics) · [资源历史](./resource-history) |
+| **L6 高速网络** | 数据面如何把卡、节点与存储连起来 | 节点、Pod、Service、Ingress、NetworkPolicy 与 Gateway API 的统一资源视图，[相关资源](./related-resources)和拓扑视图串联依赖，日志/事件辅助定位；不替代 CNI、SR-IOV、RDMA 专项诊断工具 | [相关资源](./related-resources) · [日志中心](./log-center) |
+| **L7 平台与观测 + GitOps** | 监控、发布、多集群与治理 | [监控](./monitoring)与 PromQL 查询、[告警中心](./alert-center)、[日志中心](./log-center)、[健康诊断](./health-diagnostics)、[AI 助手](./ai-assistant)；[变更计划](./change-plans)与[资源历史](./resource-history)提供审批、回滚与审计；[Karmada 只读视图](./karmada)和多集群总览统一观察跨集群分发 | [监控](./monitoring) · [告警中心](./alert-center) · [Karmada 只读视图](./karmada) |
 
-## 检测是怎么做的
+## KubeOsprey 是怎么把地图串起来的
 
-一次扫描只读取以下集群信息，复杂度与集群工作负载数量线性相关，不遍历 Pod：
+地图是分层的，但值班时遇到的问题往往跨层。KubeOsprey 用四段链路把这些层接到一起：
 
-| 数据源 | 用途 |
-| --- | --- |
-| CRD 名称与 API Group | 识别 Kueue、Volcano、Kubeflow、KServe、Argo CD、Flux、Karmada 等 Operator/CRD 型组件 |
-| Deployment / DaemonSet / StatefulSet 的名称、命名空间与镜像 | 识别 GPU Operator、DCGM Exporter、vLLM、SGLang、Prometheus、Grafana 等 |
-| 节点 `status.allocatable` 资源与标签 | 识别 `nvidia.com/gpu`、`amd.com/gpu`、昇腾资源、MIG 标签、RDMA 资源等 |
-| `CSIDriver` 对象 | 判断集群是否存在 CSI 驱动 |
-| KubeOsprey 已配置的 Prometheus | 作为 Prometheus 已接入的证据 |
+### 1. 一个入口看所有集群
 
-### 边界与已知限制
+- 多集群总览给出每个集群的 Ready 健康条件、节点/Pod 规模和跨集群工作负载分布，故障集群排在前面。
+- 全局搜索支持跨集群查找资源，先把“问题在哪一层、哪个集群”定位出来。
+- 集群级 RBAC 让同一套界面按权限展示不同集群，不要求每个团队直连 kubeconfig。
 
-- **不是全量运行时扫描**：为了在 1000 节点集群上保持轻量，不读取全部 Pod，也不读取容器进程或 GPU 硬件状态。某个组件如果只以裸 Pod 或静态 Pod 方式运行，可能识别不到。
-- **启发式识别会有误判/漏判**：规则基于工作负载名、镜像名、CRD 和节点标签，同一组件可能有多种部署方式（例如外部托管的 Prometheus、非标准命名空间的 vLLM）。因此「未检测到」不等同于「没装」，「需确认」会明确标出需要人工核对的组件。
-- **读取失败会显式降级**：CRD、工作负载或节点读取失败时，响应里的 `partial` 为 `true`，并附带 `notes`；此时未匹配的组件会返回 `need check`（`unknown`），不会误报为「未检测到」。
-- **只读且不访问外网**：检测只调用集群 API 与本机已配置的 Prometheus 数据源；Atlas 目录内嵌在二进制里，运行时不会请求 Atlas 网站。卡片上的跳转链接只在你点击时打开浏览器。
+### 2. 沿资源关系跨层定位
 
-## 推荐怎么用它做落地评估
+KubeOsprey 不只是把资源按 Kind 平铺，而是尽量沿着真实关系往上、往下走：
 
-不用一次装齐 69 个组件。按「能不能跑满卡、能不能稳定产出 Token」倒推：
+- **算力 → 作业**：Pod → ReplicaSet / Job / JobSet / PyTorchJob / TFJob / RayCluster / RayJob / InferenceService，直接把一张卡归到具体训练或推理任务。
+- **调度 → 队列**：Pending Pod → Kueue Workload / ClusterQueue 或 Volcano PodGroup，区分“卡不够、配额没批、成组没凑齐”。
+- **工作负载 → 依赖**：Pod → Service / Ingress / Gateway API → PVC / PV，配合相关资源视图与拓扑视图查看上下游。
+- **节点 → 故障信号**：Node 资源、Condition、Taint 与设备插件上报的 GPU 资源结合，解释节点为什么不可调度或被隔离。
 
-1. **先看 L1**：如果节点有 GPU 资源但没有 GPU Operator / Device Plugin / DCGM Exporter，先补齐设备发现与指标采集；
-2. **再看 L2**：卡少人多、训练任务成组提交时，评估 Kueue、Volcano 或 KAI，先解决配额与排队可见性；
-3. **按业务选 L3 或 L4**：训练集群看 Kubeflow Trainer / JobSet / KubeRay；推理集群看 vLLM / SGLang、KServe 或 Gateway API Inference Extension；
-4. **最后补齐 L7 与 L6**：Prometheus、Grafana、DCGM、Argo CD / Flux 决定你能不能看见故障、回滚变更；多机多卡训练再深入 L6 的 RDMA / Multus / SR-IOV；
-5. **L5 按数据链路选**：对象存储、缓存与模型仓库按现有环境接入，不为了「覆盖地图」重复建设。
+### 3. 在同一上下文完成排障
 
-每一步都从 Atlas 专题里的选型表与生产坑开始，用落地地图确认现场，不要反过来用地图凑组件。
+- 指标（Prometheus / DCGM）、告警（Alertmanager）、事件、日志（单 Pod 与多 Pod 日志中心）挂在同一套集群上下文里，不需要在多个工具间复制资源名。
+- 健康诊断把节点、工作负载、存储、平台组件风险汇总成评分与可操作列表。
+- 内置 AI 助手可以读取当前资源、日志和指标，遵循当前用户 RBAC；MCP 客户端也可以接入同一套能力。
 
-## 与现有页面的分工
+### 4. 变更与治理闭环
 
-| 页面 | 回答的问题 | 与落地地图的关系 |
-| --- | --- | --- |
-| GPU 与加速卡（`/gpu`） | 哪张卡归哪个 Pod、GPU 节点健康状况、排队卡在哪 | L1 / L2 的深水区；落地地图给出全栈位置与缺失项 |
-| Karmada 只读视图（`/karmada`） | 多集群控制面与分发状态 | L7 多集群治理；落地地图只做安装检测 |
-| AI Infra 地图（`/ai-infra`） | 7 层 AI 基础设施装了什么、还缺什么、去哪里学 | 全栈索引与落地评估入口 |
+- 在线编辑 YAML、扩缩容、重启、批量改镜像、Web 终端、kubectl、Kube Proxy 访问，覆盖日常运维动作。
+- 敏感变更走**变更计划**：AI 或 CI 发起的写操作先挂起，人工批准后执行，并支持回滚。
+- **资源历史**记录资源版本变化，RBAC 与审计日志记录谁在什么时间改了什么。
+- **Karmada 只读视图**展示成员集群、资源分发与 Work 状态；GitOps 控制器（Argo CD、Flux）继续负责发布，KubeOsprey 负责观察结果、审批变更和追踪历史。
 
-## HTTP API
+## 边界：不做什么
 
-两个接口都需要登录态，鉴权与其它集群接口一致：
+- **地图不放进产品菜单**：产品界面只放实际可用功能，地图与选型知识留在文档。
+- **不安装组件**：不在 KubeOsprey 里部署 GPU Operator、HAMi、Kueue、Volcano、vLLM、Argo CD 等。
+- **不接管调度与控制面**：不替代 Kubernetes 调度器、Kueue、Volcano、Karmada 或 GitOps 控制器。
+- **不做专项硬件诊断**：MIG 切分、vGPU 管理、RDMA 抓包、GPU reset 等继续交给对应组件与工具；KubeOsprey 把它们的资源与状态汇总到统一视图。
 
-```bash
-# 内嵌的 Atlas 目录（不访问集群）
-curl -s -b cookie.txt https://kube-osprey.example.com/api/v1/ai-infra/catalog
+## 在产品里找到文档
 
-# 当前集群的落地检测
-curl -s -b cookie.txt -H "x-cluster-name: prod" \
-  https://kube-osprey.example.com/api/v1/ai-infra/stack
-```
-
-`/api/v1/ai-infra/stack` 返回摘要（节选）：
-
-```json
-{
-  "catalogVersion": "2026-12-17",
-  "atlasUrl": "https://fadewalk.github.io/ai-infra-atlas/",
-  "cluster": "prod",
-  "partial": false,
-  "summary": {
-    "total": 69,
-    "detected": 8,
-    "notFound": 41,
-    "unknown": 20,
-    "hotTotal": 39,
-    "hotDetected": 6,
-    "layersCovered": 4,
-    "gpuNodes": 16,
-    "nodes": 120,
-    "workloads": 420,
-    "crds": 85,
-    "gpuResources": 128
-  },
-  "layers": [
-    {
-      "id": "L1",
-      "name": "算力与设备",
-      "total": 10,
-      "detected": 3,
-      "hotTotal": 8,
-      "hotDetected": 2,
-      "components": [
-        {
-          "id": "gpu-operator",
-          "name": "NVIDIA GPU Operator",
-          "status": "detected",
-          "health": "healthy",
-          "evidence": [
-            { "kind": "Deployment", "namespace": "gpu-operator", "name": "gpu-operator", "detail": "1/1 ready" }
-          ]
-        }
-      ]
-    }
-  ],
-  "recommendations": [
-    {
-      "layer": "L1",
-      "layerName": "算力与设备",
-      "title": "L1 算力与设备：5 个重点组件尚未检测到",
-      "detail": "按 Atlas 专题评估是否需要落地：DCGM Exporter、MIG 硬件切分、……",
-      "componentIds": ["dcgm", "mig"],
-      "topicUrl": "https://fadewalk.github.io/ai-infra-atlas/gpu.html"
-    }
-  ]
-}
-```
-
-完整字段以实际接口返回为准。
-
-## 目录同步
-
-内嵌目录快照位于 `pkg/atlas/catalog.json`，来源于 [ai-infra-atlas](https://github.com/fadewalk/ai-infra-atlas) 首页的 `window.ATLAS_DATA`。Atlas 更新后，在仓库根目录运行：
-
-```bash
-node scripts/sync-ai-infra-atlas.mjs ../ai-infra-atlas/index.html
-```
-
-然后重新构建 KubeOsprey，并确认 `pkg/atlas/detect_test.go` 通过。检测规则在 `pkg/atlas/detect.go`，新增可自动识别的组件时同步补充规则与测试。
-
-## 插件
-
-插件源码在 `plugins/ai-infra-atlas`，复用 `GET /api/v1/ai-infra/stack`：
-
-```bash
-cd plugins/ai-infra-atlas
-pnpm install
-pnpm run build
-pnpm run pack
-```
-
-把生成的或从 Release 附件下载的 `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` 从 **插件管理 → 从文件安装** 上传即可。插件是纯前端模块，需要宿主已包含 `/api/v1/ai-infra/stack` 接口。
-
-## 相关阅读
-
-- [AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/)：从 GPU 到 Token 的生态地图
-- [GPU 与加速卡](./gpu.md)
-- [Karmada 只读视图](./karmada.md)
-- [KubeOsprey 与 Kite 的差异](./differences.md)
+KubeOsprey 产品的登录页页脚、初始化页，以及登录后的头像菜单里都有「产品文档」链接，点击会跳转到本站。文档导航中的 **AI Infra 地图** 就是本页；需要查看交互式生态地图时，再打开 [AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/)。

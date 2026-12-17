@@ -1,206 +1,73 @@
-# AI Infra Landing Map
+# AI Infra Atlas and KubeOsprey
 
-KubeOsprey is a **lightweight, cloud-native, AI-native** Kubernetes workspace. The AI Infra Landing Map aligns the 7 layers and 69 components of [AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/) with what is actually installed in the current cluster:
+[AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/) is a cloud-native AI infrastructure map from GPU to Token, organized into **7 layers and 69 components** covering compute, scheduling, training, inference, data, networking, and platform observability/GitOps.
 
-- **What you have**: runtime evidence from CRDs, workloads, node resources and the Prometheus integration;
-- **What is missing**: a review list based on Atlas must-know components and layers;
-- **Why it matters**: each component carries its Atlas description plus topic, course and handbook links.
+The map lives in the documentation to answer "what is a complete AI Infra stack made of, and why does each layer matter". The KubeOsprey product itself stays focused on day-to-day operations features. This page explains **how the seven Atlas layers map to existing KubeOsprey capabilities, and how KubeOsprey strings those layers into one operable workflow**.
 
-It is a **read-only landing map** — not an installer, scheduler or another control plane. KubeOsprey does not install GPU Operator, Kueue, vLLM or Argo CD for you; it aligns the map with the field.
+![AI Infra Atlas home](/screenshots/ai-infra-atlas.png)
 
-![AI Infra Landing Map](/screenshots/ai-infra-en.png)
+[Open the interactive AI Infra Atlas ↗](https://fadewalk.github.io/ai-infra-atlas/)
 
-## Getting started
+## Map vs. workspace
 
-Open **AI Infra Map** in the sidebar (path `/ai-infra`). Nothing extra needs to be installed; anyone with access to the current cluster sees:
-
-- detected components and evidence (for example `Deployment gpu-operator/gpu-operator · 1/1 ready`);
-- components not detected, with manual verification hints;
-- links from each component to its Atlas topic, interactive course and AI-Fundamentals handbook.
-
-If your sidebar configuration predates this page, apply the update hint or navigate directly to `/ai-infra`.
-
-::: tip Plugin edition
-If you do not want to upgrade the main binary, install the `plugins/ai-infra-atlas` plugin (`AI Infra Map`). It reuses the same backend API with identical detection semantics; download `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` from the GitHub Release assets.
-:::
-
-## Reading the page
-
-### Four top-level numbers
-
-| Metric | Meaning |
-| --- | --- |
-| Components detected | Components with runtime evidence / total Atlas components (69) |
-| Must-know coverage | How many of Atlas's 39 "must-know" components were detected |
-| Layers covered | Layers with at least one detected component, out of 7 |
-| GPU resources | Advertised GPU resources and GPU node count |
-
-### Layers and filters
-
-The page follows Atlas's seven layers:
-
-1. **L1 Compute & devices** — how GPUs are discovered, partitioned and allocated;
-2. **L2 Queue & scheduling** — Kueue, Volcano, KAI, Koordinator and peers;
-3. **L3 Training orchestration** — Kubeflow Trainer, JobSet, KubeRay, Argo Workflows and peers;
-4. **L4 Inference serving** — vLLM, SGLang, KServe, Gateway API Inference Extension, llm-d and peers;
-5. **L5 Data & storage** — Fluid, JuiceFS, 3FS, MinIO, Ceph and peers;
-6. **L6 High-speed network** — Multus, SR-IOV, RDMA, Cilium and peers;
-7. **L7 Platform, observability + GitOps** — Prometheus, Grafana, DCGM Exporter, Argo CD, Flux, Karmada and peers.
-
-Click a layer card to focus on it, or choose **All** to browse by layer. Search by component, org or description, and filter by status or **Must know**.
-
-### Component status
-
-Cards use only three statuses, so "unknown" never turns into "missing":
-
-| Status | Meaning | What to do |
+| | Answers | Boundary |
 | --- | --- | --- |
-| Detected | Clear runtime evidence was found | Check the evidence line for namespace, workload and ready replicas |
-| Not found | The scan completed but matched no signature | If it is truly absent, review the Atlas topic; if deployed another way, trust the cluster |
-| Needs check | No reliable automatic rule exists, or part of the scan failed | Read the manual hint or open the topic link |
+| **AI Infra Atlas (documentation map)** | Which components should exist, how to choose within each layer, and how they cooperate | A knowledge map and learning entry; does not connect to or change clusters |
+| **KubeOsprey (operations workspace)** | How those components are actually running, where they are stuck, and how to diagnose and change them | A lightweight single-binary workspace; does not install components or take over scheduling/control planes |
 
-A detected workload with unavailable replicas is additionally marked **Replicas not ready**.
+KubeOsprey does not reimplement GPU Operator, HAMi, Kueue, Volcano, vLLM, Argo CD, or similar components. It brings the resources, states, events, metrics, and logs they produce into one place and connects them through resource relationships.
 
-### Capabilities to consider next
+## Seven layers mapped to KubeOsprey features
 
-Missing must-know components are rolled up per layer with links to the corresponding Atlas topic. This is a **review entry point**, not a mandatory install list: an inference-only cluster does not need training orchestration components just to raise coverage.
+| Atlas layer | What it solves | KubeOsprey capability | Related docs |
+| --- | --- | --- | --- |
+| **L1 Compute & devices** | How GPUs are discovered, partitioned, and allocated | The [GPU & Accelerators](./gpu) page shows node/card ownership, exact vs. inferred labels, health conditions written by components such as NVSentinel, and node taints; [Health Diagnostics](./health-diagnostics) checks NotReady nodes and pressure; [Monitoring](./monitoring) connects Prometheus/DCGM for utilization trends | [GPU & Accelerators](./gpu) · [Monitoring](./monitoring) |
+| **L2 Queues & scheduling** | How jobs queue, gang-schedule, and preempt | Queue attribution and scheduling views on the GPU page read Kueue ClusterQueue/Workload and Volcano PodGroup, keeping the scheduler's original message; Pod events and workload status show whether a job is blocked on quota or gang scheduling | [GPU & Accelerators](./gpu) |
+| **L3 Training orchestration** | Turn N Pods into a resumable job | The GPU page follows ownerReferences from a card to Job, JobSet, PyTorchJob, TFJob, RayCluster, RayJob, and other owners; [Batch Operations](./batch-operations) and workload pages show object status; [Log Center](./log-center) aggregates logs across Pods, and the [AI Assistant](./ai-assistant) helps troubleshoot | [GPU & Accelerators](./gpu) · [Log Center](./log-center) · [AI Assistant](./ai-assistant) |
+| **L4 Inference serving** | Turn weights into an online service | Unified views for workloads, Services/Routes, and Gateway API resources; [Kube Proxy](./kube-proxy) reaches Pods/Services directly; [Monitoring](./monitoring), logs, and events locate service issues; inference workloads also get owner tracing (for example InferenceService) | [Kube Proxy](./kube-proxy) · [Monitoring](./monitoring) · [Logs](./logs) |
+| **L5 Data & storage** | Where data, models, and checkpoints live | Resource views for PVCs, PVs, and StorageClasses; storage checks in [Health Diagnostics](./health-diagnostics) cover PVC binding and capacity; events and [Resource History](./resource-history) trace changes | [Health Diagnostics](./health-diagnostics) · [Resource History](./resource-history) |
+| **L6 High-speed network** | How the data plane connects cards, nodes, and storage | Unified views for Nodes, Pods, Services, Ingresses, NetworkPolicies, and Gateway API resources; [Related Resources](./related-resources) and topology views connect dependencies, with logs and events for triage. Does not replace CNI, SR-IOV, or RDMA-specific diagnostics | [Related Resources](./related-resources) · [Log Center](./log-center) |
+| **L7 Platform observability + GitOps** | Monitoring, delivery, multi-cluster, and governance | [Monitoring](./monitoring) and PromQL, [Alert Center](./alert-center), [Log Center](./log-center), [Health Diagnostics](./health-diagnostics), [AI Assistant](./ai-assistant); [Change Plans](./change-plans) and [Resource History](./resource-history) provide approval, rollback, and audit; the read-only [Karmada view](./karmada) and multi-cluster overview cover cross-cluster distribution | [Monitoring](./monitoring) · [Alert Center](./alert-center) · [Karmada](./karmada) |
 
-## How detection works
+## How KubeOsprey strings the map together
 
-A scan reads only the following cluster data; it grows linearly with workloads and never lists pods:
+The map is layered, but real incidents cross layers. KubeOsprey connects them through four workflows:
 
-| Source | Purpose |
-| --- | --- |
-| CRD names and API groups | Identify operator/CRD components such as Kueue, Volcano, Kubeflow, KServe, Argo CD, Flux and Karmada |
-| Deployment / DaemonSet / StatefulSet names, namespaces and images | Identify GPU Operator, DCGM Exporter, vLLM, SGLang, Prometheus, Grafana and peers |
-| Node `status.allocatable` resources and labels | Identify `nvidia.com/gpu`, `amd.com/gpu`, Ascend resources, MIG labels, RDMA resources and more |
-| `CSIDriver` objects | Check whether CSI drivers exist |
-| Configured Prometheus integration in KubeOsprey | Evidence that Prometheus is integrated |
+### 1. One entry point for all clusters
 
-### Boundaries and known limits
+- The multi-cluster overview shows each cluster's Ready condition, node/Pod scale, and cross-cluster workload distribution, putting unhealthy clusters first.
+- Global search finds resources across clusters, so you first establish "which layer and which cluster".
+- Cluster-scoped RBAC exposes the same workspace according to permissions without handing out kubeconfig per team.
 
-- **Not a full runtime scan**: to stay lightweight on 1,000-node clusters, it does not list every pod or inspect container processes or GPU hardware. A component running only as a bare or static pod may be missed.
-- **Heuristics can both over- and under-match**: rules use workload names, images, CRDs and node labels, while components can be deployed in many ways (externally hosted Prometheus, unusually named vLLM workloads). "Not found" therefore does not prove "not installed", and "Needs check" explicitly calls out components requiring a human look.
-- **Failures degrade explicitly**: if CRD, workload or node reads fail, the response sets `partial: true` and adds `notes`; unmatched components then return `unknown` instead of a false "Not found".
-- **Read-only and offline**: detection only calls the cluster API and an already configured Prometheus; the Atlas catalog is embedded in the binary and no request is made to the Atlas site at runtime. Outbound links only open when you click them.
+### 2. Follow resource relationships across layers
 
-## Using it for landing decisions
+KubeOsprey does more than list resources by Kind; it follows real relationships up and down:
 
-Do not install all 69 components. Work backwards from "can we keep the GPUs busy and produce tokens reliably":
+- **Compute → workload**: Pod → ReplicaSet / Job / JobSet / PyTorchJob / TFJob / RayCluster / RayJob / InferenceService, tying a card directly to a training or inference job.
+- **Scheduling → queue**: Pending Pod → Kueue Workload / ClusterQueue or Volcano PodGroup, distinguishing "no free GPUs", "quota not granted", and "gang not complete".
+- **Workload → dependencies**: Pod → Service / Ingress / Gateway API → PVC / PV, with related resources and topology views for upstream/downstream context.
+- **Node → failure signals**: Node resources, Conditions, and Taints combined with GPU resources reported by device plugins explain why a node is unschedulable or cordoned.
 
-1. **Start with L1**: if nodes advertise GPUs without GPU Operator / Device Plugin / DCGM Exporter, fix discovery and metrics first;
-2. **Then L2**: when many users share few cards or training jobs need gang admission, evaluate Kueue, Volcano or KAI for quota and queue visibility;
-3. **Pick L3 or L4 by workload**: training clusters need Kubeflow Trainer / JobSet / KubeRay; inference clusters need vLLM / SGLang, KServe or Gateway API Inference Extension;
-4. **Close with L7 and L6**: Prometheus, Grafana, DCGM, Argo CD / Flux determine whether you can see faults and roll back changes; go deep on RDMA / Multus / SR-IOV for multi-node training;
-5. **Choose L5 by data path**: object storage, caches and model registries should fit your existing environment rather than duplicate it to fill the map.
+### 3. Troubleshoot in one context
 
-Start every step from the selection tables and production pitfalls in the Atlas topics, then verify against the landing map.
+- Metrics (Prometheus / DCGM), alerts (Alertmanager), events, and logs (single Pod and multi-Pod Log Center) share the same cluster context, with no copying resource names between tools.
+- Health Diagnostics rolls node, workload, storage, and platform risks into a score and an actionable list.
+- The built-in AI Assistant reads current resources, logs, and metrics under the current user's RBAC; MCP clients can use the same capabilities.
 
-## Division of labour
+### 4. Close the loop with change governance
 
-| Page | Question it answers | Relation to the landing map |
-| --- | --- | --- |
-| GPU & Accelerators (`/gpu`) | Which card a pod holds, GPU node health, where queued work is stuck | Deep dive for L1/L2; the landing map shows the full-stack position and gaps |
-| Karmada read-only view (`/karmada`) | Multi-cluster control plane and propagation status | L7 multi-cluster governance; the landing map only checks installation |
-| AI Infra Map (`/ai-infra`) | What is installed across the 7 layers, what is missing, where to learn | Full-stack index and landing assessment entry point |
+- Edit YAML, scale, restart, batch-update images, use Web Terminal, kubectl, and Kube Proxy for day-to-day operations.
+- Sensitive changes go through **Change Plans**: writes triggered by AI or CI wait for human approval, and can be rolled back.
+- **Resource History** tracks resource revisions; RBAC and audit logs record who changed what and when.
+- The read-only **Karmada view** shows member clusters, resource bindings, and Work status; GitOps controllers (Argo CD, Flux) still own delivery, while KubeOsprey observes results, gates changes, and tracks history.
 
-## HTTP API
+## Boundaries: what KubeOsprey does not do
 
-Both endpoints require login and follow the same cluster authorization model as other cluster APIs:
+- **The map is not a product menu**: the product UI only keeps usable features; the map and selection guidance stay in the docs.
+- **No component installation**: KubeOsprey does not deploy GPU Operator, HAMi, Kueue, Volcano, vLLM, Argo CD, etc.
+- **No scheduling or control-plane takeover**: it does not replace the Kubernetes scheduler, Kueue, Volcano, Karmada, or GitOps controllers.
+- **No dedicated hardware diagnostics**: MIG partitioning, vGPU management, RDMA packet capture, and GPU reset remain with the specialized components/tools; KubeOsprey aggregates their resources and status into one view.
 
-```bash
-# Embedded Atlas catalog (no cluster access)
-curl -s -b cookie.txt https://kube-osprey.example.com/api/v1/ai-infra/catalog
+## Finding the docs from the product
 
-# Live stack detection for the current cluster
-curl -s -b cookie.txt -H "x-cluster-name: prod" \
-  https://kube-osprey.example.com/api/v1/ai-infra/stack
-```
-
-`/api/v1/ai-infra/stack` response (excerpt):
-
-```json
-{
-  "catalogVersion": "2026-12-17",
-  "atlasUrl": "https://fadewalk.github.io/ai-infra-atlas/",
-  "cluster": "prod",
-  "partial": false,
-  "summary": {
-    "total": 69,
-    "detected": 8,
-    "notFound": 41,
-    "unknown": 20,
-    "hotTotal": 39,
-    "hotDetected": 6,
-    "layersCovered": 4,
-    "gpuNodes": 16,
-    "nodes": 120,
-    "workloads": 420,
-    "crds": 85,
-    "gpuResources": 128
-  },
-  "layers": [
-    {
-      "id": "L1",
-      "name": "算力与设备",
-      "total": 10,
-      "detected": 3,
-      "hotTotal": 8,
-      "hotDetected": 2,
-      "components": [
-        {
-          "id": "gpu-operator",
-          "name": "NVIDIA GPU Operator",
-          "status": "detected",
-          "health": "healthy",
-          "evidence": [
-            { "kind": "Deployment", "namespace": "gpu-operator", "name": "gpu-operator", "detail": "1/1 ready" }
-          ]
-        }
-      ]
-    }
-  ],
-  "recommendations": [
-    {
-      "layer": "L1",
-      "layerName": "算力与设备",
-      "title": "L1 算力与设备：5 个重点组件尚未检测到",
-      "detail": "按 Atlas 专题评估是否需要落地：DCGM Exporter、MIG 硬件切分、……",
-      "componentIds": ["dcgm", "mig"],
-      "topicUrl": "https://fadewalk.github.io/ai-infra-atlas/gpu.html"
-    }
-  ]
-}
-```
-
-Refer to the live API response for the complete schema.
-
-## Syncing the catalog
-
-The embedded snapshot lives in `pkg/atlas/catalog.json` and is extracted from `window.ATLAS_DATA` on the [ai-infra-atlas](https://github.com/fadewalk/ai-infra-atlas) home page. After Atlas updates, run from the repository root:
-
-```bash
-node scripts/sync-ai-infra-atlas.mjs ../ai-infra-atlas/index.html
-```
-
-Then rebuild KubeOsprey and make sure `pkg/atlas/detect_test.go` passes. Detection rules live in `pkg/atlas/detect.go`; add rules and tests together when a component gains a reliable runtime signature.
-
-## Plugin
-
-Plugin source lives in `plugins/ai-infra-atlas` and reuses `GET /api/v1/ai-infra/stack`:
-
-```bash
-cd plugins/ai-infra-atlas
-pnpm install
-pnpm run build
-pnpm run pack
-```
-
-Upload the generated or release-downloaded `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` via **Plugin Management → Install from file**. The plugin is frontend-only and expects the host to expose `/api/v1/ai-infra/stack`.
-
-## Related reading
-
-- [AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/)
-- [GPU and Accelerators](./gpu.md)
-- [Karmada read-only view](./karmada.md)
-- [Differences from Kite](./differences.md)
+The KubeOsprey login page footer, initialization page, and the avatar menu after sign-in include a **Documentation** link that opens this site. **AI Infra Atlas** in the docs navigation is this page; open [AI Infra Atlas](https://fadewalk.github.io/ai-infra-atlas/) when you want the interactive landscape.

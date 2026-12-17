@@ -10,7 +10,12 @@ export function Footer() {
             {t('login.footer', { year: new Date().getFullYear() })}
           </p>
           <div className="flex space-x-6 text-sm text-gray-500">
-            <a href="https://kitehq.dev" target="_blank" className="app-link">
+            <a
+              href="https://fadewalk.github.io/kube-osprey/"
+              target="_blank"
+              rel="noreferrer"
+              className="app-link"
+            >
               {t('login.documentation')}
             </a>
             <a

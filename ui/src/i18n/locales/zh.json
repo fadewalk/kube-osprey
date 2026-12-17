@@ -17,6 +17,7 @@
       "customizeSidebar": "自定义侧边栏",
       "delete": "删除",
       "describe": "描述",
+      "documentation": "产品文档",
       "download": "下载",
       "disable": "禁用",
       "done": "完成",
@@ -506,8 +507,7 @@
     "udproutes": "UDP 路由",
     "workloadImages": "镜像版本管理",
     "gpu": "算力资源",
-    "karmada": "Karmada 视图",
-    "aiInfra": "AI Infra 地图"
+    "karmada": "Karmada 视图"
   },
   "overview": {
     "title": "概览",
@@ -2554,73 +2554,5 @@
     },
     "refreshError": "加载 Karmada 视图失败。",
     "loading": "正在读取 Karmada 对象…"
-  },
-  "aiInfra": {
-    "badge": "轻量 · 云原生 · AI 原生",
-    "title": "AI Infra 落地地图",
-    "description": "把 AI Infra Atlas 的 7 层 69 个组件映射到当前集群真实安装情况：看得到已经有什么、还缺什么，以及每一层为什么重要。",
-    "catalogVersion": "Atlas 数据 {{version}}",
-    "openAtlas": "打开 AI Infra Atlas",
-    "partial": "部分资源读取失败，检测结果可能不完整",
-    "loadFailed": "加载 AI Infra 地图失败",
-    "hot": "常问",
-    "why": "为什么重要",
-    "evidence": "检测依据",
-    "notFoundHint": "当前集群未检测到该组件的运行时特征；如果已经通过其他方式部署，请以集群实际配置为准。",
-    "links": {
-      "topic": "本站专题",
-      "course": "交互课程",
-      "doc": "AI-Fundamentals"
-    },
-    "health": {
-      "healthy": "健康",
-      "degraded": "副本未就绪"
-    },
-    "status": {
-      "detected": "已检测",
-      "notFound": "未检测到",
-      "unknown": "需确认"
-    },
-    "summary": {
-      "detected": "已检测组件",
-      "unknownCount": "另有 {{count}} 个需人工确认",
-      "hot": "重点组件覆盖",
-      "hotHint": "Atlas 标出的 39 个常问组件",
-      "layers": "覆盖分层",
-      "layersHint": "{{nodes}} 个节点 · {{workloads}} 个工作负载",
-      "gpu": "GPU 资源",
-      "gpuUnit": "卡",
-      "gpuHint": "{{nodes}} 个 GPU 节点"
-    },
-    "recommendations": {
-      "title": "下一步可补齐的能力",
-      "description": "按 Atlas 的分层视角，优先评估当前集群尚未检测到的重点组件；点击进入专题查看选型与生产坑。",
-      "read": "看专题",
-      "layerGap": "{{layer}} · {{name}}：{{count}} 个重点组件尚未检测到",
-      "detail": "按 Atlas 专题评估是否需要落地：{{names}}"
-    },
-    "layers": {
-      "all": "全部",
-      "allCount": "{{detected}}/{{total}} 已检测",
-      "hot": "重点 {{detected}}/{{total}}",
-      "detectedCount": "{{detected}}/{{total}}"
-    },
-    "filters": {
-      "search": "搜索组件 / 组织 / 关键词",
-      "all": "全部"
-    },
-    "empty": {
-      "title": "没有匹配的组件",
-      "description": "换一个关键词或筛选条件再试。"
-    },
-    "layerNames": {
-      "L1": "算力与设备",
-      "L2": "队列与调度",
-      "L3": "训练编排",
-      "L4": "推理服务",
-      "L5": "数据与存储",
-      "L6": "高速网络",
-      "L7": "平台与观测 + GitOps"
-    }
   }
 }
