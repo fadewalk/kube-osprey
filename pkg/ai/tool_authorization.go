@@ -19,6 +19,10 @@ type toolPermission struct {
 	Resource  string
 	Verb      string
 	Namespace string
+	// ClusterOnly marks a permission that grants access to the target cluster
+	// as a whole (rbac.CanAccessCluster) without pinning a resource/verb. It
+	// matches the GPU console pages, which expose the same read models.
+	ClusterOnly bool
 }
 
 func permissionNamespace(resource resourceInfo, namespace string) string {
@@ -88,6 +92,13 @@ func requiredToolPermissions(ctx context.Context, cs *cluster.ClientSet, toolNam
 			{Resource: string(common.Namespaces), Verb: string(common.VerbGet), Namespace: ""},
 			{Resource: string(common.Services), Verb: string(common.VerbGet), Namespace: common.AllNamespaces},
 		}, nil
+	case "get_gpu_overview", "list_gpu_nodes", "get_gpu_queue", "get_gpu_diagnosis", "get_gpu_finops":
+		// The GPU read models aggregate the same public cluster state the GPU
+		// console pages serve, and those pages gate on cluster access only
+		// (rbac.CanAccessCluster). Per-user signals stay least-privilege: the
+		// diagnosis report enforces its own pods/log RBAC per namespace inside
+		// pkg/gpu, so no log fingerprint is disclosed without permission.
+		return []toolPermission{{ClusterOnly: true}}, nil
 	case "create_resource":
 		obj, err := parseResourceYAML(args)
 		if err != nil {
@@ -213,6 +224,12 @@ func AuthorizeToolForUser(ctx context.Context, cs *cluster.ClientSet, user pkgmo
 	}
 
 	for _, permission := range permissions {
+		if permission.ClusterOnly {
+			if rbac.CanAccessCluster(user, cs.Name) {
+				continue
+			}
+			return fmt.Errorf("forbidden: user %s cannot access cluster %s", user.Key(), cs.Name)
+		}
 		if rbac.CanAccess(user, permission.Resource, permission.Verb, cs.Name, permission.Namespace) {
 			continue
 		}
@@ -247,6 +264,11 @@ var readOnlyTools = map[string]struct{}{
 	"get_pod_logs":         {},
 	"get_cluster_overview": {},
 	"query_prometheus":     {},
+	"get_gpu_overview":     {},
+	"list_gpu_nodes":       {},
+	"get_gpu_queue":        {},
+	"get_gpu_diagnosis":    {},
+	"get_gpu_finops":       {},
 }
 
 // RunTool authorizes and executes a read-only built-in tool for an explicit
@@ -334,6 +356,16 @@ func executeBuiltinTool(ctx context.Context, cs *cluster.ClientSet, user pkgmode
 		return executeExecInPod(ctx, cs, user, args)
 	case "get_cluster_overview":
 		return executeGetClusterOverview(ctx, cs)
+	case "get_gpu_overview":
+		return executeGetGPUOverview(ctx, cs)
+	case "list_gpu_nodes":
+		return executeListGPUNodes(ctx, cs, args)
+	case "get_gpu_queue":
+		return executeGetGPUQueue(ctx, cs)
+	case "get_gpu_diagnosis":
+		return executeGetGPUDiagnosis(ctx, cs, user)
+	case "get_gpu_finops":
+		return executeGetGPUFinOps(ctx, cs, args)
 	case "create_resource":
 		return executeCreateResource(ctx, cs, user, args)
 	case "apply_resource":

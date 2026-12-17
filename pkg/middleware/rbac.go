@@ -12,10 +12,149 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// nonResourceRoutePolicy declares how the RBAC middleware treats a
+// cluster-scoped route that does not map to a Kubernetes resource URL
+// (everything registered in routes.go registerClusterProtectedRoutes outside
+// resources.RegisterRoutes).
+type nonResourceRoutePolicy int
+
+const (
+	// policyClusterAccess requires cluster-level access (rbac.CanAccessCluster).
+	// Used for routes exposing cluster-wide data whose handlers only re-check
+	// cluster access.
+	policyClusterAccess nonResourceRoutePolicy = iota
+
+	// policyHandlerEnforced lets the request through so the handler applies its
+	// own finer-grained RBAC check; requiring blanket cluster access here would
+	// tighten the effective policy and break namespace- or resource-scoped
+	// users. Every rule with this policy documents the handler's check in
+	// reason.
+	policyHandlerEnforced
+)
+
+// nonResourceRoute is one entry of the declarative policy table. path is
+// matched against the gin route template (c.FullPath()) with common.Base, the
+// /api/v1 prefix and the /_clusters/:cluster prefix removed, so one entry
+// covers both /api/v1/<path> and /api/v1/_clusters/<cluster>/<path>.
+type nonResourceRoute struct {
+	path   string
+	prefix bool
+	policy nonResourceRoutePolicy
+	reason string // mandatory for policyHandlerEnforced entries
+}
+
+// nonResourceRoutePolicies declares the upfront RBAC policy for every
+// non-resource route registered by registerClusterProtectedRoutes. Resource
+// routes (resources.RegisterRoutes, /topology) are intentionally absent: they
+// keep flowing through the resource check below, and any route missing from
+// this table fails closed there.
+var nonResourceRoutePolicies = []nonResourceRoute{
+	// Cluster-wide read views; handlers re-check rbac.CanAccessCluster.
+	{path: "/overview", policy: policyClusterAccess},
+	{path: "/health-report", policy: policyClusterAccess},
+	{path: "/prometheus/resource-usage-history", policy: policyClusterAccess},
+	{path: "/gpu/", prefix: true, policy: policyClusterAccess},
+
+	// Raw Prometheus queries require an explicit get grant on the "prometheus"
+	// pseudo-resource in _all namespaces (metrics/query.go) — finer than
+	// cluster access.
+	{path: "/prometheus/query", policy: policyHandlerEnforced,
+		reason: "handler requires CanAccessAllNamespaces(prometheus, get)"},
+	{path: "/prometheus/query_range", policy: policyHandlerEnforced,
+		reason: "handler requires CanAccessAllNamespaces(prometheus, get)"},
+	// Per-object metrics; handlers require get on the pod / PVC in the URL namespace.
+	{path: "/prometheus/pods/", prefix: true, policy: policyHandlerEnforced,
+		reason: "handler requires get on pods in the URL namespace"},
+	{path: "/prometheus/pvcs/", prefix: true, policy: policyHandlerEnforced,
+		reason: "handler requires get on persistentvolumeclaims in the URL namespace"},
+	// Alertmanager views; handlers require get/create/delete on the
+	// "alertmanager" pseudo-resource in _all namespaces.
+	{path: "/alertmanager/", prefix: true, policy: policyHandlerEnforced,
+		reason: "handler requires CanAccessAllNamespaces(alertmanager, verb)"},
+
+	// WebSocket sessions; handlers enforce per-target RBAC during upgrade.
+	{path: "/logs/:namespace/:podName/ws", policy: policyHandlerEnforced,
+		reason: "handler requires log on pods in the URL namespace"},
+	{path: "/terminal/:namespace/:podName/ws", policy: policyHandlerEnforced,
+		reason: "handler requires exec on pods in the URL namespace"},
+	{path: "/node-terminal/:nodeName/ws", policy: policyHandlerEnforced,
+		reason: "handler requires exec on nodes plus the admin role"},
+	{path: "/kubectl-terminal/ws", policy: policyHandlerEnforced,
+		reason: "handler requires the admin role"},
+
+	// Search filters every result by cluster access and per-resource
+	// namespace/verb permissions, so no blanket cluster grant is required.
+	{path: "/search", policy: policyHandlerEnforced,
+		reason: "handler filters results by CanAccessCluster and per-namespace CanAccess"},
+
+	// Mutations re-check per-resource verb permissions in the target namespace.
+	{path: "/resources/apply", policy: policyHandlerEnforced,
+		reason: "handler requires create/update on the applied resource"},
+	{path: "/resources/resolve", policy: policyHandlerEnforced,
+		reason: "handler requires get on the resolved resource"},
+	{path: "/workload-ops/", prefix: true, policy: policyHandlerEnforced,
+		reason: "handler requires update on the workload kind in the URL namespace"},
+	{path: "/namespaces/:namespace/:kind/:name/proxy/", prefix: true, policy: policyHandlerEnforced,
+		reason: "handler restricts kind to pods/services and requires get in the URL namespace"},
+
+	// AI chat authorizes every tool call through the RBAC tool allowlist.
+	{path: "/ai/chat", policy: policyHandlerEnforced,
+		reason: "handler checks rbac.CanAccess per tool call"},
+	{path: "/ai/continue", policy: policyHandlerEnforced,
+		reason: "handler checks rbac.CanAccess per tool call"},
+
+	// Catalog endpoints without cluster data: static template rows, image tags
+	// from external registries (registry address allowlist enforced) and chart
+	// catalogs from admin-managed repositories.
+	{path: "/templates", policy: policyHandlerEnforced,
+		reason: "static template catalog, no cluster data"},
+	{path: "/image/tags", policy: policyHandlerEnforced,
+		reason: "registry lookup with blocked-address guard, no cluster data"},
+	{path: "/charts/", prefix: true, policy: policyHandlerEnforced,
+		reason: "chart catalog from admin-managed repositories, no cluster data"},
+}
+
+// matchNonResourceRoute returns the policy declared for a route template.
+// Matching always uses c.FullPath(), never the raw request URL, so encoded
+// path segments cannot select a policy the registered route does not have.
+func matchNonResourceRoute(fullPath string) (nonResourceRoute, bool) {
+	key := fullPath
+	if common.Base != "" {
+		key = strings.TrimPrefix(key, common.Base)
+	}
+	key = strings.TrimPrefix(key, "/api/v1")
+	key = strings.TrimPrefix(key, "/_clusters/:cluster")
+	if key == "" {
+		return nonResourceRoute{}, false
+	}
+	for _, route := range nonResourceRoutePolicies {
+		if route.prefix {
+			if strings.HasPrefix(key, route.path) {
+				return route, true
+			}
+		} else if key == route.path {
+			return route, true
+		}
+	}
+	return nonResourceRoute{}, false
+}
+
 func RBACMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user := c.MustGet("user").(model.User)
 		cs := c.MustGet("cluster").(*cluster.ClientSet)
+
+		// Declarative policy for non-resource routes; unmatched paths fall
+		// through to the resource check below, which rejects URLs that do not
+		// parse as resource requests.
+		if rule, ok := matchNonResourceRoute(c.FullPath()); ok {
+			if rule.policy == policyClusterAccess && !rbac.CanAccessCluster(user, cs.Name) {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+				return
+			}
+			c.Next()
+			return
+		}
 
 		verbs := method2verb(c.Request.Method)
 		path := c.Request.URL.EscapedPath()

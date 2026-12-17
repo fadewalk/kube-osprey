@@ -20,8 +20,10 @@ const (
 	NodeTerminalPodName    = "kube-osprey-node-terminal-agent"
 	KubectlTerminalPodName = "kube-osprey-kubectl-agent"
 
-	// DefaultPluginCatalogURL is used when no catalog URL is configured in settings.
-	DefaultPluginCatalogURL = "https://plugins.kitehq.dev/catalog.json"
+	// DefaultPluginCatalogURL is the fallback when no catalog URL is configured
+	// in settings; empty by default so no upstream server is contacted unless
+	// an admin configures one.
+	DefaultPluginCatalogURL = ""
 
 	KubectlAnnotation = "kubectl.kubernetes.io/last-applied-configuration"
 
@@ -159,21 +161,9 @@ func SetManagedSections(sections map[string]bool) {
 	}
 }
 
-var legacyEnvWarned sync.Map
-
-// Getenv reads KUBE_OSPREY_<name>. The pre-rename KITE_<name> is still honored
-// so existing deployments keep working, with a one-time warning per variable.
+// Getenv reads KUBE_OSPREY_<name>.
 func Getenv(name string) string {
-	if v := os.Getenv("KUBE_OSPREY_" + name); v != "" {
-		return v
-	}
-	v := os.Getenv("KITE_" + name)
-	if v != "" {
-		if _, warned := legacyEnvWarned.LoadOrStore(name, true); !warned {
-			klog.Warningf("KITE_%s is deprecated, set KUBE_OSPREY_%s instead", name, name)
-		}
-	}
-	return v
+	return os.Getenv("KUBE_OSPREY_" + name)
 }
 
 func loadMCPEnvs() {

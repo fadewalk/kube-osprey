@@ -10,6 +10,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -25,6 +26,15 @@ import (
 
 // DefaultServiceTTL matches the model default; overridable in tests.
 const DefaultServiceTTL = model.DefaultChangePlanTTL
+
+// Sentinel errors so REST callers can map step failures to precise status
+// codes; they wrap the underlying cause.
+var (
+	ErrPlanNotOpen    = errors.New("plan is not open for steps")
+	ErrToolNotAllowed = errors.New("tool not allowed in change plans")
+	ErrNotAuthorized  = errors.New("not authorized for this mutation")
+	ErrUnknownCluster = errors.New("unknown cluster")
+)
 
 type Service struct {
 	cm *cluster.ClusterManager
@@ -95,7 +105,7 @@ func (s *Service) CreatePlan(user model.User, clientName, agentSessionID, descri
 // plan. RBAC is checked against the plan creator here and again at apply time.
 func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, toolName, description string, args map[string]any) (*model.ChangePlanStep, error) {
 	if !ai.IsPlanMutationTool(toolName) {
-		return nil, fmt.Errorf("tool %q is not allowed in change plans", toolName)
+		return nil, fmt.Errorf("%w: %q", ErrToolNotAllowed, toolName)
 	}
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&model.ChangePlan{}).
@@ -105,7 +115,7 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return fmt.Errorf("plan %d is not open for steps (wrong state or owner)", planID)
+			return fmt.Errorf("%w: plan %d is not open (wrong state or owner)", ErrPlanNotOpen, planID)
 		}
 		return nil
 	}); err != nil {
@@ -114,10 +124,10 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 
 	cs, err := s.clientSet(mapString(args, "cluster"))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrUnknownCluster, err)
 	}
 	if err := s.authorize(ctx, cs, user, toolName, args); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrNotAuthorized, err)
 	}
 
 	step := &model.ChangePlanStep{
@@ -149,6 +159,16 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 		step.DryRunResponse = dryErr.Error()
 	}
 
+	// Blast radius: fill in the step's targets and quantify its impact.
+	snapshot := after
+	if snapshot == nil {
+		snapshot = before
+	}
+	impact := s.computeStepImpact(ctx, cs, toolName, args, snapshot)
+	step.Namespace = impact.Namespace
+	step.Resource = impact.Resource
+	step.AffectedJSON = marshalJSON(impact)
+
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		var count int64
 		if err := tx.Model(&model.ChangePlanStep{}).Where("plan_id = ?", planID).Count(&count).Error; err != nil {
@@ -156,6 +176,9 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 		}
 		step.Seq = int(count) + 1
 		if err := tx.Create(step).Error; err != nil {
+			return err
+		}
+		if _, err := recomputeBlastRadius(tx, planID); err != nil {
 			return err
 		}
 		return tx.Model(&model.ChangePlan{}).Where("id = ?", planID).
@@ -461,6 +484,14 @@ func marshalSnapshot(v map[string]any) string {
 	if v == nil {
 		return ""
 	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+
+func marshalJSON(v any) string {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return ""

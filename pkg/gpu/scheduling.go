@@ -280,8 +280,9 @@ func collectVolcano(ctx context.Context, cs *cluster.ClientSet) (*VolcanoReport,
 
 // preferredGroupVersion returns the version discovery ranks first for a group,
 // so a cluster on v1beta2 is read as v1beta2 instead of whatever we coded.
+// Discovery answers are served through the short-TTL cache.
 func preferredGroupVersion(cs *cluster.ClientSet, group string) (string, bool) {
-	groups, err := cs.K8sClient.ClientSet.Discovery().ServerGroups()
+	groups, err := cachedServerGroups(cs)
 	if err != nil {
 		return "", false
 	}

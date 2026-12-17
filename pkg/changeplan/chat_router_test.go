@@ -10,7 +10,7 @@ import (
 )
 
 // TestChatRouterSubmitAndAutoApply drives the embedded-assistant flow:
-// submit creates a kite-chat plan pending approval, and approving it applies
+// submit creates a chat plan pending approval, and approving it applies
 // the plan automatically without any token.
 func TestChatRouterSubmitAndAutoApply(t *testing.T) {
 	setupPlanDB(t)

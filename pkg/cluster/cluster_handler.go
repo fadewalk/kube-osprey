@@ -19,7 +19,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
-// clusterAgentServerURL derives the Kite server URL from the request context,
+// clusterAgentServerURL derives the KubeOsprey server URL from the request context,
 // using common.Host / X-Forwarded-Host / request host and common.Base.
 func clusterAgentServerURL(c *gin.Context) string {
 	scheme := "http"

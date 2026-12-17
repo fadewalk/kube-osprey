@@ -981,6 +981,101 @@ func metricsTools() []toolDef {
 	}
 }
 
+// gpuTools exposes the read-only GPU observability, queue, causal diagnosis
+// and FinOps models on the MCP endpoint. Every tool delegates to ai.RunTool,
+// which enforces cluster access (and, inside pkg/gpu, per-user pods/log gating
+// for the diagnosis report) exactly like the chat assistant.
+func gpuTools() []toolDef {
+	gpuPermissionComment := func(context.Context, *toolContext, map[string]any) ([]toolPermission, error) {
+		// Authorized inside ai.RunTool: cluster access for the report itself,
+		// per-user pods/log for diagnosis log fingerprints.
+		return nil, nil
+	}
+	return []toolDef{
+		{
+			name:        "get_gpu_overview",
+			description: "Get a read-only overview of the cluster's GPU fleet: GPU node count, healthy vs quarantined nodes, card capacity/allocated/free, and pending GPU jobs.",
+			schema: `{"type":"object","properties":{` +
+				`"cluster":{"type":"string","description":"Cluster name. Omit for the default cluster."}},` +
+				`"required":[]}`,
+			resolveCluster: true,
+			readOnly:       true,
+			permissions:    gpuPermissionComment,
+			run: func(ctx context.Context, tctx *toolContext, _ map[string]any) (any, error) {
+				return ai.RunTool(ctx, tctx.cs, tctx.user, "get_gpu_overview", map[string]any{})
+			},
+		},
+		{
+			name:        "list_gpu_nodes",
+			description: "List GPU-capable nodes with per-card detail: model, MIG profile, owners (including shared/vGPU cards), health, and live DCGM telemetry when the cluster exposes it. Degrades gracefully without Prometheus.",
+			schema: `{"type":"object","properties":{` +
+				`"cluster":{"type":"string","description":"Cluster name. Omit for the default cluster."},` +
+				`"node":{"type":"string","description":"Exact node name to inspect one node."},` +
+				`"namespace":{"type":"string","description":"Keep only nodes whose cards are held by a workload in this namespace."},` +
+				`"pod":{"type":"string","description":"Exact pod name: keep only nodes holding a card for this pod."}},` +
+				`"required":[]}`,
+			resolveCluster: true,
+			readOnly:       true,
+			permissions:    gpuPermissionComment,
+			run: func(ctx context.Context, tctx *toolContext, args map[string]any) (any, error) {
+				return ai.RunTool(ctx, tctx.cs, tctx.user, "list_gpu_nodes", map[string]any{
+					"node":      optionalString(args, "node"),
+					"namespace": optionalString(args, "namespace"),
+					"pod":       optionalString(args, "pod"),
+				})
+			},
+		},
+		{
+			name:        "get_gpu_queue",
+			description: "Explain why GPU workloads are not scheduled yet: pending pods grouped by top-level workload with scheduler blocker reasons, requested GPUs, and priority.",
+			schema: `{"type":"object","properties":{` +
+				`"cluster":{"type":"string","description":"Cluster name. Omit for the default cluster."}},` +
+				`"required":[]}`,
+			resolveCluster: true,
+			readOnly:       true,
+			permissions:    gpuPermissionComment,
+			run: func(ctx context.Context, tctx *toolContext, _ map[string]any) (any, error) {
+				return ai.RunTool(ctx, tctx.cs, tctx.user, "get_gpu_queue", map[string]any{})
+			},
+		},
+		{
+			name:        "get_gpu_diagnosis",
+			description: "Get the read-only cross-layer causal GPU fault diagnosis: evidence-backed findings across node, hardware, scheduling and workload layers, including Xid, NCCL and vLLM/inference-engine signals. Pod log fingerprints only cover namespaces where the current user holds pods/log permission.",
+			schema: `{"type":"object","properties":{` +
+				`"cluster":{"type":"string","description":"Cluster name. Omit for the default cluster."}},` +
+				`"required":[]}`,
+			resolveCluster: true,
+			readOnly:       true,
+			permissions:    gpuPermissionComment,
+			run: func(ctx context.Context, tctx *toolContext, _ map[string]any) (any, error) {
+				return ai.RunTool(ctx, tctx.cs, tctx.user, "get_gpu_diagnosis", map[string]any{})
+			},
+		},
+		{
+			name:        "get_gpu_finops",
+			description: "Get the read-only GPU FinOps report: static per-namespace GPU allocation plus DCGM-backed waste candidates, multi-GPU skew and inference metrics. Degrades to static allocation with dcgmAvailable=false without Prometheus.",
+			schema: `{"type":"object","properties":{` +
+				`"cluster":{"type":"string","description":"Cluster name. Omit for the default cluster."},` +
+				`"window":{"type":"string","enum":["5m","15m","30m","1h","3h","6h","12h","24h","2d","7d"],"description":"Prometheus lookback window, default 1h."},` +
+				`"util_threshold":{"type":"number","description":"Idle-utilization cut-off in percent (0-100) for waste candidates, default 15."}},` +
+				`"required":[]}`,
+			resolveCluster: true,
+			readOnly:       true,
+			permissions:    gpuPermissionComment,
+			run: func(ctx context.Context, tctx *toolContext, args map[string]any) (any, error) {
+				toolArgs := map[string]any{}
+				if window := optionalString(args, "window"); window != "" {
+					toolArgs["window"] = window
+				}
+				if threshold, ok := args["util_threshold"].(float64); ok {
+					toolArgs["util_threshold"] = threshold
+				}
+				return ai.RunTool(ctx, tctx.cs, tctx.user, "get_gpu_finops", toolArgs)
+			},
+		},
+	}
+}
+
 // toolDefs aggregates every read-only tool exposed on the MCP endpoint.
 func toolDefs() []toolDef {
 	var defs []toolDef
@@ -989,5 +1084,6 @@ func toolDefs() []toolDef {
 	defs = append(defs, podTools()...)
 	defs = append(defs, accessTools()...)
 	defs = append(defs, metricsTools()...)
+	defs = append(defs, gpuTools()...)
 	return defs
 }

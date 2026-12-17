@@ -89,7 +89,7 @@ type GeneralSetting struct {
 	EnableMFA             bool   `json:"enableMFA" gorm:"column:enable_mfa;type:boolean;not null;default:true"`
 	EnablePasskeyLogin    bool   `json:"enablePasskeyLogin" gorm:"column:enable_passkey_login;type:boolean;not null;default:true"`
 	LoginPrompt           string `json:"loginPrompt" gorm:"column:login_prompt;type:text"`
-	// Branding overrides: empty values keep the built-in Kite logo and title.
+	// Branding overrides: empty values keep the built-in KubeOsprey logo and title.
 	SiteTitle               string       `json:"siteTitle" gorm:"column:site_title;type:varchar(100)"`
 	SiteLogo                string       `json:"siteLogo" gorm:"column:site_logo;type:varchar(2048)"`
 	JWTSecret               SecretString `json:"-" gorm:"column:jwt_secret;type:text"`

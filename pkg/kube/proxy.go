@@ -47,9 +47,9 @@ func HandleProxy(c *gin.Context, client *K8sClient, kind, namespace, name, proxy
 
 	header := c.Writer.Header()
 	copyHeader(header, resp.Header)
-	// Upstream content is untrusted but served on Kite's origin: drop headers the
+	// Upstream content is untrusted but served on KubeOsprey's origin: drop headers the
 	// browser applies to the whole origin and sandbox the document into an opaque
-	// origin so it cannot use the viewer's Kite session.
+	// origin so it cannot use the viewer's KubeOsprey session.
 	for k := range header {
 		if strings.HasPrefix(strings.ToLower(k), "access-control-") {
 			header.Del(k)

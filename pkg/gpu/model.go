@@ -24,18 +24,58 @@ var resourceKeys = map[string]string{
 	"amd.com/gpu":    VendorAMD,
 }
 
-// Card is one physical accelerator as seen on a node.
+// Card is one accelerator slot as seen on a node: a whole GPU or, on MIG
+// nodes, one schedulable MIG slice.
 type Card struct {
 	Index  int    `json:"index"`
 	UUID   string `json:"uuid,omitempty"`
 	Model  string `json:"model,omitempty"`
 	Vendor string `json:"vendor"`
-	// Owner is nil when the card is idle.
+	// MIGProfile is set on cards generated from a nvidia.com/mig-* resource,
+	// e.g. "1g.5gb" for nvidia.com/mig-1g.5gb; empty on whole-GPU cards.
+	MIGProfile string `json:"migProfile,omitempty"`
+	// Owner is nil when the card is idle. On a card with several occupants it
+	// keeps pointing at the first one for backward compatibility; Owners
+	// carries everyone.
 	Owner *CardOwner `json:"owner,omitempty"`
+	// Owners lists every workload holding the card — one entry for an
+	// exclusively owned card, several when the same physical UUID is shared
+	// (vGPU / shared schedulers such as HAMi). The second tenant is kept, not
+	// dropped.
+	Owners []CardOwner `json:"owners,omitempty"`
+	// Shared marks a card occupied by more than one workload.
+	Shared bool `json:"shared,omitempty"`
 	// Attribution is AttributionUUID when Owner was resolved from the device
 	// plugin's UUID environment, AttributionInferred when it was derived from
 	// resource requests alone.
 	Attribution string `json:"attribution,omitempty"`
+	// Telemetry is the card's live DCGM reading, merged when the cluster
+	// exposes dcgm-exporter series; nil means no live data for this card.
+	Telemetry *CardTelemetry `json:"telemetry,omitempty"`
+}
+
+// CardTelemetry is one card's live DCGM snapshot. Zero values mean the
+// underlying series was absent; Live distinguishes a matched card from a
+// missing one.
+type CardTelemetry struct {
+	UtilPct     float64 `json:"utilPct"`
+	MemUsedMiB  float64 `json:"memUsedMiB"`
+	MemTotalMiB float64 `json:"memTotalMiB"`
+	TempCelsius float64 `json:"tempCelsius"`
+	PowerWatts  float64 `json:"powerWatts"`
+	XIDErrors   float64 `json:"xidErrors"`
+	Live        bool    `json:"live"`
+}
+
+// NodeTelemetrySummary aggregates the live card readings for a node header.
+// Live is true when at least one card matched a DCGM series.
+type NodeTelemetrySummary struct {
+	AvgUtilPct      float64 `json:"avgUtilPct"`
+	MaxTempCelsius  float64 `json:"maxTempCelsius"`
+	TotalPowerWatts float64 `json:"totalPowerWatts"`
+	MemUsedMiB      float64 `json:"memUsedMiB"`
+	MemTotalMiB     float64 `json:"memTotalMiB"`
+	Live            bool    `json:"live"`
 }
 
 // CardOwner describes the workload holding a card.
@@ -81,6 +121,17 @@ type HealthCondition struct {
 	Problem bool `json:"problem"`
 }
 
+// MIGProfileSummary breaks down one MIG slice profile the node advertises,
+// e.g. nvidia.com/mig-1g.5gb. Capacity counts the slices the node hosts;
+// Allocated sums what pods on the node already requested of that exact
+// profile; Available is the schedulable remainder.
+type MIGProfileSummary struct {
+	Profile   string `json:"profile"`
+	Capacity  int    `json:"capacity"`
+	Allocated int    `json:"allocated"`
+	Available int    `json:"available"`
+}
+
 // NodeGPU is the per-node view: capacity, the cards themselves, and why the
 // node is (or is not) usable.
 type NodeGPU struct {
@@ -99,9 +150,16 @@ type NodeGPU struct {
 	Cards         []Card            `json:"cards"`
 	Health        []HealthCondition `json:"health,omitempty"`
 	Taints        []NodeTaint       `json:"taints,omitempty"`
+	// MIGProfiles lists every nvidia.com/mig-* resource the node advertises,
+	// whatever the strategy, so mig.strategy=single nodes (which never expose
+	// nvidia.com/gpu) carry their slice capacity instead of being skipped.
+	MIGProfiles []MIGProfileSummary `json:"migProfiles,omitempty"`
 	// Quarantined means the node is cordoned or carries a NoSchedule taint,
 	// which is how NVSentinel pulls a faulty GPU out of rotation.
 	Quarantined bool `json:"quarantined"`
+	// TelemetrySummary aggregates the node's live DCGM card readings; nil when
+	// no DCGM series matched any card.
+	TelemetrySummary *NodeTelemetrySummary `json:"telemetrySummary,omitempty"`
 }
 
 // NodeTaint mirrors corev1.Taint without dragging the whole type into JSON.

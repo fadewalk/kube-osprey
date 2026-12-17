@@ -94,6 +94,11 @@ func ListCatalog(c *gin.Context) {
 	}
 	plugins, err := readCatalog(c.Request.Context(), setting.PluginCatalogURL)
 	if err != nil {
+		if errors.Is(err, errPluginCatalogNotConfigured) {
+			c.Header("Cache-Control", "no-store")
+			c.JSON(http.StatusOK, gin.H{"plugins": []CatalogPlugin{}})
+			return
+		}
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}

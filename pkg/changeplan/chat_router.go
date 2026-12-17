@@ -18,14 +18,17 @@ import (
 // trigger and execution re-checks the creator's RBAC per step.
 const ChatClientName = "kube-osprey-chat"
 
-// legacyChatClientName marks plans created before the identifier rename;
-// pending plans stored under it must remain approvable.
-const legacyChatClientName = "kite-chat"
-
 // WebhookClientName marks plans created by CI/CD webhooks. Like chat plans
 // they auto-apply on approval: the human approval is the gate, and the
 // upgrade step re-checks the creator's RBAC at execution time.
 const WebhookClientName = "webhook"
+
+// UIClientName marks plans created through the REST POST /api/v1/change-plans
+// endpoint (manual UI edits, one-click tickets generated from diagnostics).
+// They auto-apply on approval for the same reason chat plans do: the approval
+// token never leaves the server, so the human approval is the only possible
+// trigger. The request's clientName is always overridden with this constant.
+const UIClientName = "kube-osprey-ui"
 
 type chatRouter struct {
 	svc *Service
@@ -58,13 +61,16 @@ func (r chatRouter) SubmitMutation(ctx context.Context, cs *cluster.ClientSet, u
 	), nil
 }
 
-// autoApplyChatPlan applies an approved chat plan in the background; the
-// approval itself was the human gate.
+// autoApplyChatPlan applies an approved chat/UI/webhook plan in the
+// background; the approval itself was the human gate. Plans from clients that
+// hold their own approval token (MCP agents) are left for token apply.
 func (s *Service) autoApplyChatPlan(plan model.ChangePlan) {
 	if plan.Status != model.ChangePlanApproved {
 		return
 	}
-	if plan.ClientName != ChatClientName && plan.ClientName != legacyChatClientName && plan.ClientName != WebhookClientName {
+	switch plan.ClientName {
+	case ChatClientName, WebhookClientName, UIClientName:
+	default:
 		return
 	}
 	go func() {

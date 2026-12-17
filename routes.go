@@ -12,7 +12,6 @@ import (
 	"github.com/fadewalk/kube-osprey/pkg/gpu"
 	"github.com/fadewalk/kube-osprey/pkg/helm"
 	"github.com/fadewalk/kube-osprey/pkg/images"
-	"github.com/fadewalk/kube-osprey/pkg/karmada"
 	"github.com/fadewalk/kube-osprey/pkg/mcpserver"
 	"github.com/fadewalk/kube-osprey/pkg/metrics"
 	"github.com/fadewalk/kube-osprey/pkg/middleware"
@@ -219,6 +218,7 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 	changePlanAPI.GET("/", changePlanService.ListChangePlans)
 	changePlanAPI.GET("/pending-count", changePlanService.PendingChangePlanCount)
 	changePlanAPI.GET("/:id", changePlanService.GetChangePlan)
+	changePlanAPI.POST("/", changePlanService.CreateChangePlan)
 	changePlanAPI.POST("/:id/approve", changePlanService.ApproveChangePlan)
 	changePlanAPI.POST("/:id/reject", changePlanService.RejectChangePlan)
 	changePlanAPI.POST("/:id/rollback", changePlanService.RollbackChangePlan)
@@ -230,8 +230,10 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 
 	defaultAPI := api.Group("")
 	defaultAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
-	registerClusterProtectedRoutes(defaultAPI, helmChartsHandler, searchHandler)
 
+	// Node pools sit outside the RBACMiddleware guard: they are admin-only via
+	// RequireAdmin and must be registered before registerClusterProtectedRoutes
+	// installs the middleware on the shared group.
 	nodePoolAPI := defaultAPI.Group("/node-pools")
 	nodePoolAPI.Use(authHandler.RequireAdmin())
 	nodePoolAPI.GET("/", nodepools.ListNodePools)
@@ -240,29 +242,33 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 	nodePoolAPI.PATCH("/:name", nodepools.UpdateNodePool)
 	nodePoolAPI.DELETE("/:name", nodepools.DeleteNodePool)
 
+	registerClusterProtectedRoutes(defaultAPI, helmChartsHandler, searchHandler)
+
 	clusterAPI := api.Group("/_clusters/:cluster")
 	clusterAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
 	registerClusterProtectedRoutes(clusterAPI, helmChartsHandler, searchHandler)
 }
 
 func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *helm.HelmChartHandler, searchHandler *search.SearchHandler) {
+	// Uniform upfront RBAC guard: resource URLs go through the resource check,
+	// non-resource routes are matched against the declarative policy table in
+	// pkg/middleware (nonResourceRoutePolicies). Handlers keep their own checks
+	// as defense in depth.
+	api.Use(middleware.RBACMiddleware())
+
 	api.GET("/overview", system.GetOverview)
 	api.GET("/health-report", system.GetHealthReport)
 
 	// GPU accelerator views: card-level ownership, node health and queue
-	// attribution. Registered before RBACMiddleware like /overview, each
-	// handler does its own cluster access check.
+	// attribution. Handlers re-check cluster access behind the middleware.
 	gpuHandler := gpu.NewHandler()
 	api.GET("/gpu/overview", gpuHandler.GetOverview)
 	api.GET("/gpu/nodes", gpuHandler.ListNodes)
 	api.GET("/gpu/queue", gpuHandler.ListQueue)
 	api.GET("/gpu/diagnosis", gpuHandler.GetDiagnosis)
 	api.GET("/gpu/scheduling", gpuHandler.GetScheduling)
-
-	// Karmada control-plane objects, read-only. Mostly empty on clusters that
-	// do not run Karmada; the handler reports exactly that.
-	karmadaHandler := karmada.NewHandler()
-	api.GET("/karmada/overview", karmadaHandler.GetOverview)
+	api.GET("/gpu/finops", gpuHandler.GetFinOps)
+	api.GET("/gpu/history", gpuHandler.GetHistory)
 
 	metricsHandler := metrics.NewHandler()
 	api.GET("/prometheus/query", metricsHandler.QueryPrometheus)
@@ -310,7 +316,6 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.POST("/workload-ops/update-image", resources.UpdateWorkloadImage)
 	api.POST("/workload-ops/restart", resources.RestartWorkload)
 
-	api.Use(middleware.RBACMiddleware())
 	resources.RegisterRoutes(api)
 	api.GET("/topology", syncengine.HandleTopology)
 }

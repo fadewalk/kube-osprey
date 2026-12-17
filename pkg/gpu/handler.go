@@ -31,13 +31,16 @@ func NewHandler() *Handler {
 	return &Handler{}
 }
 
-// ListNodes returns every GPU-capable node with its cards and health.
+// ListNodes returns every GPU-capable node with its cards, health and — when
+// the cluster exposes DCGM metrics — live card telemetry. ?node=, ?pod= and
+// ?namespace= narrow the view against the cached snapshot in memory.
 func (h *Handler) ListNodes(c *gin.Context) {
 	cs, ok := clusterFrom(c)
 	if !ok {
 		return
 	}
-	nodes, err := collectNodes(c.Request.Context(), cs)
+	nodes, err := BuildNodes(c.Request.Context(), cs, cs.Name,
+		c.Query("node"), c.Query("namespace"), c.Query("pod"), wantsRefresh(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -51,27 +54,10 @@ func (h *Handler) GetOverview(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ctx := c.Request.Context()
-	nodes, err := collectNodes(ctx, cs)
+	overview, err := BuildOverview(c.Request.Context(), cs, cs.Name, wantsRefresh(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
-	}
-	overview := Overview{Nodes: len(nodes)}
-	for i := range nodes {
-		n := nodes[i]
-		overview.Capacity += n.Allocatable
-		overview.Allocated += n.Allocated
-		overview.Free += n.Free
-		if n.Quarantined || !n.Ready {
-			overview.QuarantinedNodes++
-		} else {
-			overview.HealthyNodes++
-		}
-	}
-	queued, err := collectQueue(ctx, cs, nil)
-	if err == nil {
-		overview.PendingGPUJobs = len(queued)
 	}
 	c.JSON(http.StatusOK, overview)
 }
@@ -82,12 +68,12 @@ func (h *Handler) ListQueue(c *gin.Context) {
 	if !ok {
 		return
 	}
-	pods, err := collectQueue(c.Request.Context(), cs, nil)
+	report, err := BuildQueue(c.Request.Context(), cs, cs.Name, wantsRefresh(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, buildQueueReport(pods))
+	c.JSON(http.StatusOK, report)
 }
 
 func clusterFrom(c *gin.Context) (*cluster.ClientSet, bool) {
@@ -100,36 +86,32 @@ func clusterFrom(c *gin.Context) (*cluster.ClientSet, bool) {
 	return cs, true
 }
 
-func collectNodes(ctx context.Context, cs *cluster.ClientSet) ([]NodeGPU, error) {
-	var nodeList corev1.NodeList
-	if err := cs.K8sClient.List(ctx, &nodeList); err != nil {
-		return nil, err
-	}
-
-	// Only walk pods when at least one node actually has accelerators.
-	hasGPU := false
-	for i := range nodeList.Items {
-		if _, _, ok := nodeGPUResource(&nodeList.Items[i]); ok {
-			hasGPU = true
-			break
+// anyGPUNode reports whether any node advertises an accelerator resource.
+func anyGPUNode(nodes []corev1.Node) bool {
+	for i := range nodes {
+		if _, _, ok := nodeGPUResource(&nodes[i]); ok {
+			return true
 		}
 	}
-	if !hasGPU {
-		return []NodeGPU{}, nil
+	return false
+}
+
+// buildNodeGPUs derives the per-node GPU view from one nodes/pods snapshot.
+// Pods are bucketed by node in a single pass (the informer-backed client
+// serves the whole list from local cache; the spec.nodeName field indexer in
+// pkg/kube only helps single-node reads, which this page never does).
+// Attribution then only ever scans the pods that share a node with the
+// accelerator, instead of rescanning the whole cluster for every GPU node.
+func buildNodeGPUs(allNodes []corev1.Node, pods []corev1.Pod, workloads map[string]*WorkloadRef) []NodeGPU {
+	// Only walk pods when at least one node actually has accelerators.
+	if !anyGPUNode(allNodes) {
+		return []NodeGPU{}
 	}
 
-	pods, err := listPods(ctx, cs)
-	if err != nil {
-		return nil, err
-	}
-
-	// Bucket pods by node once. Attribution then only ever scans the pods that
-	// share a node with the accelerator, instead of rescanning the whole
-	// cluster for every GPU node.
-	gpuNodes := make(map[string]bool, len(nodeList.Items))
-	for i := range nodeList.Items {
-		if _, _, ok := nodeGPUResource(&nodeList.Items[i]); ok {
-			gpuNodes[nodeList.Items[i].Name] = true
+	gpuNodes := make(map[string]bool, len(allNodes))
+	for i := range allNodes {
+		if _, _, ok := nodeGPUResource(&allNodes[i]); ok {
+			gpuNodes[allNodes[i].Name] = true
 		}
 	}
 	podsByNode := make(map[string][]corev1.Pod, len(gpuNodes))
@@ -141,11 +123,9 @@ func collectNodes(ctx context.Context, cs *cluster.ClientSet) ([]NodeGPU, error)
 		podsByNode[name] = append(podsByNode[name], pods[i])
 	}
 
-	workloads := resolveWorkloads(ctx, cs, pods)
-
-	result := make([]NodeGPU, 0, len(nodeList.Items))
-	for i := range nodeList.Items {
-		node := &nodeList.Items[i]
+	result := make([]NodeGPU, 0, len(allNodes))
+	for i := range allNodes {
+		node := &allNodes[i]
 		vendor, key, ok := nodeGPUResource(node)
 		if !ok {
 			continue
@@ -153,10 +133,15 @@ func collectNodes(ctx context.Context, cs *cluster.ClientSet) ([]NodeGPU, error)
 		result = append(result, buildNodeGPU(node, vendor, key, podsByNode[node.Name], workloads))
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
-	return result, nil
+	return result
 }
 
-// nodeGPUResource finds the accelerator resource name a node advertises.
+// nodeGPUResource finds the accelerator resource name a node advertises: a
+// whole-GPU key when present, otherwise any MIG slice key. mig.strategy=single
+// nodes advertise only nvidia.com/mig-* resources, so they must be recognised
+// here instead of being skipped as CPU-only. On MIG-only nodes key is the
+// first profile (sorted by resource name) and the real capacity comes from
+// every MIG profile, not from key alone.
 func nodeGPUResource(node *corev1.Node) (vendor string, key corev1.ResourceName, ok bool) {
 	for resName, v := range resourceKeys {
 		name := corev1.ResourceName(resName)
@@ -164,14 +149,57 @@ func nodeGPUResource(node *corev1.Node) (vendor string, key corev1.ResourceName,
 			return v, name, true
 		}
 	}
+	if names := migResourceNames(node.Status.Allocatable); len(names) > 0 {
+		return VendorNVIDIA, names[0], true
+	}
+	if names := migResourceNames(node.Status.Capacity); len(names) > 0 {
+		return VendorNVIDIA, names[0], true
+	}
 	return "", "", false
 }
 
+// migResourcePrefix marks NVIDIA MIG slice resources, e.g. nvidia.com/mig-1g.5gb.
+const migResourcePrefix = "nvidia.com/mig-"
+
+// isMIGResourceName reports whether an extended resource names a MIG slice.
+func isMIGResourceName(name corev1.ResourceName) bool {
+	return strings.HasPrefix(string(name), migResourcePrefix)
+}
+
+// migProfileOf strips the resource prefix: "nvidia.com/mig-1g.5gb" → "1g.5gb".
+func migProfileOf(name corev1.ResourceName) string {
+	return strings.TrimPrefix(string(name), migResourcePrefix)
+}
+
+// migResourceNames returns the node's MIG slice resource names in sorted order
+// so derived views stay deterministic.
+func migResourceNames(list corev1.ResourceList) []corev1.ResourceName {
+	names := make([]corev1.ResourceName, 0, len(list))
+	for name := range list {
+		if isMIGResourceName(name) {
+			names = append(names, name)
+		}
+	}
+	sort.Slice(names, func(i, j int) bool { return names[i] < names[j] })
+	return names
+}
+
+// acceleratorLimit sums a container's limits across every accelerator resource:
+// the whole-GPU keys plus all nvidia.com/mig-* slices.
+func acceleratorLimit(container *corev1.Container) int {
+	total := 0
+	for name, quantity := range container.Resources.Limits {
+		if _, plain := resourceKeys[string(name)]; plain || isMIGResourceName(name) {
+			total += int(quantity.Value())
+		}
+	}
+	return total
+}
+
 func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pods []corev1.Pod, workloads map[string]*WorkloadRef) NodeGPU {
-	allocQuantity := node.Status.Allocatable[key]
-	capacityQuantity := node.Status.Capacity[key]
-	allocatable := int(allocQuantity.Value())
-	capacity := int(capacityQuantity.Value())
+	// A whole-GPU resource drives capacity; MIG-only nodes (mig.strategy=single)
+	// aggregate their slices instead.
+	_, plainGPU := resourceKeys[string(key)]
 
 	out := NodeGPU{
 		Name:          node.Name,
@@ -181,8 +209,15 @@ func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pod
 		DriverVersion: driverVersion(node),
 		CUDAVersion:   node.Labels["nvidia.com/cuda.runtime.version"],
 		MIGEnabled:    node.Labels["nvidia.com/mig.config"] != "" && node.Labels["nvidia.com/mig.config"] != "all-disabled",
-		Capacity:      capacity,
-		Allocatable:   allocatable,
+	}
+
+	plainAllocatable := 0
+	if plainGPU {
+		capacityQuantity := node.Status.Capacity[key]
+		allocQuantity := node.Status.Allocatable[key]
+		out.Capacity = int(capacityQuantity.Value())
+		out.Allocatable = int(allocQuantity.Value())
+		plainAllocatable = out.Allocatable
 	}
 
 	for _, cond := range node.Status.Conditions {
@@ -219,7 +254,22 @@ func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pod
 		}
 	}
 
-	out.Cards = buildCards(node.Name, key, allocatable, out.Model, pods, workloads)
+	// Every nvidia.com/mig-* resource the node advertises becomes a profile
+	// summary plus one card per schedulable slice, so single-strategy nodes
+	// are never skipped. Mixed-strategy nodes count whole GPUs and slices as
+	// distinct devices: capacity and cards cover both pools.
+	migProfiles := collectMIGProfiles(node, pods)
+	out.MIGProfiles = migProfileSummaries(migProfiles)
+	for i := range migProfiles {
+		out.Capacity += migProfiles[i].capacity
+		out.Allocatable += migProfiles[i].allocatable
+	}
+
+	if plainGPU {
+		out.Cards = buildCards(node.Name, key, plainAllocatable, out.Model, pods, workloads)
+	}
+	out.Cards = append(out.Cards, buildMIGCards(node.Name, out.Model, migProfiles, pods, workloads, len(out.Cards))...)
+
 	for _, card := range out.Cards {
 		if card.Owner != nil {
 			out.Allocated++
@@ -232,8 +282,159 @@ func buildNodeGPU(node *corev1.Node, vendor string, key corev1.ResourceName, pod
 	return out
 }
 
-// buildCards resolves card ownership in two passes: exact UUID matches from the
-// device plugin first, then a positional fill for pods that only declare a count.
+// migProfileState is the internal per-profile MIG state shared between the
+// JSON summary and card generation.
+type migProfileState struct {
+	key         corev1.ResourceName
+	profile     string
+	capacity    int
+	allocatable int
+	allocated   int
+}
+
+// collectMIGProfiles reads every nvidia.com/mig-* resource from the node's
+// capacity and allocatable (union, sorted) and counts what pods on the node
+// already requested per profile.
+func collectMIGProfiles(node *corev1.Node, pods []corev1.Pod) []migProfileState {
+	keySet := map[corev1.ResourceName]bool{}
+	for _, name := range migResourceNames(node.Status.Capacity) {
+		keySet[name] = true
+	}
+	for _, name := range migResourceNames(node.Status.Allocatable) {
+		keySet[name] = true
+	}
+	if len(keySet) == 0 {
+		return nil
+	}
+	keys := make([]corev1.ResourceName, 0, len(keySet))
+	for name := range keySet {
+		keys = append(keys, name)
+	}
+	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
+
+	profiles := make([]migProfileState, 0, len(keys))
+	for _, key := range keys {
+		capacityQuantity := node.Status.Capacity[key]
+		allocQuantity := node.Status.Allocatable[key]
+		state := migProfileState{
+			key:         key,
+			profile:     migProfileOf(key),
+			capacity:    int(capacityQuantity.Value()),
+			allocatable: int(allocQuantity.Value()),
+		}
+		for i := range pods {
+			pod := &pods[i]
+			if pod.Spec.NodeName != node.Name {
+				continue
+			}
+			if pod.Status.Phase != corev1.PodRunning && pod.Status.Phase != corev1.PodPending {
+				continue
+			}
+			for j := range pod.Spec.Containers {
+				if quantity, ok := pod.Spec.Containers[j].Resources.Limits[key]; ok {
+					state.allocated += int(quantity.Value())
+				}
+			}
+		}
+		profiles = append(profiles, state)
+	}
+	return profiles
+}
+
+// migProfileSummaries converts the internal state into the JSON contract:
+// capacity, allocated and the schedulable remainder per profile.
+func migProfileSummaries(states []migProfileState) []MIGProfileSummary {
+	if len(states) == 0 {
+		return nil
+	}
+	out := make([]MIGProfileSummary, 0, len(states))
+	for _, state := range states {
+		available := state.allocatable - state.allocated
+		if available < 0 {
+			available = 0
+		}
+		out = append(out, MIGProfileSummary{
+			Profile:   state.profile,
+			Capacity:  state.capacity,
+			Allocated: state.allocated,
+			Available: available,
+		})
+	}
+	return out
+}
+
+// buildMIGCards materialises one card per schedulable MIG slice, grouped by
+// profile, and attributes slices positionally to pods that requested the same
+// profile: the MIG device plugin assigns slices opaquely, so ownership stays
+// inferred. startIndex keeps card indexes unique across whole-GPU and MIG
+// cards on the same node.
+func buildMIGCards(nodeName, model string, profiles []migProfileState, pods []corev1.Pod, workloads map[string]*WorkloadRef, startIndex int) []Card {
+	total := 0
+	for i := range profiles {
+		if profiles[i].allocatable > 0 {
+			total += profiles[i].allocatable
+		}
+	}
+	if total == 0 {
+		return nil
+	}
+
+	cards := make([]Card, 0, total)
+	index := startIndex
+	for i := range profiles {
+		profile := &profiles[i]
+		var slots []*Card
+		for slice := 0; slice < profile.allocatable; slice++ {
+			cards = append(cards, Card{
+				Index:      index,
+				Model:      model,
+				Vendor:     VendorNVIDIA,
+				MIGProfile: profile.profile,
+			})
+			slots = append(slots, &cards[len(cards)-1])
+			index++
+		}
+		for j := range pods {
+			pod := &pods[j]
+			if pod.Spec.NodeName != nodeName {
+				continue
+			}
+			if pod.Status.Phase != corev1.PodRunning && pod.Status.Phase != corev1.PodPending {
+				continue
+			}
+			for k := range pod.Spec.Containers {
+				container := &pod.Spec.Containers[k]
+				quantity, ok := container.Resources.Limits[profile.key]
+				if !ok {
+					continue
+				}
+				remaining := int(quantity.Value())
+				for _, card := range slots {
+					if remaining == 0 {
+						break
+					}
+					if card.Owner != nil {
+						continue
+					}
+					attachOwner(card, CardOwner{
+						Namespace: pod.Namespace,
+						Pod:       pod.Name,
+						Container: container.Name,
+						Phase:     string(pod.Status.Phase),
+						Workload:  workloads[pod.Namespace+"/"+pod.Name],
+					}, AttributionInferred)
+					remaining--
+				}
+			}
+		}
+	}
+	return cards
+}
+
+// buildCards resolves whole-GPU card ownership in two passes: exact UUID
+// matches from the device plugin first, then a positional fill for pods that
+// only declare a count. Multiple pods referencing the same UUID share one card
+// and every occupant is kept in Owners.
 func buildCards(nodeName string, key corev1.ResourceName, total int, model string, pods []corev1.Pod, workloads map[string]*WorkloadRef) []Card {
 	if total <= 0 {
 		return nil
@@ -243,7 +444,7 @@ func buildCards(nodeName string, key corev1.ResourceName, total int, model strin
 		cards = append(cards, Card{Index: i, Model: model, Vendor: vendorOf(key)})
 	}
 
-	claimed := make(map[int]bool)
+	claimed := make([]bool, total)
 
 	type pendingOwner struct {
 		owner   CardOwner
@@ -284,26 +485,28 @@ func buildCards(nodeName string, key corev1.ResourceName, total int, model strin
 		}
 	}
 
-	// Pass 1: pin by UUID.
+	// Pass 1: pin by UUID. Slots come from deterministic linear probing, so
+	// two different UUIDs never collide into the same card (false sharing);
+	// the same UUID referenced by several pods genuinely shares a card and
+	// every occupant is kept.
+	uuidSlot := make(map[string]int, len(pending))
 	for i := range pending {
 		if !pending[i].hasUUID {
 			continue
 		}
 		for _, uuid := range pending[i].uuids {
-			index := uuidToIndex(uuid, total)
-			if index < 0 || claimed[index] {
-				continue
+			slot, seen := uuidSlot[uuid]
+			if !seen {
+				slot = freeSlot(uuid, claimed)
+				if slot < 0 {
+					continue // every slot already holds a distinct UUID
+				}
+				uuidSlot[uuid] = slot
+				claimed[slot] = true
+				cards[slot].UUID = uuid
 			}
-			card := &cards[index]
-			if card.UUID == "" {
-				card.UUID = uuid
-			}
-			owner := pending[i].owner
-			card.Owner = &owner
-			card.Attribution = AttributionUUID
-			claimed[index] = true
+			attachOwner(&cards[slot], pending[i].owner, AttributionUUID)
 		}
-		pending[i].uuids = nil
 	}
 
 	// Pass 2: fill the rest positionally and label it as inferred.
@@ -316,15 +519,67 @@ func buildCards(nodeName string, key corev1.ResourceName, total int, model strin
 			if claimed[index] {
 				continue
 			}
-			owner := pending[i].owner
-			cards[index].Owner = &owner
-			cards[index].Attribution = AttributionInferred
 			claimed[index] = true
+			attachOwner(&cards[index], pending[i].owner, AttributionInferred)
 			remaining--
 		}
 	}
 
 	return cards
+}
+
+// attachOwner records a workload holding a card. Owner keeps pointing at the
+// first occupant for backward compatibility; Owners carries every occupant, so
+// the second tenant of a shared card is kept instead of silently dropped. A
+// second distinct occupant marks the card Shared and every occupant vGPU.
+func attachOwner(card *Card, owner CardOwner, attribution string) {
+	for i := range card.Owners {
+		if card.Owners[i].Namespace == owner.Namespace &&
+			card.Owners[i].Pod == owner.Pod &&
+			card.Owners[i].Container == owner.Container {
+			return
+		}
+	}
+	card.Owners = append(card.Owners, owner)
+	if len(card.Owners) > 1 {
+		card.Shared = true
+		for i := range card.Owners {
+			card.Owners[i].VGPU = true
+		}
+	}
+	if card.Attribution == "" {
+		card.Attribution = attribution
+	}
+	primary := card.Owners[0]
+	card.Owner = &primary
+}
+
+// freeSlot deterministically maps a UUID to the first unclaimed slot at or
+// after its hash position, keeping the mapping stable for a given card count
+// while ensuring distinct UUIDs land on distinct slots.
+func freeSlot(uuid string, claimed []bool) int {
+	total := len(claimed)
+	if total == 0 {
+		return -1
+	}
+	base := uuidHash(uuid) % total
+	for probe := 0; probe < total; probe++ {
+		index := (base + probe) % total
+		if !claimed[index] {
+			return index
+		}
+	}
+	return -1
+}
+
+// uuidHash is a stable polynomial rolling hash, kept from the original
+// slotting so existing deployments do not reshuffle.
+func uuidHash(uuid string) int {
+	hash := 0
+	for _, r := range uuid {
+		hash = (hash*31 + int(r)) % 1_000_003
+	}
+	return hash
 }
 
 func vendorOf(key corev1.ResourceName) string {
@@ -372,20 +627,6 @@ func containerGPUUUIDs(container *corev1.Container) []string {
 		}
 	}
 	return nil
-}
-
-// uuidToIndex maps a GPU UUID to a card slot. Nothing in the Kubernetes API
-// tells us the node-local ordering, so a stable hash is the honest option: the
-// same UUID always lands on the same slot for a given card count.
-func uuidToIndex(uuid string, total int) int {
-	if total <= 0 {
-		return -1
-	}
-	hash := 0
-	for _, r := range uuid {
-		hash = (hash*31 + int(r)) % 1_000_003
-	}
-	return hash % total
 }
 
 func firstLabel(node *corev1.Node, keys ...string) string {
@@ -443,15 +684,11 @@ func conditionIsProblem(conditionType, status string) bool {
 	return status == string(corev1.ConditionTrue)
 }
 
-func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod) ([]QueuedPod, error) {
-	if pods == nil {
-		var err error
-		pods, err = listPods(ctx, cs)
-		if err != nil {
-			return nil, err
-		}
-	}
-
+// collectQueue derives pending GPU workloads from an already-listed pod set.
+// workloads may carry a pre-resolved "namespace/pod" map shared with the rest
+// of the request; pending pods always request GPUs, so the snapshot's map
+// (built from gpuPods) already covers them.
+func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod, workloads map[string]*WorkloadRef) []QueuedPod {
 	var pendingPods []corev1.Pod
 	var queued []QueuedPod
 	for i := range pods {
@@ -461,11 +698,7 @@ func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod)
 		}
 		gpuCount := 0
 		for j := range pod.Spec.Containers {
-			for resName := range resourceKeys {
-				if quantity, ok := pod.Spec.Containers[j].Resources.Limits[corev1.ResourceName(resName)]; ok {
-					gpuCount += int(quantity.Value())
-				}
-			}
+			gpuCount += acceleratorLimit(&pod.Spec.Containers[j])
 		}
 		if gpuCount == 0 {
 			continue
@@ -514,7 +747,9 @@ func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod)
 	}
 
 	// Only the pending set needs attribution: those are the rows people act on.
-	workloads := resolveWorkloads(ctx, cs, pendingPods)
+	if workloads == nil {
+		workloads = resolveWorkloads(ctx, cs, pendingPods)
+	}
 	for i := range queued {
 		key := queued[i].Namespace + "/" + queued[i].Pod
 		queued[i].Workload = workloads[key]
@@ -526,7 +761,7 @@ func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod)
 		}
 		return queued[i].Since < queued[j].Since
 	})
-	return queued, nil
+	return queued
 }
 
 func classifyQueueReason(message string) QueueReason {

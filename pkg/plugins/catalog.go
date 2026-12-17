@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,6 +32,10 @@ type CatalogPlugin struct {
 	Error       string       `json:"error,omitempty"`
 }
 
+// errPluginCatalogNotConfigured is returned when no catalog URL is set; the
+// catalog stays empty instead of contacting any upstream server.
+var errPluginCatalogNotConfigured = errors.New("plugin catalog URL is not configured")
+
 func validatePluginURL(address string) error {
 	u, err := url.Parse(address)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Fragment != "" || len(address) > 2048 {
@@ -47,7 +52,7 @@ func fetch(ctx context.Context, address string) (*http.Response, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid plugin URL")
 	}
-	req.Header.Set("User-Agent", "kite/"+version.Version)
+	req.Header.Set("User-Agent", "kube-osprey/"+version.Version)
 	client := &http.Client{Timeout: 90 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -63,6 +68,9 @@ func fetch(ctx context.Context, address string) (*http.Response, error) {
 func readCatalog(ctx context.Context, address string) ([]CatalogPlugin, error) {
 	if address == "" {
 		address = common.DefaultPluginCatalogURL
+	}
+	if address == "" {
+		return nil, errPluginCatalogNotConfigured
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()

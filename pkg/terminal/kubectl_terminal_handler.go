@@ -159,7 +159,7 @@ func (h *KubectlTerminalHandler) HandleKubectlTerminalWebSocket(c *gin.Context) 
 
 func (h *KubectlTerminalHandler) ensureSessionAccess(ctx context.Context, cs *cluster.ClientSet, serviceAccountName, sessionID, permissionMode, clusterRole string) error {
 	labels := map[string]string{
-		"app.kubernetes.io/managed-by":   "kite",
+		"app.kubernetes.io/managed-by":   "kube-osprey",
 		"kube-osprey.io/component":       "kubectl-terminal",
 		"kube-osprey.io/kubectl-session": sessionID,
 	}
@@ -228,7 +228,7 @@ func (h *KubectlTerminalHandler) createKubectlAgent(ctx context.Context, cs *clu
 			Name:      podName,
 			Namespace: common.AgentPodNamespace,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by":   "kite",
+				"app.kubernetes.io/managed-by":   "kube-osprey",
 				"kube-osprey.io/component":       "kubectl-terminal",
 				"kube-osprey.io/kubectl-session": instanceID,
 			},
@@ -263,16 +263,12 @@ func (h *KubectlTerminalHandler) createKubectlAgent(ctx context.Context, cs *clu
 // cleanupPod deletes only the per-session pod.
 func (h *KubectlTerminalHandler) cleanupPod(cs *cluster.ClientSet, instanceID string) error {
 	ctx := context.TODO()
-	base := []client.DeleteAllOfOption{
+	if err := cs.K8sClient.DeleteAllOf(ctx, &corev1.Pod{},
 		client.InNamespace(common.AgentPodNamespace),
 		client.PropagationPolicy(metav1.DeletePropagationBackground),
-	}
-	// Pods created before the identifier rename carry the legacy label.
-	for _, label := range []string{"kube-osprey.io/kubectl-session", "kite.io/kubectl-session"} {
-		opts := append(append([]client.DeleteAllOfOption{}, base...), client.MatchingLabels{label: instanceID})
-		if err := cs.K8sClient.DeleteAllOf(ctx, &corev1.Pod{}, opts...); err != nil {
-			return err
-		}
+		client.MatchingLabels{"kube-osprey.io/kubectl-session": instanceID},
+	); err != nil {
+		return err
 	}
 	return nil
 }

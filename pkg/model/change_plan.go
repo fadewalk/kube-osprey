@@ -60,12 +60,15 @@ type ChangePlan struct {
 	DangerLevel    string `json:"dangerLevel" gorm:"type:varchar(10);not null;default:'LOW'"`
 	// ApprovalToken is presented by the creator when calling apply; it is
 	// consumed (cleared) inside the apply transaction so it cannot be replayed.
-	ApprovalToken  SecretString     `json:"-" gorm:"type:varchar(64)"`
-	ApproverUserID uint             `json:"approverUserId" gorm:"not null;default:0"`
-	ApproverName   string           `json:"approverName" gorm:"type:varchar(255);not null;default:''"`
-	ApprovedAt     *time.Time       `json:"approvedAt"`
-	ExpiresAt      *time.Time       `json:"expiresAt"`
-	Steps          []ChangePlanStep `json:"steps" gorm:"foreignKey:PlanID"`
+	ApprovalToken SecretString `json:"-" gorm:"type:varchar(64)"`
+	// BlastRadiusJSON holds the aggregated impact analysis (clusters,
+	// namespaces, resources, nodes, GPU count, risk level) as JSON.
+	BlastRadiusJSON string           `json:"blastRadiusJson,omitempty" gorm:"type:text"`
+	ApproverUserID  uint             `json:"approverUserId" gorm:"not null;default:0"`
+	ApproverName    string           `json:"approverName" gorm:"type:varchar(255);not null;default:''"`
+	ApprovedAt      *time.Time       `json:"approvedAt"`
+	ExpiresAt       *time.Time       `json:"expiresAt"`
+	Steps           []ChangePlanStep `json:"steps" gorm:"foreignKey:PlanID"`
 }
 
 func (ChangePlan) TableName() string { return "change_plans" }
@@ -82,7 +85,10 @@ type ChangePlanStep struct {
 	DangerLevel string `json:"dangerLevel" gorm:"type:varchar(10);not null;default:'MEDIUM'"`
 	Status      string `json:"status" gorm:"type:varchar(24);not null;default:'PENDING'"`
 	// ArgsJSON holds the original mutation tool arguments (yaml/patch etc.).
-	ArgsJSON        string     `json:"argsJson" gorm:"type:text"`
+	ArgsJSON string `json:"argsJson" gorm:"type:text"`
+	// AffectedJSON holds this step's structured impact (namespace, resource,
+	// node, affected replicas and GPU requests) as JSON.
+	AffectedJSON    string     `json:"affectedJson,omitempty" gorm:"type:text"`
 	BeforeJSON      string     `json:"beforeJson" gorm:"type:text"`
 	AfterJSON       string     `json:"afterJson" gorm:"type:text"`
 	DryRunSupported bool       `json:"dryRunSupported" gorm:"not null;default:true"`
