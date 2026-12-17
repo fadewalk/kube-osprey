@@ -47,6 +47,9 @@ Manage team access with OAuth, MFA, passkeys, users, RBAC, role mappings, and au
 
 ## Where KubeOsprey fits
 
-Headlamp and Kubernetes Dashboard are strong tools for inspecting and operating individual clusters. KubeOsprey adds a shared workspace for multi-cluster operations, built-in team governance, observability, and AI-assisted workflows.
+KubeOsprey is a **lightweight multi-cluster operations workspace**: one binary, no control plane to maintain, and no takeover of scheduling or workload propagation.
+
+- Compared with single-cluster tools like Headlamp and Kubernetes Dashboard, KubeOsprey adds a shared multi-cluster workspace, team governance, observability, and AI-assisted workflows.
+- Compared with orchestration control planes like Karmada, KubeOsprey does not own the write path or scheduling decisions; it gives you one place to observe and operate clusters and works alongside them.
 
 If you are evaluating KubeOsprey, continue with the [installation guide](./installation).

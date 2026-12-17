@@ -6,9 +6,9 @@
 
 # KubeOsprey
 
-**所有集群，一个控制台。**
+**轻量单二进制，所有集群一个控制台。**
 
-KubeOsprey 是一个单二进制 Kubernetes 工作空间，面向多集群运维、可观测性、访问控制与 AI 辅助排障。
+KubeOsprey 是一个轻量、单二进制的 Kubernetes 工作空间，面向多集群运维、可观测性、访问控制与 AI 辅助排障。
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](LICENSE)
 

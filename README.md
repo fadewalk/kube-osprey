@@ -6,9 +6,9 @@
 
 # KubeOsprey
 
-**One console for all your clusters.**
+**One lightweight console for all your clusters.**
 
-KubeOsprey is a single-binary Kubernetes workspace for multi-cluster operations, observability, access control, and AI-assisted troubleshooting.
+KubeOsprey is a lightweight, single-binary Kubernetes workspace for multi-cluster operations, observability, access control, and AI-assisted troubleshooting.
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](LICENSE)
 

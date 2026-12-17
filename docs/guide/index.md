@@ -47,6 +47,9 @@ KubeOsprey 是面向平台团队的轻量、开源 Kubernetes 工作空间，将
 
 ## KubeOsprey 适合什么场景
 
-Headlamp 和 Kubernetes Dashboard 都是优秀的单集群资源查看与操作工具。KubeOsprey 在此基础上增加了共享的多集群工作空间、团队治理、可观测性和 AI 辅助工作流。
+KubeOsprey 的定位是**轻量的多集群运维工作台**：单二进制部署，不接管集群调度与工作负载分发，不需要为它维护额外的控制面。
+
+- 相比 Headlamp、Kubernetes Dashboard 这类单集群工具，KubeOsprey 增加了共享的多集群工作空间、团队治理、可观测性和 AI 辅助工作流。
+- 相比 Karmada 这类多集群编排控制面，KubeOsprey 不抢占写路径与调度权，只提供跨集群的统一观察与运维入口，两者可以配合使用。
 
 如果你正在评估 KubeOsprey，请继续阅读[安装指南](./installation)。

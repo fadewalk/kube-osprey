@@ -36,14 +36,14 @@ const content = {
     },
     hero: {
       firstLine: "All your clusters.",
-      secondLine: "One workspace.",
+      secondLine: "One lightweight workspace.",
       description:
         "KubeOsprey is the lightweight, open-source Kubernetes workspace for clusters, observability, access control, and AI operations.",
       primaryAction: "Get started",
       secondaryAction: "View on GitHub",
     },
     strengths: [
-      { icon: IconCode, label: "Single binary" },
+      { icon: IconCode, label: "Lightweight single binary" },
       { icon: IconWorld, label: "Multi-cluster" },
       { icon: IconSparkles, label: "AI-native" },
       { icon: IconBellRinging, label: "Alert Center" },
@@ -56,7 +56,7 @@ const content = {
     strengthsLabel: "KubeOsprey strengths",
     platform: {
       title:
-        "The control plane for platform teams—observe, operate, and govern any Kubernetes environment from a single workspace.",
+        "The lightweight workspace for platform teams—observe, operate, and govern any Kubernetes environment from a single console.",
       description:
         "KubeOsprey brings clusters, workloads, access, and AI together in one fast, extensible interface. Ship with confidence and sleep better at night.",
     },
@@ -155,14 +155,14 @@ const content = {
     },
     hero: {
       firstLine: "所有集群。",
-      secondLine: "一个工作空间。",
+      secondLine: "一个轻量工作空间。",
       description:
         "KubeOsprey 是轻量、开源的 Kubernetes 工作空间，将集群管理、可观测性、访问控制和 AI 运维整合在一起。",
       primaryAction: "快速开始",
       secondaryAction: "查看 GitHub",
     },
     strengths: [
-      { icon: IconCode, label: "单一二进制" },
+      { icon: IconCode, label: "轻量单二进制" },
       { icon: IconWorld, label: "多集群" },
       { icon: IconSparkles, label: "AI 原生" },
       { icon: IconBellRinging, label: "告警中心" },
@@ -175,7 +175,7 @@ const content = {
     strengthsLabel: "KubeOsprey 核心能力",
     platform: {
       title:
-        "面向平台团队的控制面——在一个工作空间中观察、运维并治理任意 Kubernetes 环境。",
+        "面向平台团队的轻量工作台——在一个控制台中观察、运维并治理任意 Kubernetes 环境。",
       description:
         "KubeOsprey 将集群、工作负载、权限和 AI 汇聚到快速、可扩展的界面中，让交付更可靠，让日常运维更从容。",
     },
