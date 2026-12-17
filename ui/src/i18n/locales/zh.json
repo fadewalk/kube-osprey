@@ -2288,6 +2288,141 @@
       "held": "已暂停",
       "waiting": "等待准入",
       "gangs": "未凑齐的成组任务"
+    },
+    "diagnosis": {
+      "title": "GPU 故障会诊",
+      "description": "汇总节点状态、GPU 健康条件、device plugin、硬件事件、Pod 失败与队列状态，给出带证据的只读诊断和排查建议。",
+      "readOnly": "只读诊断",
+      "generatedAt": "诊断于 {{time}}",
+      "retry": "重新诊断",
+      "loading": "正在会诊集群 GPU 状态...",
+      "error": "诊断暂时不可用：{{message}}",
+      "notes": "部分数据读取失败，诊断可能不完整：",
+      "evidence": "证据",
+      "evidenceCount": "{{count}} 条证据",
+      "actionsTitle": "建议排查步骤",
+      "showMore": "显示更多（剩余 {{count}} 条）",
+      "nodeLabel": "节点",
+      "workloadLabel": "工作负载",
+      "podLabel": "Pod",
+      "summary": {
+        "nodesAffected": "受影响节点",
+        "nodesAffectedValue": "{{affected}} / {{total}}",
+        "healthy": "{{count}} 个健康",
+        "workloadsAffected": "受影响工作负载",
+        "gpusFree": "可用 GPU",
+        "gpusFreeValue": "{{free}} / {{total}}"
+      },
+      "severities": {
+        "all": "全部",
+        "critical": "严重",
+        "warning": "警告",
+        "info": "提示"
+      },
+      "filters": {
+        "all": "全部类别",
+        "searchPlaceholder": "搜索节点、工作负载、原因或证据...",
+        "noMatch": "没有符合当前筛选条件的诊断项。",
+        "reset": "清除筛选"
+      },
+      "categories": {
+        "node": "节点",
+        "hardware": "硬件",
+        "scheduling": "调度",
+        "workload": "工作负载"
+      },
+      "evidenceKinds": {
+        "node": "节点",
+        "pod": "Pod",
+        "condition": "健康条件",
+        "taint": "Taint",
+        "driver": "驱动",
+        "container": "容器",
+        "queue": "队列",
+        "podgroup": "PodGroup"
+      },
+      "reasons": {
+        "all": "全部原因",
+        "NotReady": "NotReady",
+        "quarantined": "节点已隔离",
+        "allocatable_zero": "allocatable 为 0",
+        "stopPolicy": "stopPolicy"
+      },
+      "empty": {
+        "title": "未发现 GPU 故障信号",
+        "description": "已检查 {{nodes}} 个 GPU 节点、{{gpus}} 张加速卡，当前没有需要处理的诊断项。"
+      },
+      "codes": {
+        "node_not_ready": {
+          "title": "节点未就绪（NotReady）"
+        },
+        "node_health_condition": {
+          "title": "节点健康检查异常"
+        },
+        "node_quarantined": {
+          "title": "GPU 节点已隔离"
+        },
+        "gpu_unavailable": {
+          "title": "GPU 资源不可分配"
+        },
+        "device_plugin_missing": {
+          "title": "缺少 GPU Device Plugin"
+        },
+        "driver_mismatch": {
+          "title": "节点 GPU 驱动版本不一致"
+        },
+        "workload_pending": {
+          "title": "GPU 工作负载排队中"
+        },
+        "pod_failing": {
+          "title": "GPU Pod 运行异常"
+        },
+        "hardware_event": {
+          "title": "GPU 硬件故障事件"
+        },
+        "kueue_stopped": {
+          "title": "Kueue 队列已暂停准入"
+        },
+        "kueue_pending": {
+          "title": "Kueue 工作负载等待准入"
+        },
+        "volcano_gang_incomplete": {
+          "title": "Volcano 成组任务未凑齐"
+        }
+      },
+      "actions": {
+        "check_kubelet": "检查节点 kubelet 状态与日志",
+        "review_node_events": "查看节点相关事件",
+        "cordon_replace_node": "必要时封锁并替换节点",
+        "check_health_agent": "检查 GPU 健康巡检组件（如 NVSentinel / dcgm-exporter）",
+        "drain_if_needed": "确认影响后驱逐节点上的负载",
+        "confirm_quarantine_reason": "确认节点隔离原因与责任人",
+        "return_to_service_when_healthy": "健康恢复后解除隔离并恢复调度",
+        "check_device_plugin": "检查 GPU Device Plugin Pod 状态与日志",
+        "check_driver": "检查节点 GPU 驱动安装状态",
+        "install_device_plugin": "在节点部署对应的 GPU Device Plugin",
+        "check_gpu_operator": "检查 GPU Operator 各组件是否就绪",
+        "verify_node_labels": "核对节点 GPU 标签是否完整",
+        "align_driver_version": "统一节点 GPU 驱动版本",
+        "add_capacity": "扩容 GPU 节点或释放配额",
+        "release_idle_gpus": "排查并释放空闲占用的 GPU",
+        "check_quota": "核对 ResourceQuota 与队列配额",
+        "check_node_taints": "核对节点 Taint 与任务容忍配置",
+        "check_node_selector": "核对工作负载 nodeSelector 与亲和性",
+        "check_cordoned_nodes": "检查是否有节点被 cordon 或隔离",
+        "review_scheduler_message": "查看调度器原始事件与消息",
+        "inspect_pod_logs": "查看 Pod 与容器日志",
+        "inspect_events": "查看 Pod 事件",
+        "check_memory_limit": "检查内存 limit 并处理 OOMKilled",
+        "check_gpu_health": "检查 GPU 硬件健康状态与 Xid 日志",
+        "review_node_health": "查看节点 GPU 健康条件与巡检结果",
+        "open_vendor_diagnostics": "使用厂商诊断工具（nvidia-smi / dcgmi / nvidia-bug-report）",
+        "check_cluster_queue_stop_policy": "检查 ClusterQueue 的 stopPolicy 配置",
+        "review_queue_quota": "核对队列配额与借用策略",
+        "check_queue_quota": "核对队列配额与可用额度",
+        "review_pending_workloads": "查看等待准入的工作负载列表",
+        "check_gang_members": "检查成组任务各成员 Pod 状态"
+      }
     }
   },
   "audit": {

@@ -254,6 +254,7 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.GET("/gpu/overview", gpuHandler.GetOverview)
 	api.GET("/gpu/nodes", gpuHandler.ListNodes)
 	api.GET("/gpu/queue", gpuHandler.ListQueue)
+	api.GET("/gpu/diagnosis", gpuHandler.GetDiagnosis)
 	api.GET("/gpu/scheduling", gpuHandler.GetScheduling)
 
 	// Karmada control-plane objects, read-only. Mostly empty on clusters that

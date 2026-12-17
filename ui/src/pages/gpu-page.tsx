@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { GpuDiagnosis, type DiagnosisReport } from '@/components/gpu-diagnosis'
 
 interface WorkloadRef {
   kind: string
@@ -182,7 +183,11 @@ function SchedulingCard() {
   const kueuePending = data?.kueue?.pending ?? []
   const podGroups = data?.volcano?.podGroups ?? []
   const stuckGangs = podGroups.filter((group) => !group.ready)
-  if (queues.length === 0 && stuckGangs.length === 0 && kueuePending.length === 0) {
+  if (
+    queues.length === 0 &&
+    stuckGangs.length === 0 &&
+    kueuePending.length === 0
+  ) {
     return null
   }
 
@@ -257,7 +262,10 @@ function SchedulingCard() {
             <p className="text-xs font-medium">{t('gpu.scheduling.gangs')}</p>
             <ul className="space-y-1 text-xs">
               {stuckGangs.slice(0, 6).map((group) => (
-                <li key={`${group.namespace}/${group.name}`} className="truncate">
+                <li
+                  key={`${group.namespace}/${group.name}`}
+                  className="truncate"
+                >
                   <span className="font-mono">
                     {group.namespace}/{group.name}
                   </span>
@@ -316,16 +324,22 @@ function NodeCard({ node }: { node: NodeGPU }) {
   const owners = cards.filter((card) => card.owner)
   const taintGroups = Object.entries(
     (node.taints ?? [])
-      .filter((taint) => taint.effect === 'NoSchedule' || taint.effect === 'NoExecute')
-      .reduce<Record<string, { key: string; value?: string; effects: string[] }>>(
-        (acc, taint) => {
-          const entry = acc[taint.key] ?? { key: taint.key, value: taint.value, effects: [] }
-          if (!entry.effects.includes(taint.effect)) entry.effects.push(taint.effect)
-          acc[taint.key] = entry
-          return acc
-        },
-        {}
+      .filter(
+        (taint) => taint.effect === 'NoSchedule' || taint.effect === 'NoExecute'
       )
+      .reduce<
+        Record<string, { key: string; value?: string; effects: string[] }>
+      >((acc, taint) => {
+        const entry = acc[taint.key] ?? {
+          key: taint.key,
+          value: taint.value,
+          effects: [],
+        }
+        if (!entry.effects.includes(taint.effect))
+          entry.effects.push(taint.effect)
+        acc[taint.key] = entry
+        return acc
+      }, {})
   ).map(([, entry]) => entry)
   const unhealthy = !node.ready || node.quarantined
 
@@ -338,14 +352,21 @@ function NodeCard({ node }: { node: NodeGPU }) {
               {node.name}
             </CardTitle>
             <p className="mt-1 truncate text-xs text-muted-foreground">
-              {[node.model, node.vendor.toUpperCase(), node.migEnabled ? 'MIG' : null]
+              {[
+                node.model,
+                node.vendor.toUpperCase(),
+                node.migEnabled ? 'MIG' : null,
+              ]
                 .filter(Boolean)
                 .join(' · ') || t('gpu.node.modelUnknown')}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-1">
             {node.quarantined ? (
-              <Badge variant="secondary" className="border-amber-500/50 text-amber-600">
+              <Badge
+                variant="secondary"
+                className="border-amber-500/50 text-amber-600"
+              >
                 {t('gpu.node.quarantined')}
               </Badge>
             ) : null}
@@ -415,7 +436,9 @@ function NodeCard({ node }: { node: NodeGPU }) {
                   </span>
                 </span>
                 <Badge
-                  variant={card.attribution === 'uuid' ? 'secondary' : 'outline'}
+                  variant={
+                    card.attribution === 'uuid' ? 'secondary' : 'outline'
+                  }
                   className="shrink-0 text-[10px]"
                   title={
                     card.attribution === 'uuid'
@@ -465,7 +488,9 @@ function NodeCard({ node }: { node: NodeGPU }) {
                 {taint.key}
                 {taint.value ? `=${taint.value}` : ''}
                 <span className="ml-1 opacity-60">
-                  {taint.effects.length === 2 ? 'NoSchedule+NoExecute' : taint.effects[0]}
+                  {taint.effects.length === 2
+                    ? 'NoSchedule+NoExecute'
+                    : taint.effects[0]}
                 </span>
               </Badge>
             ))}
@@ -492,7 +517,8 @@ export function GPUPage() {
 
   const overviewQuery = useQuery({
     queryKey: ['gpu', 'overview', currentCluster],
-    queryFn: ({ signal }) => apiClient.get<Overview>('/gpu/overview', { signal }),
+    queryFn: ({ signal }) =>
+      apiClient.get<Overview>('/gpu/overview', { signal }),
     enabled,
     refetchInterval: 30000,
   })
@@ -510,6 +536,14 @@ export function GPUPage() {
     enabled,
     refetchInterval: 30000,
   })
+  const diagnosisQuery = useQuery({
+    queryKey: ['gpu', 'diagnosis', currentCluster],
+    queryFn: ({ signal }) =>
+      apiClient.get<DiagnosisReport>('/gpu/diagnosis', { signal }),
+    enabled,
+    refetchInterval: 30000,
+    retry: false,
+  })
 
   const overview = overviewQuery.data
   const nodes = nodesQuery.data?.nodes ?? []
@@ -524,7 +558,14 @@ export function GPUPage() {
     overviewQuery.refetch()
     nodesQuery.refetch()
     queueQuery.refetch()
+    diagnosisQuery.refetch()
   }
+
+  const diagnosisError = diagnosisQuery.error
+    ? diagnosisQuery.error instanceof Error
+      ? diagnosisQuery.error.message
+      : String(diagnosisQuery.error)
+    : undefined
 
   return (
     <div className="flex flex-col gap-4">
@@ -547,7 +588,9 @@ export function GPUPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="px-4 py-4">
-            <p className="text-xs text-muted-foreground">{t('gpu.summary.capacity')}</p>
+            <p className="text-xs text-muted-foreground">
+              {t('gpu.summary.capacity')}
+            </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {loading ? '—' : (overview?.capacity ?? 0)}
             </p>
@@ -561,7 +604,9 @@ export function GPUPage() {
         </Card>
         <Card>
           <CardContent className="px-4 py-4">
-            <p className="text-xs text-muted-foreground">{t('gpu.summary.allocated')}</p>
+            <p className="text-xs text-muted-foreground">
+              {t('gpu.summary.allocated')}
+            </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {loading ? '—' : (overview?.allocated ?? 0)}
             </p>
@@ -575,7 +620,9 @@ export function GPUPage() {
         </Card>
         <Card>
           <CardContent className="px-4 py-4">
-            <p className="text-xs text-muted-foreground">{t('gpu.summary.free')}</p>
+            <p className="text-xs text-muted-foreground">
+              {t('gpu.summary.free')}
+            </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {loading ? '—' : (overview?.free ?? 0)}
             </p>
@@ -588,7 +635,9 @@ export function GPUPage() {
         </Card>
         <Card>
           <CardContent className="px-4 py-4">
-            <p className="text-xs text-muted-foreground">{t('gpu.summary.pending')}</p>
+            <p className="text-xs text-muted-foreground">
+              {t('gpu.summary.pending')}
+            </p>
             <p
               className={`mt-1 text-2xl font-semibold tabular-nums ${
                 (overview?.pendingGpuJobs ?? 0) > 0 ? 'text-amber-500' : ''
@@ -602,6 +651,16 @@ export function GPUPage() {
           </CardContent>
         </Card>
       </div>
+
+      <GpuDiagnosis
+        key={currentCluster ?? 'none'}
+        report={diagnosisQuery.data}
+        loading={diagnosisQuery.isLoading || diagnosisQuery.isFetching}
+        error={diagnosisError}
+        onRetry={() => {
+          diagnosisQuery.refetch()
+        }}
+      />
 
       {!loading && nodes.length === 0 ? (
         <Card>
@@ -644,7 +703,9 @@ export function GPUPage() {
                   <TableHead className="w-16 text-right">
                     {t('gpu.queue.gpu')}
                   </TableHead>
-                  <TableHead className="w-40">{t('gpu.queue.reason')}</TableHead>
+                  <TableHead className="w-40">
+                    {t('gpu.queue.reason')}
+                  </TableHead>
                   <TableHead>{t('gpu.queue.message')}</TableHead>
                   <TableHead className="w-20 text-right">
                     {t('gpu.queue.age')}

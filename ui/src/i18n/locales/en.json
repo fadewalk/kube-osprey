@@ -2230,6 +2230,141 @@
       "held": "held",
       "waiting": "Waiting for admission",
       "gangs": "Gangs below minimum"
+    },
+    "diagnosis": {
+      "title": "GPU fault diagnosis",
+      "description": "Correlates node status, GPU health conditions, device plugins, hardware events, pod failures and queue state into evidence-backed read-only findings with suggested checks.",
+      "readOnly": "Read-only",
+      "generatedAt": "Diagnosed at {{time}}",
+      "retry": "Run again",
+      "loading": "Diagnosing GPU state across the cluster...",
+      "error": "Diagnosis is unavailable: {{message}}",
+      "notes": "Some data could not be read; the diagnosis may be incomplete:",
+      "evidence": "Evidence",
+      "evidenceCount": "{{count}} evidence item(s)",
+      "actionsTitle": "Suggested checks",
+      "showMore": "Show more ({{count}} remaining)",
+      "nodeLabel": "Node",
+      "workloadLabel": "Workload",
+      "podLabel": "Pod",
+      "summary": {
+        "nodesAffected": "Nodes affected",
+        "nodesAffectedValue": "{{affected}} / {{total}}",
+        "healthy": "{{count}} healthy",
+        "workloadsAffected": "Workloads affected",
+        "gpusFree": "Free GPUs",
+        "gpusFreeValue": "{{free}} / {{total}}"
+      },
+      "severities": {
+        "all": "All",
+        "critical": "Critical",
+        "warning": "Warning",
+        "info": "Info"
+      },
+      "filters": {
+        "all": "All categories",
+        "searchPlaceholder": "Search nodes, workloads, reasons or evidence...",
+        "noMatch": "No findings match the current filters.",
+        "reset": "Clear filters"
+      },
+      "categories": {
+        "node": "Node",
+        "hardware": "Hardware",
+        "scheduling": "Scheduling",
+        "workload": "Workload"
+      },
+      "evidenceKinds": {
+        "node": "Node",
+        "pod": "Pod",
+        "condition": "Condition",
+        "taint": "Taint",
+        "driver": "Driver",
+        "container": "Container",
+        "queue": "Queue",
+        "podgroup": "PodGroup"
+      },
+      "reasons": {
+        "all": "All reasons",
+        "NotReady": "NotReady",
+        "quarantined": "Node quarantined",
+        "allocatable_zero": "allocatable is 0",
+        "stopPolicy": "stopPolicy"
+      },
+      "empty": {
+        "title": "No GPU fault signals found",
+        "description": "Checked {{nodes}} GPU node(s) and {{gpus}} accelerator(s); there is nothing to act on right now."
+      },
+      "codes": {
+        "node_not_ready": {
+          "title": "Node not ready"
+        },
+        "node_health_condition": {
+          "title": "Node health condition"
+        },
+        "node_quarantined": {
+          "title": "GPU node quarantined"
+        },
+        "gpu_unavailable": {
+          "title": "GPU resource unavailable"
+        },
+        "device_plugin_missing": {
+          "title": "GPU device plugin missing"
+        },
+        "driver_mismatch": {
+          "title": "GPU driver versions differ"
+        },
+        "workload_pending": {
+          "title": "GPU workload pending"
+        },
+        "pod_failing": {
+          "title": "GPU pod failing"
+        },
+        "hardware_event": {
+          "title": "GPU hardware fault event"
+        },
+        "kueue_stopped": {
+          "title": "Kueue queue stopped"
+        },
+        "kueue_pending": {
+          "title": "Kueue workloads waiting for admission"
+        },
+        "volcano_gang_incomplete": {
+          "title": "Volcano gang incomplete"
+        }
+      },
+      "actions": {
+        "check_kubelet": "Check kubelet status and logs on the node",
+        "review_node_events": "Review events for the node",
+        "cordon_replace_node": "Cordon and replace the node if needed",
+        "check_health_agent": "Check the GPU health agent (e.g. NVSentinel / dcgm-exporter)",
+        "drain_if_needed": "Drain workloads from the node after confirming impact",
+        "confirm_quarantine_reason": "Confirm why the node was quarantined",
+        "return_to_service_when_healthy": "Clear quarantine and restore scheduling after recovery",
+        "check_device_plugin": "Check GPU Device Plugin pod status and logs",
+        "check_driver": "Check GPU driver installation on the node",
+        "install_device_plugin": "Deploy the matching GPU Device Plugin on the node",
+        "check_gpu_operator": "Check whether every GPU Operator component is ready",
+        "verify_node_labels": "Verify GPU labels on the node",
+        "align_driver_version": "Align GPU driver versions across nodes",
+        "add_capacity": "Add GPU capacity or release quota",
+        "release_idle_gpus": "Find and release idle GPU reservations",
+        "check_quota": "Check ResourceQuota and queue quota",
+        "check_node_taints": "Check node taints and workload tolerations",
+        "check_node_selector": "Check workload nodeSelector and affinity",
+        "check_cordoned_nodes": "Check whether nodes are cordoned or quarantined",
+        "review_scheduler_message": "Review the raw scheduler events and messages",
+        "inspect_pod_logs": "Inspect pod and container logs",
+        "inspect_events": "Inspect pod events",
+        "check_memory_limit": "Check memory limits and address OOMKilled",
+        "check_gpu_health": "Check GPU health and Xid logs",
+        "review_node_health": "Review node GPU health conditions and probe results",
+        "open_vendor_diagnostics": "Use vendor diagnostics (nvidia-smi / dcgmi / nvidia-bug-report)",
+        "check_cluster_queue_stop_policy": "Check the ClusterQueue stopPolicy configuration",
+        "review_queue_quota": "Check queue quota and borrowing policy",
+        "check_queue_quota": "Check queue quota and available headroom",
+        "review_pending_workloads": "Review workloads waiting for admission",
+        "check_gang_members": "Check every member pod of the gang"
+      }
     }
   },
   "audit": {
