@@ -17,7 +17,7 @@ Kite 是通用、克制的 Kubernetes 控制台；KubeOsprey 在这个底座上�
 | 版本检查 | 指向上游 | 指向本仓库 |
 | 埋点 | 有 | 已移除 |
 
-改名是全量的：镜像、chart 名、资源名前缀、UI 文案、npm 插件通道说明都跟着变。从 Kite 迁移时，`KITE_*` 环境变量需要改成 `KUBE_OSPREY_*`。
+改名是全量的：镜像、chart 名、资源名前缀、UI 文案、npm 插件通道说明都跟着变。从 Kite 迁移时，`KITE_*` 环境变量需要改成 `KUBE_OSPREY_*`。历史遗留的 `kite-favorites` 本地存储迁移、`kite.io/debug-container` 注解回退也已移除，前端只认新前缀。
 
 ## 权限与账号
 
@@ -34,6 +34,14 @@ Kite 是通用、克制的 Kubernetes 控制台；KubeOsprey 在这个底座上�
 
 审计方面补了 HTTP 操作审计、请求 ID 串联、保留期配置和按模块跳过。
 
+## 界面与信息架构
+
+KubeOsprey 把 AI 运维放在台前，K8s 底座退居二线：
+
+- **默认首屏是 AI SRE 运维总览**：GPU 算力健康、AI 助手排查入口、变更审批待办与常用运维跳转集中一屏；原集群概览保留在 `/cluster-overview`
+- **侧边栏第一组聚焦 AI SRE & Ops**：算力监控、多集群算力、日志中心、告警中心、健康诊断、变更审批、PromQL；传统 K8s 资源分组（工作负载、网络、存储、配置、安全、集群平台）依次排在后面的底座分组中
+- **没有 Karmada 只读视图，也没有内置插件工程**：跨集群编排与分发继续交给 Karmada、GitOps 等外部控制面，KubeOsprey 只做观察与审批；GPU 页面是内置页面，仓库不再随附插件包
+
 ## 集群管理
 
 - **节点分池**：给节点打 `kite.io/node-pool` 标签分组，工作负载可以按池调度
@@ -41,7 +49,6 @@ Kite 是通用、克制的 Kubernetes 控制台；KubeOsprey 在这个底座上�
 - **Agent Token 生命周期**：轮换、吊销接口齐全，被吊销的会话立即断开
 - **多集群汇总页**：所有集群的节点、Pod、健康分放一屏，带 Ready 健康条件（原因、已持续时长，故障集群优先）
 - **跨集群搜索与工作负载分布**：跨集群搜索带来源集群标签；同名 Deployment / StatefulSet / DaemonSet 的副本就绪情况按集群并排
-- **Karmada 只读视图**：集群运行 Karmada 时可只读查看成员集群、ResourceBinding / ClusterResourceBinding 与 Work 状态，不参与调度与分发（内置页面 + 可安装插件）
 - **健康诊断**：跑一组检查项，给出 0–100 的分数和问题清单
 - **kubeconfig 导入向导**：两步导入，先解析预览再落库
 

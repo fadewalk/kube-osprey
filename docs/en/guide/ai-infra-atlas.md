@@ -27,7 +27,7 @@ KubeOsprey does not reimplement GPU Operator, HAMi, Kueue, Volcano, vLLM, Argo C
 | **L4 Inference serving** | Turn weights into an online service | Unified views for workloads, Services/Routes, and Gateway API resources; [Kube Proxy](./kube-proxy) reaches Pods/Services directly; [Monitoring](./monitoring), logs, and events locate service issues; inference workloads also get owner tracing (for example InferenceService) | [Kube Proxy](./kube-proxy) · [Monitoring](./monitoring) · [Logs](./logs) |
 | **L5 Data & storage** | Where data, models, and checkpoints live | Resource views for PVCs, PVs, and StorageClasses; storage checks in [Health Diagnostics](./health-diagnostics) cover PVC binding and capacity; events and [Resource History](./resource-history) trace changes | [Health Diagnostics](./health-diagnostics) · [Resource History](./resource-history) |
 | **L6 High-speed network** | How the data plane connects cards, nodes, and storage | Unified views for Nodes, Pods, Services, Ingresses, NetworkPolicies, and Gateway API resources; [Related Resources](./related-resources) and topology views connect dependencies, with logs and events for triage. Does not replace CNI, SR-IOV, or RDMA-specific diagnostics | [Related Resources](./related-resources) · [Log Center](./log-center) |
-| **L7 Platform observability + GitOps** | Monitoring, delivery, multi-cluster, and governance | [Monitoring](./monitoring) and PromQL, [Alert Center](./alert-center), [Log Center](./log-center), [Health Diagnostics](./health-diagnostics), [AI Assistant](./ai-assistant); [Change Plans](./change-plans) and [Resource History](./resource-history) provide approval, rollback, and audit; the read-only [Karmada view](./karmada) and multi-cluster overview cover cross-cluster distribution | [Monitoring](./monitoring) · [Alert Center](./alert-center) · [Karmada](./karmada) |
+| **L7 Platform observability + GitOps** | Monitoring, delivery, multi-cluster, and governance | [Monitoring](./monitoring) and PromQL, [Alert Center](./alert-center), [Log Center](./log-center), [Health Diagnostics](./health-diagnostics), [AI Assistant](./ai-assistant); [Change Plans](./change-plans) and [Resource History](./resource-history) provide approval, rollback, and audit; the multi-cluster overview and [GPU fleet rollups](./gpu) cover cross-cluster state and distribution | [Monitoring](./monitoring) · [Alert Center](./alert-center) · [GPU & Accelerators](./gpu) |
 
 ## How KubeOsprey strings the map together
 
@@ -59,7 +59,7 @@ KubeOsprey does more than list resources by Kind; it follows real relationships 
 - Edit YAML, scale, restart, batch-update images, use Web Terminal, kubectl, and Kube Proxy for day-to-day operations.
 - Sensitive changes go through **Change Plans**: writes triggered by AI or CI wait for human approval, and can be rolled back.
 - **Resource History** tracks resource revisions; RBAC and audit logs record who changed what and when.
-- The read-only **Karmada view** shows member clusters, resource bindings, and Work status; GitOps controllers (Argo CD, Flux) still own delivery, while KubeOsprey observes results, gates changes, and tracks history.
+- The **multi-cluster overview and GPU fleet rollups** give one place to observe cross-cluster state and distribution results; GitOps controllers (Argo CD, Flux) and orchestration control planes like Karmada still own delivery, while KubeOsprey observes results, gates changes, and tracks history.
 
 ## Boundaries: what KubeOsprey does not do
 

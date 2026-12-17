@@ -1,12 +1,14 @@
 # GPU and Accelerators
 
-The GPU page answers exactly three questions:
+The GPU page answers exactly five questions:
 
 1. **Which physical card is a pod holding right now** — per card and per container, not just "this node has eight cards".
 2. **Why is this node unusable** — the conclusions NVIDIA NVSentinel and node-problem-detector already publish as Node Conditions, shown as-is. We do not invent a second health model.
 3. **Where is queued GPU work stuck** — the scheduler's own reason, grouped into four conclusions you can act on.
+4. **Where did the GPU budget go, and how much of it is wasted** — namespace-level static allocation, plus Prometheus/DCGM-backed zombie-card and multi-card-single-use detection.
+5. **What broke in training or inference, and how to fix it** — cross-layer causal diagnosis chains Xid codes, log fingerprints, NCCL and startup timing into one evidence trail, and can generate a remediation change plan in one click.
 
-It is a **read-only observation surface**: it does not allocate, partition, evict or reset anything. Those jobs already have dedicated components, and a re-implementation would only do them worse.
+It is a **read-only observation surface**: it does not allocate, partition, evict or reset anything. Those jobs already have dedicated components, and a re-implementation would only do them worse. Remediation goes through the human approval of [Change Plans](./change-plans), never through the diagnosis page directly.
 
 ## Getting started
 
@@ -87,7 +89,7 @@ In one line: **allocation belongs to device plugin and HAMi, healing to NVSentin
 
 ## HTTP API
 
-Three cluster-scoped endpoints, with the same auth as the rest of the cluster API (session plus the `X-Cluster-Name` header).
+The three base endpoints are below; `/gpu/scheduling`, `/gpu/diagnosis` and `/gpu/finops` are documented in their own sections. All are cluster-scoped, with the same auth as the rest of the cluster API (session plus the `X-Cluster-Name` header).
 
 ```bash
 # Roll-up
@@ -161,21 +163,6 @@ Read the queue attribution. `Taint mismatch` means the target node is quarantine
 
 Usually HAMi slicing or memory sharing, which is expected. If neither is installed, check whether something sets `NVIDIA_VISIBLE_DEVICES=all` and bypasses the device plugin; that usage is outside scheduler accounting, and this page can only report the conflict honestly.
 
-## Installing it as a plugin
-
-The same page also ships as a **plugin package** under `plugins/gpu/`, for clusters that would rather not upgrade the host:
-
-```bash
-cd plugins/gpu
-pnpm install
-pnpm run build   # type-check and build
-pnpm run pack    # produces kube-osprey-gpu-<version>.tar.gz
-```
-
-Upload the archive through **Plugins → Install from file**; once enabled, "GPU & Accelerators" appears under the Application group. The plugin is frontend-only and still calls the three `/api/v1/gpu/*` endpoints above, so the backend must be this repository's build — if the host lacks those endpoints the page reports the error instead of inventing data.
-
-With the plugin installed, both the built-in Accelerators entry and the plugin entry appear in the sidebar and show identical data. Hide either one in the sidebar settings if you only want a single entry.
-
 ## Which training run a card belongs to
 
 Stopping at the pod name is useless in a real cluster: `train-resnet-worker-0` is one of forty replicas, while the name on the call is `PyTorchJob/train-resnet`.
@@ -214,18 +201,64 @@ Versions are not hard-coded: discovery is asked for the group's preferred versio
 
 A cluster running neither component is the common case: the response is empty with a note, never a 500.
 
+## GPU FinOps and waste insights
+
+`GET /api/v1/gpu/finops` answers "where did the GPU budget go, and how many cards are being wasted". The report has two layers:
+
+**Layer one: namespace static allocation (always present).** Derived from Kubernetes state alone: how many cards each namespace's pods request, on which nodes and card models, and what share of the cluster's allocatable cards that is. The summary gives cluster-wide capacity, requested count and request ratio. This layer needs no monitoring stack — it is the baseline table for reconciling with tenants and teams the moment KubeOsprey is installed.
+
+**Layer two: waste detection (needs Prometheus + DCGM, best effort).** Once Prometheus is configured, window averages flag three kinds of waste:
+
+| Kind | Rule | Meaning |
+| --- | --- | --- |
+| `fully_idle` | SM utilization at or below the threshold for the whole window, framebuffer barely used | The card is idle: schedule queued jobs onto it, or scale the node down |
+| `zombie_alloc` | SM utilization at or below the threshold, but a workload holds the framebuffer | A zombie holds the card: a process keeps memory without computing — restart or scale it down |
+| Multi-card skew | A pod requests several cards; over the window some stay busy (≥50%) while others idle (≤10%) | Asked for 8 cards, drives 2: shrink the request and give the rest back to the pool |
+
+Parameters: `?window=` accepts the whitelist `5m/15m/30m/1h/3h/6h/12h/24h/2d/7d` (default `1h`); `?utilThreshold=` is clamped to 0–100 (default 15). A window outside the whitelist is rejected with a 400 rather than interpolated into PromQL.
+
+::: tip Graceful degradation without DCGM
+With Prometheus unconfigured, DCGM series missing, or the query failing, the report never errors: `dcgmAvailable=false` plus a `degradedReason`, waste counters zeroed, and the static allocation returned as usual. A cluster without monitoring sees "the baseline table first, the waste list once monitoring is wired up", not an empty page.
+:::
+
+## Cross-layer causal diagnosis for training and inference
+
+`GET /api/v1/gpu/diagnosis` folds node Conditions, pod status, events, queue and scheduling state, pod logs, and DCGM metrics into one report: a list of **findings**, each with a severity (critical/warning/info), a stable `code`, the subject (node/pod/top-level workload), and **evidence kept verbatim** — like queue attribution, evidence is never paraphrased.
+
+On top of the evidence, the causal engine does four things:
+
+1. **NVIDIA Xid hardware/software grading.** Xid codes are extracted from five places: Node Conditions, events, container termination states, pod logs, and DCGM. Known codes are graded against a dictionary — hardware entries (48/63/64/74/79/95, e.g. double-bit ECC, fallen-off-the-bus, NVLink failure) conclude "isolate the node and open a hardware ticket"; software entries (13/31/43/45, e.g. out-of-bounds access, kernel hung and preempted) conclude "fix the workload, the hardware is fine". Codes outside the dictionary are not guessed: they are labelled as unknown Xid with a pointer to the NVIDIA reference.
+2. **RBAC-gated read-only log fingerprints.** The diagnosis pulls log tails from sampled GPU pods and matches fingerprints (NCCL keywords, Xid, OOM, …), checking the current user's `pods/log` permission per namespace before each pull; skips are counted and noted in the report. Fingerprints are read-only matches, and per-user enrichment is never written back to the shared cache — one user's log visibility never leaks into another user's report.
+3. **NCCL slow-node correlation.** Per-rank signals are grouped by top-level workload: several ranks with strong NCCL fingerprints, restart counts diverging across ranks, or NCCL errors while every card sits below 5% utilization all resolve to "collective stalled", naming the suspected ringleader (most restarts, tie-broken by lowest utilization) — a slow node or bad rank keeps every healthy rank waiting.
+4. **Inference recognition and startup breakdown.** vLLM, SGLang, TGI and Ollama engines are recognized with their model names; slow-starting GPU pods get their startup split into stages: `scheduling_wait → image_pull → init_container → model_load → container_start` (container-start-to-Ready is labelled model loading for inference pods). Past 3 minutes the finding is info, past 5 minutes warning — see whether the image pull or the weight load is the bottleneck before optimizing anything.
+
+Each finding also carries a `rootCauseCategory` (`hardware_fault`, `software_cuda_error`, `memory_exhaustion`, `collective_timeout`, …), separating "what broke" from "how to fix it".
+
+## From diagnosis to remediation: one-click change plans
+
+Findings with a remediation attach a pre-filled `suggestedPlan`, currently two kinds:
+
+- **Quarantine a faulty node**: `patch_resource` sets the Node's `spec.unschedulable` to true (the equivalent of `kubectl cordon`); draining and the hardware ticket stay human decisions.
+- **Restart a wedged pod**: `delete_resource` deletes the pod and lets its controller recreate it with a fresh GPU context.
+
+The step `toolName`/`args` match the validation rules of `POST /api/v1/change-plans` verbatim and can be submitted as-is (at most 20 steps per plan). Submitting jumps to the [Change Plans](./change-plans) page, with `?planId=` opening the approval detail directly.
+
+::: warning The zero-intrusion principle is unchanged
+The diagnosis page itself still mutates nothing. The "one click" produces a **pending change plan**: the plan's creator cannot approve it themselves, nothing happens before a human approves, and an applied plan can still be rolled back. KubeOsprey only diagnoses and keeps the books in this loop — the authority to act stays with people.
+:::
+
 
 ## Differences from upstream Kite
 
 - Upstream Kite has no GPU code and no corresponding page; a community PR for a card-level view was closed with the suggestion to build it as a plugin and never merged.
 - KubeOsprey ships it as a **built-in module** rather than an installable plugin, for a concrete reason: card-level ownership needs a backend that aggregates Nodes, Pods, Conditions and Taints, while Kite's plugin mechanism allows frontend code only and cannot register backend APIs.
-- The differentiating capabilities are: **card-level ownership with an explicit exact/inferred split**, **NVSentinel conditions surfaced directly**, **queue attribution**, and **the same semantics across clusters**.
+- The differentiating capabilities are: **card-level ownership with an explicit exact/inferred split**, **NVSentinel conditions surfaced directly**, **queue attribution**, **the same semantics across clusters**, **FinOps waste insights (zombie cards and multi-card skew)**, and **cross-layer causal diagnosis with a remediation-plan loop**.
 
 ## What this page does not do
 
 Stated plainly so expectations stay aligned:
 
-- No historical GPU utilization curves (Prometheus/DCGM and the monitoring page own that).
+- No historical GPU utilization curves (Prometheus/DCGM and the monitoring page own that; FinOps gives window conclusions, not curves).
 - No MIG partitioning or vGPU slicing (GPU Operator and HAMi own that).
-- No eviction, cordon or GPU reset (NVSentinel owns that).
-- No mutation of cluster state: the only button on this page is Refresh.
+- No eviction, cordon or GPU reset (NVSentinel owns that; a diagnosis-suggested cordon is also just a pending change plan).
+- No direct mutation of cluster state: the only write path this page can trigger is "generate a remediation plan", and execution always happens after a [Change Plan](./change-plans) is approved.
