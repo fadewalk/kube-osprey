@@ -4,6 +4,7 @@ import App, { StandaloneAIChatApp } from './App'
 import { InitCheckRoute } from './components/init-check-route'
 import { ProtectedRoute } from './components/protected-route'
 import { getSubPath } from './lib/subpath'
+import { AiSreHome } from './pages/ai-sre-home'
 import { AlertCenterPage } from './pages/alert-center-page'
 import { ChangePlansPage } from './pages/change-plans'
 import { CRListPage } from './pages/cr-list-page'
@@ -13,7 +14,6 @@ import { HealthDiagnosticsPage } from './pages/health-diagnostics-page'
 import { HelmChartDetailPage } from './pages/helm-chart-detail-page'
 import { HelmChartListPage } from './pages/helm-chart-list-page'
 import { InitializationPage } from './pages/initialization'
-import { KarmadaPage } from './pages/karmada-page'
 import { LogCenterPage } from './pages/log-center-page'
 import { LoginPage } from './pages/login'
 import { MultiClusterOverviewPage } from './pages/multi-cluster-overview'
@@ -66,10 +66,14 @@ export const router = createBrowserRouter(
       children: [
         {
           index: true,
-          element: <Overview />,
+          element: <AiSreHome />,
         },
         {
           path: 'dashboard',
+          element: <AiSreHome />,
+        },
+        {
+          path: 'cluster-overview',
           element: <Overview />,
         },
         {
@@ -123,10 +127,6 @@ export const router = createBrowserRouter(
         {
           path: 'gpu-fleet',
           element: <GPUFleetPage />,
-        },
-        {
-          path: 'karmada',
-          element: <KarmadaPage />,
         },
         {
           path: 'crds/:crd',

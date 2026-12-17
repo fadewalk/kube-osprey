@@ -7,10 +7,10 @@ import {
 } from '@tabler/icons-react'
 import {
   ColumnDef,
-  SortingState,
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
+  SortingState,
   useReactTable,
 } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
@@ -111,8 +111,7 @@ export function ActionTable<T>({
                 const sortable =
                   (
                     header.column.columnDef.meta as
-                      | { sortable?: boolean }
-                      | undefined
+                      { sortable?: boolean } | undefined
                   )?.sortable === true
                 const sorted = header.column.getIsSorted()
                 return (
@@ -129,30 +128,25 @@ export function ActionTable<T>({
                             : undefined
                     }
                   >
-                    {header.isPlaceholder
-                      ? null
-                      : sortable
-                        ? (
-                            <button
-                              type="button"
-                              onClick={header.column.getToggleSortingHandler()}
-                              className="hover:text-foreground inline-flex items-center gap-1"
-                              aria-label={`${header.column.id}: sort`}
-                            >
-                              {
-                                header.column.columnDef
-                                  .header as React.ReactNode
-                              }
-                              {sorted === 'asc' ? (
-                                <IconChevronUp className="size-3.5" />
-                              ) : sorted === 'desc' ? (
-                                <IconChevronDown className="size-3.5" />
-                              ) : (
-                                <IconArrowsSort className="size-3.5 opacity-40" />
-                              )}
-                            </button>
-                          )
-                        : (header.column.columnDef.header as React.ReactNode)}
+                    {header.isPlaceholder ? null : sortable ? (
+                      <button
+                        type="button"
+                        onClick={header.column.getToggleSortingHandler()}
+                        className="hover:text-foreground inline-flex items-center gap-1"
+                        aria-label={`${header.column.id}: sort`}
+                      >
+                        {header.column.columnDef.header as React.ReactNode}
+                        {sorted === 'asc' ? (
+                          <IconChevronUp className="size-3.5" />
+                        ) : sorted === 'desc' ? (
+                          <IconChevronDown className="size-3.5" />
+                        ) : (
+                          <IconArrowsSort className="size-3.5 opacity-40" />
+                        )}
+                      </button>
+                    ) : (
+                      (header.column.columnDef.header as React.ReactNode)
+                    )}
                   </TableHead>
                 )
               })}

@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  IconAlertTriangle,
   IconArrowBackUp,
   IconCircleCheck,
   IconCircleX,
   IconClock,
+  IconCpu,
   IconFlask,
   IconRefresh,
 } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
@@ -17,6 +20,8 @@ import {
   ChangePlanStep,
   getChangePlan,
   listChangePlans,
+  parseBlastRadius,
+  parseStepImpact,
   rejectChangePlan,
   rollbackChangePlan,
 } from '@/lib/api/changeplans'
@@ -72,6 +77,9 @@ const PLAN_STATUS_STYLE: Record<string, string> = {
   REJECTED: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
   EXPIRED: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
   CREATED: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
+  ROLLING_BACK: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+  ROLLED_BACK: 'bg-green-500/15 text-green-600 dark:text-green-400',
+  ROLLBACK_FAILED: 'bg-red-500/15 text-red-600 dark:text-red-400',
 }
 
 const STEP_STATUS_STYLE: Record<string, string> = {
@@ -82,7 +90,20 @@ const STEP_STATUS_STYLE: Record<string, string> = {
   SKIPPED: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
   DRY_RUN_UNSUPPORTED: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
   PENDING: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  ROLLED_BACK: 'bg-green-500/15 text-green-600 dark:text-green-400',
 }
+
+const RISK_LEVEL_STYLE: Record<string, string> = {
+  low: 'bg-green-500/15 text-green-600 dark:text-green-400',
+  medium: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  high: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+  critical: 'bg-red-500/15 text-red-600 dark:text-red-400',
+}
+
+const DESTRUCTIVE_BADGE =
+  'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40'
+const GPU_BADGE =
+  'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/40'
 
 function DangerBadge({ level }: { level: string }) {
   const { t } = useTranslation()
@@ -105,6 +126,196 @@ function StatusBadge({ status }: { status: string }) {
     <Badge variant="outline" className={style}>
       {status}
     </Badge>
+  )
+}
+
+// Blast radius risk levels are finer-grained than danger columns
+// (pkg/changeplan: low/medium/high/critical).
+function RiskBadge({ level }: { level: string }) {
+  const { t } = useTranslation()
+  return (
+    <Badge variant="outline" className={RISK_LEVEL_STYLE[level] ?? ''}>
+      {t(`changePlans.risk.${level}`, level)}
+    </Badge>
+  )
+}
+
+function GpuCountBadge({ count }: { count: number }) {
+  const { t } = useTranslation()
+  return (
+    <Badge variant="outline" className={GPU_BADGE}>
+      <IconCpu className="mr-0.5 size-3" />
+      {t('changePlans.blastRadius.gpuCount', { count })}
+    </Badge>
+  )
+}
+
+// Compact per-row impact summary for the plan list: risk level, affected GPU
+// count and a namespace/node digest derived from blastRadiusJson.
+function PlanBlastRadiusBadges({ plan }: { plan: ChangePlan }) {
+  const { t } = useTranslation()
+  const br = parseBlastRadius(plan.blastRadiusJson)
+  if (!br) return null
+  const gpu = br.affectedGpuCount ?? 0
+  const summary: string[] = []
+  const nsCount = br.namespaces?.length ?? 0
+  const nodeCount = br.nodes?.length ?? 0
+  if (nsCount > 0) {
+    summary.push(
+      t('changePlans.blastRadius.namespaceSummary', { count: nsCount })
+    )
+  }
+  if (nodeCount > 0) {
+    summary.push(t('changePlans.blastRadius.nodeSummary', { count: nodeCount }))
+  }
+  if (!br.riskLevel && gpu <= 0 && summary.length === 0) return null
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      {br.riskLevel && <RiskBadge level={br.riskLevel} />}
+      {gpu > 0 && <GpuCountBadge count={gpu} />}
+      {summary.length > 0 && (
+        <span className="text-[11px] text-muted-foreground">
+          {summary.join(' · ')}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function ImpactTagRow({ label, items }: { label: string; items?: string[] }) {
+  if (!items || items.length === 0) return null
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-xs">
+      <span className="text-muted-foreground">{label}:</span>
+      {items.slice(0, 8).map((item) => (
+        <Badge
+          key={item}
+          variant="secondary"
+          className="max-w-64 truncate font-mono text-[11px]"
+        >
+          {item}
+        </Badge>
+      ))}
+      {items.length > 8 && (
+        <span className="text-muted-foreground">+{items.length - 8}</span>
+      )}
+    </div>
+  )
+}
+
+// Full blast radius assessment rendered at the top of the detail sheet.
+function BlastRadiusPanel({ plan }: { plan: ChangePlan }) {
+  const { t } = useTranslation()
+  const br = parseBlastRadius(plan.blastRadiusJson)
+  if (!br) return null
+  const gpu = br.affectedGpuCount ?? 0
+  const workloads = br.affectedWorkloads ?? 0
+  const reasons = br.riskReasons ?? []
+  return (
+    <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">
+          {t('changePlans.blastRadius.title')}
+        </span>
+        {br.riskLevel && <RiskBadge level={br.riskLevel} />}
+        {br.hasDestructiveStep && (
+          <Badge variant="outline" className={DESTRUCTIVE_BADGE}>
+            {t('changePlans.blastRadius.destructive')}
+          </Badge>
+        )}
+      </div>
+      {(gpu > 0 || workloads > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {gpu > 0 && <GpuCountBadge count={gpu} />}
+          {workloads > 0 && (
+            <Badge variant="secondary" className="text-[11px]">
+              {t('changePlans.blastRadius.workloadCount', { count: workloads })}
+            </Badge>
+          )}
+        </div>
+      )}
+      <ImpactTagRow
+        label={t('changePlans.blastRadius.clusters')}
+        items={br.clusters}
+      />
+      <ImpactTagRow
+        label={t('changePlans.blastRadius.namespaces')}
+        items={br.namespaces}
+      />
+      <ImpactTagRow
+        label={t('changePlans.blastRadius.nodes')}
+        items={br.nodes}
+      />
+      <ImpactTagRow
+        label={t('changePlans.blastRadius.resources')}
+        items={br.resources}
+      />
+      {reasons.length > 0 && (
+        <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-2">
+          <p className="flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+            <IconAlertTriangle className="size-3.5" />
+            {t('changePlans.blastRadius.riskReasons')}
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-amber-600 dark:text-amber-400">
+            {reasons.map((reason, i) => (
+              <li key={i}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Per-step impact digest parsed from the step's affectedJson.
+function StepImpactSummary({ step }: { step: ChangePlanStep }) {
+  const { t } = useTranslation()
+  const impact = parseStepImpact(step.affectedJson)
+  if (!impact) return null
+  const stats: string[] = []
+  if ((impact.replicas ?? 0) > 0) {
+    stats.push(t('changePlans.stepImpact.replicas', { count: impact.replicas }))
+  }
+  if ((impact.pods ?? 0) > 0) {
+    stats.push(t('changePlans.stepImpact.pods', { count: impact.pods }))
+  }
+  if ((impact.gpuRequests ?? 0) > 0) {
+    stats.push(
+      t('changePlans.stepImpact.gpuRequests', { count: impact.gpuRequests })
+    )
+  }
+  const reasons = impact.riskReasons ?? []
+  if (
+    !impact.riskLevel &&
+    !impact.destructive &&
+    stats.length === 0 &&
+    reasons.length === 0
+  ) {
+    return null
+  }
+  return (
+    <div className="space-y-1 px-3 pb-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {impact.riskLevel && <RiskBadge level={impact.riskLevel} />}
+        {impact.destructive && (
+          <Badge variant="outline" className={DESTRUCTIVE_BADGE}>
+            {t('changePlans.stepImpact.destructive')}
+          </Badge>
+        )}
+        {stats.map((stat, i) => (
+          <Badge key={i} variant="secondary" className="text-[11px]">
+            {stat}
+          </Badge>
+        ))}
+      </div>
+      {reasons.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-4 text-xs text-amber-600 dark:text-amber-400">
+          {reasons.map((reason, i) => (
+            <li key={i}>{reason}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -284,6 +495,8 @@ function PlanDetail({
         )}
       </div>
 
+      <BlastRadiusPanel plan={plan} />
+
       {plan.description && (
         <p className="rounded-md border bg-muted/40 p-3 text-sm">
           {plan.description}
@@ -356,6 +569,7 @@ function PlanDetail({
                   {step.description}
                 </p>
               )}
+              <StepImpactSummary step={step} />
               <CollapsibleContent>
                 <div className="border-t p-3">
                   {step.errorMessage && (
@@ -382,10 +596,35 @@ function PlanDetail({
 export function ChangePlansPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [statusFilter, setStatusFilter] = useState<string>('PENDING')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
+
+  // Deep link: ?planId=<id> opens the detail sheet directly; closing the
+  // sheet drops the parameter so the URL does not keep reopening it.
+  const rawPlanId = searchParams.get('planId')
+  const planIdFromUrl = useMemo(() => {
+    if (!rawPlanId) return null
+    const parsed = Number.parseInt(rawPlanId, 10)
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+  }, [rawPlanId])
+
+  useEffect(() => {
+    if (planIdFromUrl !== null) {
+      setSelectedId(planIdFromUrl)
+    }
+  }, [planIdFromUrl])
+
+  const closeDetail = () => {
+    setSelectedId(null)
+    if (searchParams.has('planId')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('planId')
+      setSearchParams(next, { replace: true })
+    }
+  }
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['change-plans', 'list', statusFilter],
@@ -636,7 +875,10 @@ export function ChangePlansPage() {
                   </TableCell>
                   <TableCell>{plan.username}</TableCell>
                   <TableCell>
-                    <DangerBadge level={plan.dangerLevel} />
+                    <div className="flex flex-col items-start gap-1">
+                      <DangerBadge level={plan.dangerLevel} />
+                      <PlanBlastRadiusBadges plan={plan} />
+                    </div>
                   </TableCell>
                   <TableCell>{plan.steps?.length ?? 0}</TableCell>
                   <TableCell>
@@ -654,7 +896,7 @@ export function ChangePlansPage() {
 
       <Sheet
         open={selectedId !== null}
-        onOpenChange={(open) => !open && setSelectedId(null)}
+        onOpenChange={(open) => !open && closeDetail()}
       >
         <SheetContent className="sm:max-w-3xl sm:!max-w-3xl overflow-y-auto">
           <SheetHeader>
@@ -668,7 +910,7 @@ export function ChangePlansPage() {
               <PlanDetail
                 planId={selectedId}
                 canApprove={canApprove}
-                onActionDone={() => setSelectedId(null)}
+                onActionDone={closeDetail}
               />
             </div>
           )}

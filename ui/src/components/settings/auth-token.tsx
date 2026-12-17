@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   IconAlertTriangle,
   IconCheck,
@@ -8,6 +7,7 @@ import {
   IconRefresh,
   IconShieldLock,
 } from '@tabler/icons-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -207,13 +207,13 @@ export function AuthTokenSettings() {
               </div>
               <Button
                 variant="destructive"
-                disabled={
-                  rotate.isPending || confirm.trim() !== CONFIRM_PHRASE
-                }
+                disabled={rotate.isPending || confirm.trim() !== CONFIRM_PHRASE}
                 onClick={() => rotate.mutate()}
               >
                 <IconRefresh
-                  className={rotate.isPending ? 'size-4 animate-spin' : 'size-4'}
+                  className={
+                    rotate.isPending ? 'size-4 animate-spin' : 'size-4'
+                  }
                 />
                 {rotate.isPending
                   ? t('settings.token.rotating')
@@ -222,9 +222,7 @@ export function AuthTokenSettings() {
             </div>
           ) : (
             <div className="rounded-md border bg-muted/40 p-3 text-sm">
-              <p className="font-medium">
-                {t('settings.token.blockedTitle')}
-              </p>
+              <p className="font-medium">{t('settings.token.blockedTitle')}</p>
               <p className="mt-1 text-muted-foreground">
                 {t('settings.token.blockedHint')}
               </p>

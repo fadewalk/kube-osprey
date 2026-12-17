@@ -7,7 +7,11 @@ import {
   IconSearch,
   IconStack2,
 } from '@tabler/icons-react'
-import type { DaemonSet, Deployment, StatefulSet } from 'kubernetes-types/apps/v1'
+import type {
+  DaemonSet,
+  Deployment,
+  StatefulSet,
+} from 'kubernetes-types/apps/v1'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -16,10 +20,10 @@ import { useResources } from '@/lib/api'
 import { updateWorkloadImage } from '@/lib/api/workload-ops'
 import { imageRepo, imageTag } from '@/lib/image-ref'
 import { cn } from '@/lib/utils'
-import { NamespaceSelector } from '@/components/selector/namespace-selector'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NamespaceSelector } from '@/components/selector/namespace-selector'
 
 type WorkloadKind = 'deployments' | 'statefulsets' | 'daemonsets'
 
@@ -131,7 +135,10 @@ export function WorkloadImageManagerPage() {
   )
 
   const workloadCount = useMemo(
-    () => new Set(filteredRows.map((row) => `${row.kind}/${row.namespace}/${row.name}`)).size,
+    () =>
+      new Set(
+        filteredRows.map((row) => `${row.kind}/${row.namespace}/${row.name}`)
+      ).size,
     [filteredRows]
   )
 
@@ -302,7 +309,9 @@ export function WorkloadImageManagerPage() {
           </span>
           <span className="flex items-center gap-1.5">
             <IconBox className="size-3.5" />
-            {t('workloadImages.stats.containers', { count: filteredRows.length })}
+            {t('workloadImages.stats.containers', {
+              count: filteredRows.length,
+            })}
           </span>
           <span
             className={cn(
@@ -311,7 +320,9 @@ export function WorkloadImageManagerPage() {
             )}
           >
             <IconArrowsExchange className="size-3.5" />
-            {t('workloadImages.stats.pending', { count: pendingChanges.length })}
+            {t('workloadImages.stats.pending', {
+              count: pendingChanges.length,
+            })}
           </span>
         </div>
 
@@ -360,7 +371,8 @@ export function WorkloadImageManagerPage() {
               <tbody>
                 {filteredRows.map((row) => {
                   const draft = drafts[row.key] ?? ''
-                  const changed = draft.trim().length > 0 && draft.trim() !== row.image
+                  const changed =
+                    draft.trim().length > 0 && draft.trim() !== row.image
                   return (
                     <tr
                       key={row.key}

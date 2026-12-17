@@ -360,13 +360,14 @@
   },
   "sidebar": {
     "groups": {
+      "aiOps": "AI SRE & Ops",
       "traffic": "Networking",
       "storage": "Storage",
       "config": "Configuration",
       "other": "Cluster Resources",
       "security": "Security",
       "workloads": "Workloads",
-      "application": "Applications"
+      "application": "Cluster Platform"
     },
     "subgroups": {
       "servicesRouting": "Services & Routing",
@@ -417,6 +418,8 @@
   },
   "nav": {
     "overview": "Overview",
+    "aiSreHome": "AI Ops Overview",
+    "clusterOverview": "Cluster Overview",
     "multiCluster": "Multi-Cluster",
     "prometheusExplorer": "PromQL Explorer",
     "changePlans": "Change Plans",
@@ -507,7 +510,6 @@
     "udproutes": "UDPRoutes",
     "workloadImages": "Image Versions",
     "gpu": "Accelerators",
-    "karmada": "Karmada",
     "gpuFleet": "GPU Fleet"
   },
   "overview": {
@@ -2030,6 +2032,32 @@
       "reject": "Reject selected",
       "conflict": "{{count}} with conflicting targets",
       "conflictBadge": "Target conflict"
+    },
+    "risk": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "blastRadius": {
+      "title": "Blast Radius",
+      "destructive": "Destructive",
+      "gpuCount": "{{count}} GPU(s)",
+      "workloadCount": "{{count}} workload(s)",
+      "clusterSummary": "{{count}} cluster(s)",
+      "namespaceSummary": "{{count}} namespace(s)",
+      "nodeSummary": "{{count}} node(s)",
+      "clusters": "Clusters",
+      "namespaces": "Namespaces",
+      "nodes": "Nodes",
+      "resources": "Resources",
+      "riskReasons": "Risk reasons"
+    },
+    "stepImpact": {
+      "pods": "{{count}} pod(s)",
+      "replicas": "{{count}} replica(s)",
+      "gpuRequests": "{{count}} GPU request(s)",
+      "destructive": "Destructive"
     }
   },
   "topology": {
@@ -2172,8 +2200,19 @@
   "gpu": {
     "title": "Accelerators",
     "description": "Which card each pod holds, why a node is out of rotation, and where queued GPU work is stuck. Read-only, nothing is changed in the cluster.",
+    "tabs": {
+      "nodes": "Nodes",
+      "queue": "Queue",
+      "diagnosis": "Diagnosis",
+      "scheduler": "Scheduler",
+      "finops": "FinOps & Inference",
+      "trends": "Trends"
+    },
     "card": {
-      "idle": "idle"
+      "idle": "idle",
+      "shared": "Shared ×{{count}}",
+      "sharedHint": "One physical card held by {{count}} workloads (vGPU / shared scheduler); every occupant is listed below",
+      "telemetryTitle": "SM {{util}}% · {{temp}}°C · {{power}}W"
     },
     "node": {
       "usage": "{{allocated}} / {{capacity}} cards allocated",
@@ -2183,7 +2222,14 @@
       "quarantined": "Quarantined",
       "cordoned": "Cordoned",
       "allIdle": "All cards idle",
-      "modelUnknown": "Model unknown"
+      "modelUnknown": "Model unknown",
+      "migHint": "{{allocated}}/{{capacity}} slices allocated · {{available}} free",
+      "telemetry": {
+        "avgUtil": "Util {{value}}%",
+        "maxTemp": "Temp {{value}}°C",
+        "totalPower": "Power {{value}}W",
+        "mem": "VRAM {{used}} / {{total}}"
+      }
     },
     "attribution": {
       "uuid": "Exact",
@@ -2257,6 +2303,76 @@
       "waiting": "Waiting for admission",
       "gangs": "Gangs below minimum"
     },
+    "finops": {
+      "title": "FinOps & inference insights",
+      "description": "Where the GPU budget went and how much of it sits idle: static namespace allocation, wasted compute, multi-GPU skew and inference serving health.",
+      "retry": "Run again",
+      "windowLabel": "Window",
+      "thresholdLabel": "SM idle threshold",
+      "error": "FinOps report is unavailable: {{message}}",
+      "notes": "Some metric queries reported warnings; parts of the report may be incomplete:",
+      "degraded": {
+        "title": "Live GPU metrics unavailable",
+        "body": "{{reason}} The static allocation table below is unaffected.",
+        "defaultReason": "DCGM metrics are not available for this cluster."
+      },
+      "summary": {
+        "requested": "{{requested}} / {{total}} cards requested ({{pct}})",
+        "waste": "Waste: {{idle}} idle · {{zombie}} zombie · {{skew}} skewed pod(s)",
+        "threshold": "idle when SM util ≤ {{pct}} over {{window}}"
+      },
+      "namespaces": {
+        "title": "Namespace allocation",
+        "empty": "No GPU allocations found in this cluster.",
+        "namespace": "Namespace",
+        "requested": "GPUs",
+        "pods": "Pods",
+        "share": "Share of allocatable",
+        "nodes": "Nodes",
+        "models": "GPU models"
+      },
+      "waste": {
+        "title": "Wasted compute",
+        "description": "Cards whose window-average SM utilization stays under the threshold: zombie allocations hold GPU memory without computing; fully idle cards run nothing at all.",
+        "needDcgm": "Requires DCGM metrics; connect dcgm-exporter to Prometheus to enable this section.",
+        "empty": "No wasted GPU compute detected in this window.",
+        "zombieGroup": "Zombie allocations ({{count}})",
+        "idleGroup": "Fully idle cards ({{count}})",
+        "avgUtil": "avg SM util {{util}}",
+        "memUsed": "FB used {{mem}}",
+        "reasons": {
+          "zombie_alloc": "zombie alloc",
+          "fully_idle": "fully idle"
+        }
+      },
+      "skew": {
+        "title": "Multi-GPU skew",
+        "description": "Pods that requested several cards but only drive some of them over the window.",
+        "empty": "No skewed multi-GPU pods detected.",
+        "cards": "{{busy}} busy / {{idle}} idle of {{requested}}",
+        "cardTitle": "Card #{{index}} window average"
+      },
+      "inference": {
+        "title": "Inference workload health",
+        "description": "Serving metrics for vLLM/SGLang inference workloads: queue depth, KV cache pressure and token latency.",
+        "empty": "No vLLM/SGLang serving metrics found. Deploy inference workloads with metrics enabled, or check the exporters.",
+        "service": "Service",
+        "engine": "Engine",
+        "running": "Running",
+        "waiting": "Waiting",
+        "kvCache": "KV cache",
+        "ttft": "TTFT",
+        "tpot": "TPOT",
+        "tps": "Prompt/Gen tok/s",
+        "engines": {
+          "vllm": "vLLM",
+          "sglang": "SGLang",
+          "tgi": "TGI",
+          "ollama": "Ollama",
+          "mixed": "Mixed"
+        }
+      }
+    },
     "diagnosis": {
       "title": "GPU fault diagnosis",
       "description": "Correlates node status, GPU health conditions, device plugins, hardware events, pod failures and queue state into evidence-backed read-only findings with suggested checks.",
@@ -2298,6 +2414,51 @@
         "hardware": "Hardware",
         "scheduling": "Scheduling",
         "workload": "Workload"
+      },
+      "rootCauses": {
+        "hardware_fault": "Hardware fault",
+        "software_cuda_error": "CUDA software error",
+        "memory_exhaustion": "Memory exhaustion",
+        "collective_timeout": "Collective timeout",
+        "inference_capacity": "Inference capacity",
+        "image_pull": "Image pull",
+        "scheduling_wait": "Scheduling wait",
+        "model_load": "Model load",
+        "unknown_xid": "Unknown Xid"
+      },
+      "engines": {
+        "vllm": "vLLM",
+        "sglang": "SGLang",
+        "tgi": "TGI",
+        "ollama": "Ollama"
+      },
+      "engineHint": "Inference engine recognised from the pod image, command and arguments",
+      "adviceTitle": "Remediation advice",
+      "logsSkipped": "logs skipped",
+      "logsSkippedHint": "Pod log read permission (pods/log) is missing, so log fingerprints were skipped.",
+      "startup": {
+        "title": "Startup breakdown · {{seconds}}s total",
+        "dominant": "Bottleneck: {{stage}}",
+        "ongoing": "ongoing",
+        "stages": {
+          "scheduling_wait": "Scheduling wait",
+          "image_pull": "Image pull",
+          "init_container": "Init container",
+          "model_load": "Model load",
+          "container_start": "Container start"
+        }
+      },
+      "plan": {
+        "button": "Create remediation plan",
+        "stepCount": "{{count}} step(s), submitted for approval",
+        "dialogTitle": "Create remediation plan?",
+        "stepsTitle": "Steps",
+        "clusterNote": "Steps will target cluster {{cluster}}.",
+        "confirm": "Create plan",
+        "cancel": "Cancel",
+        "creating": "Creating...",
+        "created": "Change plan #{{id}} created and pending approval",
+        "failed": "Failed to create change plan: {{message}}"
       },
       "evidenceKinds": {
         "node": "Node",
@@ -2391,6 +2552,44 @@
         "review_pending_workloads": "Review workloads waiting for admission",
         "check_gang_members": "Check every member pod of the gang"
       }
+    },
+    "telemetry": {
+      "util": "SM util",
+      "mem": "VRAM",
+      "temp": "{{value}}°C",
+      "power": "{{value}}W",
+      "xid": "Xid {{count}}",
+      "memBar": "{{used}} / {{total}} used"
+    },
+    "history": {
+      "title": "GPU trends",
+      "description": "Windowed DCGM trends — SM utilization, framebuffer, temperature and power — for the whole fleet or a single node.",
+      "windowLabel": "Window",
+      "util": "SM utilization",
+      "mem": "Memory usage",
+      "temp": "Temperature",
+      "power": "Power",
+      "noData": "No data for this metric",
+      "unavailable": {
+        "title": "GPU history unavailable",
+        "body": "This cluster does not expose DCGM history through Prometheus yet, so trends cannot be drawn. Live card telemetry on the Nodes tab may still work."
+      },
+      "error": "Failed to load GPU history: {{message}}",
+      "retry": "Retry"
+    },
+    "trends": {
+      "scopeLabel": "Scope",
+      "allNodes": "All GPU nodes (cluster-wide)"
+    },
+    "resource": {
+      "podTitle": "GPU usage",
+      "podDescription": "Physical cards and MIG slices held by this pod, with live telemetry.",
+      "nodeTitle": "GPU node",
+      "nodeDescription": "Card occupancy, live telemetry and MIG quota for this node.",
+      "findingsTitle": "GPU findings",
+      "openGpu": "Open GPU page",
+      "moreFindings": "{{count}} more on the GPU page",
+      "mig": "MIG {{profile}}"
     }
   },
   "audit": {
@@ -2655,66 +2854,45 @@
   "log": {
     "jumpToBottom": "Jump to bottom"
   },
-  "karmada": {
-    "title": "Karmada",
-    "description": "Read-only view of Karmada control-plane objects in this cluster: member cluster health, resource propagation and Work status. It never schedules, propagates or fails over anything.",
-    "notInstalled": {
-      "title": "Karmada is not installed in this cluster",
-      "description": "The cluster.karmada.io Cluster resource was not found. Select the cluster running the Karmada control plane, or install Karmada first."
+  "aiSreHome": {
+    "title": "AI SRE Operations",
+    "description": "The daily ops entrypoint: GPU compute health, AI-assisted troubleshooting, and pending change approvals. The Kubernetes base overview stays one click away.",
+    "gpu": {
+      "title": "GPU Compute Health",
+      "description": "Live accelerator capacity, allocation and pending jobs for the current cluster.",
+      "utilization": "Utilization",
+      "openMonitor": "Open GPU Monitor",
+      "finops": {
+        "loading": "Loading GPU efficiency summary...",
+        "waste": "Wasted compute: {{idle}} idle · {{zombie}} zombie · {{skew}} skewed pod(s)",
+        "review": "Review on GPU page",
+        "clean": "No wasted GPU compute detected.",
+        "dcgmOff": "{{count}} cards allocated across namespaces",
+        "noDcgm": "DCGM not connected"
+      }
     },
-    "summary": {
-      "clusters": "Member clusters",
-      "readyClusters": "{{n}} of {{total}} ready",
-      "bindings": "Resource bindings",
-      "unapplied": "{{n}} not fully applied",
-      "works": "Work objects",
-      "worksHint": "Execution units dispatched to member clusters"
+    "assistant": {
+      "title": "AI Assistant",
+      "description": "Start an AI-assisted investigation with the current page as context.",
+      "start": "Start AI Troubleshooting"
     },
-    "clusters": {
-      "title": "Member clusters",
-      "description": "Ready condition, sync mode, node summary and taints from each Karmada Cluster object.",
-      "empty": "No member clusters registered.",
-      "syncMode": "Sync mode",
-      "nodes": "Nodes",
-      "nodesValue": "{{ready}}/{{total}} ready",
-      "age": "{{age}} old",
-      "ready": "Ready",
-      "notReady": "Not ready",
-      "unknown": "Unknown"
+    "approvals": {
+      "description": "AI and CI mutations wait here for human approval before touching production.",
+      "clear": "No pending approvals",
+      "action": "Review change plans"
     },
-    "bindings": {
-      "title": "Resource propagation",
-      "description": "Where each ResourceBinding or ClusterResourceBinding placed a resource template, and the per-cluster apply status.",
-      "filter": "Filter by resource, namespace or cluster",
-      "workload": "Resource",
-      "distribution": "Target clusters",
-      "state": "State",
-      "empty": "No ResourceBinding objects.",
-      "noMatch": "No bindings match the filter.",
-      "applied": "Applied",
-      "notApplied": "Not applied",
-      "statePending": "Pending",
-      "stateFailed": "Failed",
-      "stateApplying": "Applying",
-      "stateApplied": "Applied",
-      "truncated": "Showing the first {{n}} bindings.",
-      "scopeCluster": "cluster-scoped"
+    "base": {
+      "title": "Kubernetes Base Overview",
+      "description": "Cluster stats, resource charts, events and health for the underlying cluster."
     },
-    "works": {
-      "title": "Work objects",
-      "description": "Execution units Karmada hands to member clusters, with their Applied and Available conditions.",
-      "name": "Work",
-      "binding": "Source ResourceBinding",
-      "manifests": "Manifests",
-      "phase": "Status",
-      "applied": "Applied",
-      "available": "Available",
-      "empty": "No Work objects.",
-      "truncated": "Showing the first {{n}} works.",
-      "age": "{{age}} old"
-    },
-    "refreshError": "Failed to load the Karmada view.",
-    "loading": "Loading Karmada objects..."
+    "quick": {
+      "gpu": "Per-node accelerator cards, health conditions and queue attribution",
+      "gpuFleet": "Roll up GPU capacity and faults across clusters",
+      "diagnostics": "Run health checks and score the current cluster",
+      "logs": "Aggregate logs across pods and find the failing one",
+      "alerts": "Triage Alertmanager alerts and silences",
+      "prometheus": "Run instant or range PromQL queries"
+    }
   },
   "gpuFleet": {
     "title": "Multi-cluster GPU Fleet",

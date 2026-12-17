@@ -19,12 +19,12 @@ import { toast } from 'sonner'
 
 import { ResourceType } from '@/types/api'
 import { deleteResource } from '@/lib/api'
+import { exportResourcesAsCSV } from '@/lib/csv-export'
 import { getClusterScopedStorageKey } from '@/lib/current-cluster'
 import {
   getResourceMetadata,
   getResourceSingularLabel,
 } from '@/lib/resource-catalog'
-import { exportResourcesAsCSV } from '@/lib/csv-export'
 import { exportResourcesAsYaml } from '@/lib/yaml-export'
 import { useCluster } from '@/hooks/use-cluster'
 import { useResourceTable } from '@/hooks/use-resource-table'

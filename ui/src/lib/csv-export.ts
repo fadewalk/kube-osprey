@@ -25,7 +25,9 @@ function flattenValue(
       out[prefix] = JSON.stringify(value)
       return
     }
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    for (const [key, child] of Object.entries(
+      value as Record<string, unknown>
+    )) {
       flattenValue(child, prefix ? `${prefix}.${key}` : key, out, depth + 1)
     }
     return

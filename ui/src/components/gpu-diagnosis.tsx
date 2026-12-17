@@ -5,14 +5,33 @@ import {
   IconChevronDown,
   IconChevronRight,
   IconCircleCheck,
+  IconClock,
   IconRefresh,
   IconSearch,
+  IconWand,
 } from '@tabler/icons-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 
+import { createChangePlan } from '@/lib/api/changeplans'
+import {
+  withClusterArg,
+  type StartupBreakdown,
+  type SuggestedChangePlan,
+} from '@/lib/api/gpu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 
 export interface DiagnosisWorkloadRef {
@@ -43,6 +62,14 @@ export interface DiagnosisFinding {
   reason?: string
   evidence?: DiagnosisEvidence[]
   actions?: string[]
+  // Causal-engine enrichment (pkg/gpu/causal.go): all omitempty on the wire.
+  rootCauseCategory?: string
+  xids?: number[]
+  advice?: string
+  engine?: string
+  logsChecked?: boolean
+  startup?: StartupBreakdown
+  suggestedPlan?: SuggestedChangePlan
 }
 
 export interface DiagnosisReport {
@@ -100,6 +127,30 @@ const severityText: Record<string, string> = {
   info: 'text-muted-foreground',
 }
 
+// Root-cause categories (pkg/gpu/causal.go RootCause* constants). Tone mirrors
+// how actionable the cause is: hardware needs node isolation, CUDA/software
+// needs a code fix, the rest are capacity or timing issues.
+const rootCauseTone: Record<string, string> = {
+  hardware_fault: 'border-destructive/50 text-destructive',
+  software_cuda_error: 'border-blue-500/50 text-blue-600 dark:text-blue-400',
+  memory_exhaustion: 'border-amber-500/50 text-amber-600',
+  collective_timeout:
+    'border-purple-500/50 text-purple-600 dark:text-purple-400',
+  inference_capacity: 'border-cyan-500/50 text-cyan-600 dark:text-cyan-400',
+  image_pull: 'border-muted-foreground/40 text-muted-foreground',
+  scheduling_wait: 'border-muted-foreground/40 text-muted-foreground',
+  model_load: 'border-muted-foreground/40 text-muted-foreground',
+  unknown_xid: 'border-destructive/50 text-destructive',
+}
+
+const startupStageColors = [
+  'bg-slate-400/70',
+  'bg-blue-500/70',
+  'bg-cyan-500/70',
+  'bg-purple-500/70',
+  'bg-amber-500/70',
+]
+
 const filterButtonTone = (active: boolean) =>
   active
     ? 'border-primary bg-primary/10 text-foreground'
@@ -154,14 +205,90 @@ function FindingSubject({ finding }: { finding: DiagnosisFinding }) {
   )
 }
 
+function StartupBreakdownBar({ startup }: { startup: StartupBreakdown }) {
+  const { t } = useTranslation()
+  const stages = startup.stages ?? []
+  const total =
+    startup.totalSeconds > 0
+      ? startup.totalSeconds
+      : stages.reduce((sum, stage) => sum + stage.seconds, 0)
+  if (stages.length === 0 || total <= 0) return null
+
+  return (
+    <div className="space-y-1.5">
+      <p className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-muted-foreground">
+        <IconClock className="h-3.5 w-3.5" />
+        {t('gpu.diagnosis.startup.title', {
+          seconds: total.toFixed(1),
+        })}
+        {startup.dominant ? (
+          <Badge
+            variant="outline"
+            className="border-amber-500/50 text-[10px] text-amber-600"
+          >
+            {t('gpu.diagnosis.startup.dominant', {
+              stage: t(`gpu.diagnosis.startup.stages.${startup.dominant}`, {
+                defaultValue: startup.dominant,
+              }),
+            })}
+          </Badge>
+        ) : null}
+      </p>
+      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+        {stages.map((stage, index) => (
+          <div
+            key={`${stage.name}-${index}`}
+            className={`h-full ${
+              stage.name === startup.dominant
+                ? 'bg-amber-500'
+                : startupStageColors[index % startupStageColors.length]
+            }`}
+            style={{
+              width: `${Math.max((stage.seconds / total) * 100, stage.seconds > 0 ? 2 : 0)}%`,
+            }}
+            title={`${t(`gpu.diagnosis.startup.stages.${stage.name}`, { defaultValue: stage.name })}: ${stage.seconds.toFixed(1)}s${stage.ongoing ? ` · ${t('gpu.diagnosis.startup.ongoing')}` : ''}${stage.detail ? ` · ${stage.detail}` : ''}`}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+        {stages.map((stage, index) => (
+          <span
+            key={`legend-${stage.name}-${index}`}
+            className="inline-flex items-center gap-1"
+          >
+            <span
+              className={`h-2 w-2 rounded-sm ${
+                stage.name === startup.dominant
+                  ? 'bg-amber-500'
+                  : startupStageColors[index % startupStageColors.length]
+              }`}
+            />
+            {t(`gpu.diagnosis.startup.stages.${stage.name}`, {
+              defaultValue: stage.name,
+            })}
+            <span className="tabular-nums">{stage.seconds.toFixed(1)}s</span>
+            {stage.ongoing ? (
+              <span className="animate-pulse text-amber-600">
+                {t('gpu.diagnosis.startup.ongoing')}
+              </span>
+            ) : null}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function FindingRow({
   finding,
   open,
   onToggle,
+  onOpenPlan,
 }: {
   finding: DiagnosisFinding
   open: boolean
   onToggle: () => void
+  onOpenPlan: (finding: DiagnosisFinding) => void
 }) {
   const { t, i18n } = useTranslation()
   const codeTitle = t(`gpu.diagnosis.codes.${finding.code}.title`, {
@@ -185,7 +312,13 @@ function FindingRow({
         : ''
   const evidence = finding.evidence ?? []
   const actions = finding.actions ?? []
-  const hasDetails = evidence.length > 0 || actions.length > 0
+  const xids = finding.xids ?? []
+  const hasDetails =
+    evidence.length > 0 ||
+    actions.length > 0 ||
+    !!finding.advice ||
+    !!finding.startup ||
+    !!finding.suggestedPlan
 
   const formatTime = (value?: string) => {
     if (!value) return ''
@@ -236,11 +369,58 @@ function FindingRow({
                 {reason}
               </Badge>
             ) : null}
+            {finding.rootCauseCategory ? (
+              <Badge
+                variant="outline"
+                className={`text-[10px] ${
+                  rootCauseTone[finding.rootCauseCategory] ?? ''
+                }`}
+              >
+                {t(`gpu.diagnosis.rootCauses.${finding.rootCauseCategory}`, {
+                  defaultValue: finding.rootCauseCategory,
+                })}
+              </Badge>
+            ) : null}
+            {xids.map((xid) => (
+              <Badge
+                key={xid}
+                variant="outline"
+                className="border-destructive/50 font-mono text-[10px] text-destructive"
+              >
+                Xid {xid}
+              </Badge>
+            ))}
+            {finding.engine ? (
+              <Badge
+                variant="secondary"
+                className="text-[10px]"
+                title={t('gpu.diagnosis.engineHint')}
+              >
+                {t(`gpu.diagnosis.engines.${finding.engine}`, {
+                  defaultValue: finding.engine,
+                })}
+              </Badge>
+            ) : null}
+            {finding.logsChecked === false ? (
+              <Badge
+                variant="outline"
+                className="border-amber-500/50 text-[10px] text-amber-600"
+                title={t('gpu.diagnosis.logsSkippedHint')}
+              >
+                {t('gpu.diagnosis.logsSkipped')}
+              </Badge>
+            ) : null}
           </div>
           <FindingSubject finding={finding} />
         </div>
         {hasDetails ? (
           <span className="mt-0.5 flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+            {finding.suggestedPlan ? (
+              <IconWand
+                className="h-3.5 w-3.5 text-primary"
+                title={t('gpu.diagnosis.plan.button')}
+              />
+            ) : null}
             {evidence.length > 0
               ? t('gpu.diagnosis.evidenceCount', { count: evidence.length })
               : null}
@@ -324,6 +504,43 @@ function FindingRow({
               </ol>
             </div>
           ) : null}
+
+          {finding.advice ? (
+            <div className="rounded-md border border-primary/30 bg-primary/5 px-2.5 py-2 text-xs">
+              <p className="text-[11px] font-medium text-primary">
+                {t('gpu.diagnosis.adviceTitle')}
+              </p>
+              <p className="mt-0.5">{finding.advice}</p>
+            </div>
+          ) : null}
+
+          {finding.startup ? (
+            <StartupBreakdownBar startup={finding.startup} />
+          ) : null}
+
+          {finding.suggestedPlan ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+              <div className="min-w-0 text-xs">
+                <p className="truncate font-medium">
+                  {finding.suggestedPlan.title}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {t('gpu.diagnosis.plan.stepCount', {
+                    count: finding.suggestedPlan.steps.length,
+                  })}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => onOpenPlan(finding)}
+              >
+                <IconWand className="h-3.5 w-3.5" />
+                {t('gpu.diagnosis.plan.button')}
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -335,20 +552,57 @@ export function GpuDiagnosis({
   loading,
   error,
   onRetry,
+  cluster,
 }: {
   report?: DiagnosisReport
   loading: boolean
   error?: string
   onRetry: () => void
+  /** Currently viewed cluster; injected into every suggested-plan step. */
+  cluster?: string
 }) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [severity, setSeverity] = useState<SeverityFilter>('all')
   const [category, setCategory] = useState<CategoryFilter>('all')
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [overrides, setOverrides] = useState<Record<string, boolean>>({})
+  const [planFinding, setPlanFinding] = useState<DiagnosisFinding | null>(null)
 
-  const findings = report?.findings ?? []
+  const createPlanMutation = useMutation({
+    mutationFn: async (finding: DiagnosisFinding) => {
+      const suggested = finding.suggestedPlan
+      if (!suggested) {
+        throw new Error('finding has no suggested plan')
+      }
+      return createChangePlan({
+        description: [suggested.title, suggested.summary]
+          .filter(Boolean)
+          .join(' — '),
+        steps: withClusterArg(suggested.steps, cluster),
+      })
+    },
+    onSuccess: (plan) => {
+      setPlanFinding(null)
+      queryClient.invalidateQueries({ queryKey: ['change-plans'] })
+      toast.success(t('gpu.diagnosis.plan.created', { id: plan.id }))
+      navigate(`/change-plans?planId=${plan.id}`)
+    },
+    onError: (mutationError) => {
+      toast.error(
+        t('gpu.diagnosis.plan.failed', {
+          message:
+            mutationError instanceof Error
+              ? mutationError.message
+              : String(mutationError),
+        })
+      )
+    },
+  })
+
+  const findings = useMemo(() => report?.findings ?? [], [report])
   const summary = report?.summary
   const generatedAt = report?.generatedAt
     ? new Date(report.generatedAt).toLocaleTimeString(i18n.language, {
@@ -370,6 +624,10 @@ export function GpuDiagnosis({
         finding.namespace,
         finding.pod,
         finding.reason,
+        finding.rootCauseCategory,
+        finding.advice,
+        finding.engine,
+        ...(finding.xids ?? []).map((xid) => `xid ${xid}`),
         finding.workload?.kind,
         finding.workload?.name,
         ...(finding.evidence ?? []).flatMap((item) => [
@@ -683,6 +941,7 @@ export function GpuDiagnosis({
                                 [finding.id]: !open,
                               }))
                             }
+                            onOpenPlan={setPlanFinding}
                           />
                         )
                       })}
@@ -707,6 +966,81 @@ export function GpuDiagnosis({
           </>
         )}
       </CardContent>
+
+      <Dialog
+        open={!!planFinding}
+        onOpenChange={(open) => {
+          if (!open) setPlanFinding(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t('gpu.diagnosis.plan.dialogTitle')}</DialogTitle>
+            <DialogDescription>
+              {planFinding?.suggestedPlan?.summary ||
+                planFinding?.suggestedPlan?.title ||
+                ''}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              {t('gpu.diagnosis.plan.stepsTitle')}
+            </p>
+            <ol className="space-y-1 text-xs">
+              {(planFinding?.suggestedPlan?.steps ?? []).map((step, index) => (
+                <li
+                  key={`${step.toolName}-${index}`}
+                  className="flex items-start gap-2 rounded-md bg-muted/20 px-2 py-1.5"
+                >
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] text-muted-foreground tabular-nums">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="break-words">
+                      {step.description || step.toolName}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                      {step.toolName}
+                      {step.args?.kind ? ` · ${step.args.kind}` : ''}
+                      {step.args?.name ? ` · ${step.args.name}` : ''}
+                      {step.args?.namespace ? ` · ${step.args.namespace}` : ''}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {cluster ? (
+              <p className="text-[11px] text-muted-foreground">
+                {t('gpu.diagnosis.plan.clusterNote', { cluster })}
+              </p>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPlanFinding(null)}
+              disabled={createPlanMutation.isPending}
+            >
+              {t('gpu.diagnosis.plan.cancel')}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                if (planFinding) createPlanMutation.mutate(planFinding)
+              }}
+              disabled={createPlanMutation.isPending}
+            >
+              <IconWand className="h-3.5 w-3.5" />
+              {createPlanMutation.isPending
+                ? t('gpu.diagnosis.plan.creating')
+                : t('gpu.diagnosis.plan.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }

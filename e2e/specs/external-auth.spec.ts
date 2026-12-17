@@ -77,7 +77,9 @@ async function expectSignedInUser(
   provider: string
 ) {
   await page.waitForURL((url) => url.pathname === '/')
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'AI SRE Operations' })
+  ).toBeVisible()
 
   await openUserMenu(page)
   await expect(

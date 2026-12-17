@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useResources } from '@/lib/api'
@@ -99,12 +99,20 @@ describe('WorkloadImageManagerPage', () => {
     expect(screen.getAllByText('redis').length).toBeGreaterThan(0)
     expect(screen.getAllByText('agent').length).toBeGreaterThan(0)
     expect(screen.getByText('oliver006/redis_exporter:v1.55.0')).toBeTruthy()
-    expect(vi.mocked(useResources)).toHaveBeenCalledWith('deployments', undefined, {
-      refreshInterval: 30000,
-    })
-    expect(vi.mocked(useResources)).toHaveBeenCalledWith('daemonsets', undefined, {
-      refreshInterval: 30000,
-    })
+    expect(vi.mocked(useResources)).toHaveBeenCalledWith(
+      'deployments',
+      undefined,
+      {
+        refreshInterval: 30000,
+      }
+    )
+    expect(vi.mocked(useResources)).toHaveBeenCalledWith(
+      'daemonsets',
+      undefined,
+      {
+        refreshInterval: 30000,
+      }
+    )
   })
 
   it('keeps the submit button disabled until a target image differs', () => {

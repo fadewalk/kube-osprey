@@ -360,13 +360,14 @@
   },
   "sidebar": {
     "groups": {
+      "aiOps": "AI SRE 运维",
       "traffic": "网络",
       "storage": "存储",
       "config": "配置中心",
       "other": "集群资源",
       "security": "安全",
       "workloads": "工作负载",
-      "application": "应用"
+      "application": "集群底座"
     },
     "subgroups": {
       "servicesRouting": "服务与路由",
@@ -417,6 +418,8 @@
   },
   "nav": {
     "overview": "概览",
+    "aiSreHome": "AI 运维总览",
+    "clusterOverview": "集群总览",
     "multiCluster": "多集群总览",
     "prometheusExplorer": "PromQL 查询",
     "workloads": "工作负载",
@@ -507,7 +510,6 @@
     "udproutes": "UDP 路由",
     "workloadImages": "镜像版本管理",
     "gpu": "算力资源",
-    "karmada": "Karmada 视图",
     "gpuFleet": "多集群算力"
   },
   "overview": {
@@ -2088,6 +2090,32 @@
       "reject": "批量拒绝",
       "conflict": "{{count}} 个存在目标冲突",
       "conflictBadge": "目标冲突"
+    },
+    "risk": {
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "critical": "严重"
+    },
+    "blastRadius": {
+      "title": "影响面评估",
+      "destructive": "含破坏性操作",
+      "gpuCount": "{{count}} 张 GPU",
+      "workloadCount": "{{count}} 个工作负载",
+      "clusterSummary": "{{count}} 个集群",
+      "namespaceSummary": "{{count}} 个命名空间",
+      "nodeSummary": "{{count}} 个节点",
+      "clusters": "集群",
+      "namespaces": "命名空间",
+      "nodes": "节点",
+      "resources": "资源",
+      "riskReasons": "风险原因"
+    },
+    "stepImpact": {
+      "pods": "{{count}} 个 Pod",
+      "replicas": "{{count}} 个副本",
+      "gpuRequests": "{{count}} 个 GPU 请求",
+      "destructive": "破坏性操作"
     }
   },
   "topology": {
@@ -2230,8 +2258,19 @@
   "gpu": {
     "title": "算力资源",
     "description": "按卡看谁在用、节点为什么不可用、排队卡在哪一步。只读视图，不改动集群。",
+    "tabs": {
+      "nodes": "节点",
+      "queue": "队列",
+      "diagnosis": "诊断",
+      "scheduler": "调度器",
+      "finops": "FinOps 与推理",
+      "trends": "趋势"
+    },
     "card": {
-      "idle": "空闲"
+      "idle": "空闲",
+      "shared": "共享 ×{{count}}",
+      "sharedHint": "同一张物理卡被 {{count}} 个工作负载占用（vGPU / 共享调度器），下方列出全部占用者",
+      "telemetryTitle": "SM {{util}}% · {{temp}}°C · {{power}}W"
     },
     "node": {
       "usage": "已分配 {{allocated}} / {{capacity}} 卡",
@@ -2241,7 +2280,14 @@
       "quarantined": "已隔离",
       "cordoned": "已封锁",
       "allIdle": "全部空闲",
-      "modelUnknown": "型号未知"
+      "modelUnknown": "型号未知",
+      "migHint": "已分配 {{allocated}}/{{capacity}} 切片 · 空闲 {{available}}",
+      "telemetry": {
+        "avgUtil": "利用率 {{value}}%",
+        "maxTemp": "温度 {{value}}°C",
+        "totalPower": "功耗 {{value}}W",
+        "mem": "显存 {{used}} / {{total}}"
+      }
     },
     "attribution": {
       "uuid": "精确",
@@ -2315,6 +2361,76 @@
       "waiting": "等待准入",
       "gangs": "未凑齐的成组任务"
     },
+    "finops": {
+      "title": "FinOps 与推理洞察",
+      "description": "GPU 预算花在了哪里、闲置了多少：静态 Namespace 分配、算力浪费、多卡倾斜与推理服务健康度。",
+      "retry": "重新查询",
+      "windowLabel": "时间窗",
+      "thresholdLabel": "SM 空闲阈值",
+      "error": "FinOps 报告不可用：{{message}}",
+      "notes": "部分指标查询返回警告，报告可能不完整：",
+      "degraded": {
+        "title": "实时 GPU 指标不可用",
+        "body": "{{reason}} 下方的静态分配表不受影响。",
+        "defaultReason": "该集群暂无 DCGM 指标。"
+      },
+      "summary": {
+        "requested": "已申请 {{requested}} / {{total}} 张卡（{{pct}}）",
+        "waste": "浪费：{{idle}} 空闲 · {{zombie}} 僵尸占卡 · {{skew}} 倾斜 Pod",
+        "threshold": "{{window}} 内 SM 利用率 ≤ {{pct}} 视为空闲"
+      },
+      "namespaces": {
+        "title": "Namespace 分配",
+        "empty": "该集群暂无 GPU 分配。",
+        "namespace": "Namespace",
+        "requested": "GPU 卡数",
+        "pods": "Pod 数",
+        "share": "占可分配比例",
+        "nodes": "节点",
+        "models": "GPU 型号"
+      },
+      "waste": {
+        "title": "算力浪费",
+        "description": "时间窗内 SM 平均利用率低于阈值的卡：僵尸占卡持有显存但不计算，完全空闲卡上没有任何负载。",
+        "needDcgm": "需要 DCGM 指标；将 dcgm-exporter 接入 Prometheus 后可启用本区块。",
+        "empty": "本时间窗内未发现浪费的 GPU 算力。",
+        "zombieGroup": "僵尸占卡（{{count}}）",
+        "idleGroup": "完全空闲（{{count}}）",
+        "avgUtil": "平均 SM 利用率 {{util}}",
+        "memUsed": "显存占用 {{mem}}",
+        "reasons": {
+          "zombie_alloc": "僵尸占卡",
+          "fully_idle": "完全空闲"
+        }
+      },
+      "skew": {
+        "title": "多卡算力倾斜",
+        "description": "申请了多张卡但时间窗内只用到部分卡的 Pod。",
+        "empty": "未发现多卡倾斜的 Pod。",
+        "cards": "{{requested}} 张中 {{busy}} 忙 / {{idle}} 闲",
+        "cardTitle": "第 {{index}} 张卡窗口平均值"
+      },
+      "inference": {
+        "title": "推理负载健康",
+        "description": "vLLM/SGLang 推理服务指标：队列深度、KV Cache 压力与 token 延迟。",
+        "empty": "未发现 vLLM/SGLang 推理指标。请部署开启指标的推理负载，或检查 exporter。",
+        "service": "服务",
+        "engine": "引擎",
+        "running": "运行中",
+        "waiting": "排队中",
+        "kvCache": "KV Cache",
+        "ttft": "TTFT",
+        "tpot": "TPOT",
+        "tps": "预填/生成 tok/s",
+        "engines": {
+          "vllm": "vLLM",
+          "sglang": "SGLang",
+          "tgi": "TGI",
+          "ollama": "Ollama",
+          "mixed": "混合"
+        }
+      }
+    },
     "diagnosis": {
       "title": "GPU 故障会诊",
       "description": "汇总节点状态、GPU 健康条件、device plugin、硬件事件、Pod 失败与队列状态，给出带证据的只读诊断和排查建议。",
@@ -2356,6 +2472,51 @@
         "hardware": "硬件",
         "scheduling": "调度",
         "workload": "工作负载"
+      },
+      "rootCauses": {
+        "hardware_fault": "硬件故障",
+        "software_cuda_error": "CUDA 软件错误",
+        "memory_exhaustion": "显存耗尽",
+        "collective_timeout": "集合通信超时",
+        "inference_capacity": "推理容量不足",
+        "image_pull": "镜像拉取",
+        "scheduling_wait": "调度等待",
+        "model_load": "模型加载",
+        "unknown_xid": "未知 Xid"
+      },
+      "engines": {
+        "vllm": "vLLM",
+        "sglang": "SGLang",
+        "tgi": "TGI",
+        "ollama": "Ollama"
+      },
+      "engineHint": "依据 Pod 镜像、命令与参数识别到的推理引擎",
+      "adviceTitle": "处置建议",
+      "logsSkipped": "已跳过日志",
+      "logsSkippedHint": "缺少 Pod 日志读取权限（pods/log），因此跳过了日志指纹分析。",
+      "startup": {
+        "title": "启动耗时拆解 · 共 {{seconds}}s",
+        "dominant": "瓶颈：{{stage}}",
+        "ongoing": "进行中",
+        "stages": {
+          "scheduling_wait": "调度等待",
+          "image_pull": "镜像拉取",
+          "init_container": "Init 容器",
+          "model_load": "模型加载",
+          "container_start": "容器启动"
+        }
+      },
+      "plan": {
+        "button": "生成修复变更单",
+        "stepCount": "{{count}} 个步骤，提交后进入审批",
+        "dialogTitle": "生成修复变更单？",
+        "stepsTitle": "执行步骤",
+        "clusterNote": "步骤将作用于集群 {{cluster}}。",
+        "confirm": "创建变更单",
+        "cancel": "取消",
+        "creating": "创建中...",
+        "created": "变更单 #{{id}} 已创建，等待审批",
+        "failed": "创建变更单失败：{{message}}"
       },
       "evidenceKinds": {
         "node": "节点",
@@ -2449,6 +2610,44 @@
         "review_pending_workloads": "查看等待准入的工作负载列表",
         "check_gang_members": "检查成组任务各成员 Pod 状态"
       }
+    },
+    "telemetry": {
+      "util": "SM 利用率",
+      "mem": "显存",
+      "temp": "{{value}}°C",
+      "power": "{{value}}W",
+      "xid": "Xid {{count}}",
+      "memBar": "已用 {{used}} / {{total}}"
+    },
+    "history": {
+      "title": "GPU 趋势",
+      "description": "基于 DCGM 的窗口化趋势：SM 利用率、显存、温度与功耗，可查看全集群或单个节点。",
+      "windowLabel": "时间窗",
+      "util": "SM 利用率",
+      "mem": "显存使用率",
+      "temp": "温度",
+      "power": "功耗",
+      "noData": "该指标暂无数据",
+      "unavailable": {
+        "title": "GPU 历史数据不可用",
+        "body": "该集群尚未通过 Prometheus 暴露 DCGM 历史指标，无法绘制趋势图。节点页签上的实时卡级遥测仍可能可用。"
+      },
+      "error": "加载 GPU 历史数据失败：{{message}}",
+      "retry": "重试"
+    },
+    "trends": {
+      "scopeLabel": "范围",
+      "allNodes": "全部 GPU 节点（集群汇总）"
+    },
+    "resource": {
+      "podTitle": "GPU 使用情况",
+      "podDescription": "该 Pod 占用的物理卡与 MIG 切片，附实时遥测。",
+      "nodeTitle": "GPU 节点",
+      "nodeDescription": "该节点的卡占用、实时遥测与 MIG 配额。",
+      "findingsTitle": "GPU 诊断发现",
+      "openGpu": "打开 GPU 页面",
+      "moreFindings": "GPU 页面还有 {{count}} 条",
+      "mig": "MIG {{profile}}"
     }
   },
   "audit": {
@@ -2655,66 +2854,45 @@
       "applied": "已为 {{count}} 个容器填入新标签 {{tag}}，确认后点执行变更"
     }
   },
-  "karmada": {
-    "title": "Karmada",
-    "description": "只读查看当前集群中的 Karmada 控制面对象：成员集群健康、资源分发与 Work 状态。不参与调度、分发和故障转移。",
-    "notInstalled": {
-      "title": "当前集群未检测到 Karmada",
-      "description": "没有找到 cluster.karmada.io/Cluster CRD。请切换到运行 Karmada 控制面的集群，或先安装 Karmada。"
+  "aiSreHome": {
+    "title": "AI SRE 运维总览",
+    "description": "日常运维的第一入口：GPU 算力健康、AI 辅助排障与变更审批待办。Kubernetes 底座总览一键可达。",
+    "gpu": {
+      "title": "GPU 算力健康",
+      "description": "当前集群的加速卡总量、分配与排队任务的实时状态。",
+      "utilization": "利用率",
+      "openMonitor": "打开算力监控",
+      "finops": {
+        "loading": "正在加载 GPU 效率摘要...",
+        "waste": "算力浪费：{{idle}} 空闲 · {{zombie}} 僵尸占卡 · {{skew}} 倾斜 Pod",
+        "review": "去 GPU 页处理",
+        "clean": "未发现浪费的 GPU 算力。",
+        "dcgmOff": "各 Namespace 已申请 {{count}} 张卡",
+        "noDcgm": "未接入 DCGM"
+      }
     },
-    "summary": {
-      "clusters": "成员集群",
-      "readyClusters": "就绪 {{n}} / {{total}}",
-      "bindings": "资源分发",
-      "unapplied": "{{n}} 个未完全应用",
-      "works": "Work 对象",
-      "worksHint": "下发给成员集群的执行单元"
+    "assistant": {
+      "title": "AI 助手",
+      "description": "以当前页面为上下文，快速启动一次 AI 辅助排查。",
+      "start": "启动 AI 排查"
     },
-    "clusters": {
-      "title": "成员集群",
-      "description": "来自每个 Karmada Cluster 对象的 Ready 条件、同步模式、节点摘要与 Taint。",
-      "empty": "还没有纳管成员集群。",
-      "syncMode": "同步模式",
-      "nodes": "节点",
-      "nodesValue": "{{ready}}/{{total}} 就绪",
-      "age": "已创建 {{age}}",
-      "ready": "就绪",
-      "notReady": "不可用",
-      "unknown": "未知"
+    "approvals": {
+      "description": "AI 与 CI 触发的变更在这里等待人工审批，通过后才会落到生产。",
+      "clear": "暂无待审批",
+      "action": "查看变更审批"
     },
-    "bindings": {
-      "title": "资源分发",
-      "description": "每个 ResourceBinding / ClusterResourceBinding 把资源模板分发到哪些成员集群，以及各集群的应用状态。",
-      "filter": "按资源、命名空间或集群筛选",
-      "workload": "资源",
-      "distribution": "目标集群",
-      "state": "状态",
-      "empty": "没有 ResourceBinding。",
-      "noMatch": "没有匹配的分发。",
-      "applied": "已应用",
-      "notApplied": "未应用",
-      "statePending": "待调度",
-      "stateFailed": "应用失败",
-      "stateApplying": "应用中",
-      "stateApplied": "已应用",
-      "truncated": "仅显示前 {{n}} 条。",
-      "scopeCluster": "集群级"
+    "base": {
+      "title": "K8s 底座总览",
+      "description": "底层集群的统计、资源图表、事件与健康状态。"
     },
-    "works": {
-      "title": "Work 对象",
-      "description": "Karmada 下发给成员集群的执行单元及其 Applied / Available 条件。",
-      "name": "Work",
-      "binding": "来源 ResourceBinding",
-      "manifests": "清单数",
-      "phase": "状态",
-      "applied": "Applied",
-      "available": "Available",
-      "empty": "没有 Work 对象。",
-      "truncated": "仅显示前 {{n}} 条。",
-      "age": "{{age}} 前创建"
-    },
-    "refreshError": "加载 Karmada 视图失败。",
-    "loading": "正在读取 Karmada 对象…"
+    "quick": {
+      "gpu": "逐节点加速卡、健康条件与排队归因",
+      "gpuFleet": "跨集群汇总算力容量与故障",
+      "diagnostics": "运行健康检查并为集群打分",
+      "logs": "跨 Pod 聚合日志，定位异常实例",
+      "alerts": "处理 Alertmanager 告警与静默",
+      "prometheus": "即时或区间 PromQL 查询"
+    }
   },
   "gpuFleet": {
     "title": "多集群 GPU Fleet",

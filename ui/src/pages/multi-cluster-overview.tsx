@@ -175,7 +175,9 @@ export function MultiClusterOverviewPage() {
           {data.map((cluster) => {
             const health = clusterHealth(cluster)
             const condition = cluster.condition
-            const reasonKey = condition ? REASON_KEYS[condition.reason] : undefined
+            const reasonKey = condition
+              ? REASON_KEYS[condition.reason]
+              : undefined
             const reasonLabel = reasonKey
               ? t(reasonKey, { defaultValue: condition?.reason })
               : condition?.reason
@@ -244,7 +246,10 @@ export function MultiClusterOverviewPage() {
                   {health === 'healthy' ? (
                     <p className="text-muted-foreground mt-1 text-xs">
                       {reasonLabel ??
-                        t('multiCluster.reason.clusterReady', 'All nodes ready')}
+                        t(
+                          'multiCluster.reason.clusterReady',
+                          'All nodes ready'
+                        )}
                     </p>
                   ) : (
                     <div
@@ -254,7 +259,10 @@ export function MultiClusterOverviewPage() {
                       <span className="min-w-0">
                         {reasonLabel && <span>{reasonLabel}</span>}
                         {detail && (
-                          <span className="block truncate opacity-80" title={detail}>
+                          <span
+                            className="block truncate opacity-80"
+                            title={detail}
+                          >
                             {detail}
                           </span>
                         )}
@@ -303,7 +311,10 @@ function HealthCount({
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border border-current/20 px-2 py-0.5 font-medium ${HEALTH_TEXT[tone]}`}
     >
-      <span aria-hidden className={`size-1.5 rounded-full ${HEALTH_DOT[tone]}`} />
+      <span
+        aria-hidden
+        className={`size-1.5 rounded-full ${HEALTH_DOT[tone]}`}
+      />
       {label} {count}
     </span>
   )
@@ -411,17 +422,17 @@ function CrossClusterWorkloadsSection() {
         )}
         {!isLoading && !isError && workloads.length === 0 && (
           <p className="text-muted-foreground py-4 text-xs">
-            {t(
-              'multiCluster.workloads.empty',
-              'No workloads to aggregate.'
-            )}
+            {t('multiCluster.workloads.empty', 'No workloads to aggregate.')}
           </p>
         )}
-        {!isLoading && !isError && workloads.length > 0 && rows.length === 0 && (
-          <p className="text-muted-foreground py-4 text-xs">
-            {t('multiCluster.workloads.noMatch', 'No matching workloads.')}
-          </p>
-        )}
+        {!isLoading &&
+          !isError &&
+          workloads.length > 0 &&
+          rows.length === 0 && (
+            <p className="text-muted-foreground py-4 text-xs">
+              {t('multiCluster.workloads.noMatch', 'No matching workloads.')}
+            </p>
+          )}
         {rows.length > 0 && (
           <Table>
             <TableHeader>

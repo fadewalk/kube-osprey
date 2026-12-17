@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   IconBox,
   IconCheck,
@@ -9,6 +8,7 @@ import {
   IconTrash,
   IconX,
 } from '@tabler/icons-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -108,7 +108,9 @@ export function NodePoolsSettings() {
 
   const toggleNode = (name: string) => {
     setSelectedNodes((prev) =>
-      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
+      prev.includes(name)
+        ? prev.filter((item) => item !== name)
+        : [...prev, name]
     )
   }
 
@@ -209,8 +211,7 @@ export function NodePoolsSettings() {
             {t('settings.nodePools.description')}
           </p>
           <p className="mt-1 font-mono text-xs text-muted-foreground">
-            {t('settings.nodePools.labelKey')}:{' '}
-            {poolsQuery.data?.labelKey ?? 'kite.io/node-pool'}
+            {t('settings.nodePools.labelKey')}: kube-osprey.io/node-pool
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -313,7 +314,10 @@ export function NodePoolsSettings() {
                       {node.roles.join(',')}
                     </span>
                     {node.pool && (
-                      <Badge variant="secondary" className="ml-auto text-[10px]">
+                      <Badge
+                        variant="secondary"
+                        className="ml-auto text-[10px]"
+                      >
                         {node.pool}
                       </Badge>
                     )}
@@ -323,7 +327,10 @@ export function NodePoolsSettings() {
               <p className="text-xs text-muted-foreground">
                 {t('settings.nodePools.create.selected')
                   .replace('{{count}}', String(selectedNodes.length))
-                  .replace('{{total}}', String(candidatesQuery.data?.nodes.length ?? 0))}
+                  .replace(
+                    '{{total}}',
+                    String(candidatesQuery.data?.nodes.length ?? 0)
+                  )}
               </p>
             </div>
           </div>

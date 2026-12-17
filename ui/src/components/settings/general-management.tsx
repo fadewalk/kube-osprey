@@ -44,7 +44,7 @@ const DEFAULT_MODEL = 'gpt-4o-mini'
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5-5'
 const DEFAULT_KUBECTL_IMAGE = 'zzde/kubectl:latest'
 const DEFAULT_NODE_TERMINAL_IMAGE = 'busybox:latest'
-const DEFAULT_CLUSTER_AGENT_IMAGE = 'ghcr.io/kite-org/kite:latest'
+const DEFAULT_CLUSTER_AGENT_IMAGE = 'ghcr.io/fadewalk/kube-osprey:latest'
 
 interface GeneralSettingsFormData {
   aiAgentEnabled: boolean
@@ -895,7 +895,7 @@ export function GeneralManagement() {
                   pluginCatalogUrl: e.target.value,
                 }))
               }
-              placeholder="https://plugins.kitehq.dev/catalog.json"
+              placeholder="https://example.com/catalog.json"
               aria-describedby="general-plugin-catalog-description"
             />
           </div>

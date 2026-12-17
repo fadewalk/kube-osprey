@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconUpload } from '@tabler/icons-react'
-import { useTranslation } from 'react-i18next'
 import { load } from 'js-yaml'
+import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -210,7 +210,10 @@ function ClusterImportDialogContent({
 
             {parsed ? (
               parsed.error ? (
-                <p role="alert" className="text-destructive text-sm text-pretty">
+                <p
+                  role="alert"
+                  className="text-destructive text-sm text-pretty"
+                >
                   {t(
                     'clusterManagement.dialog.parseError',
                     'Kubeconfig parse failed'

@@ -11,12 +11,14 @@ import {
   IconDatabase,
   IconFileDatabase,
   IconKey,
+  IconLayoutDashboard,
   IconLoadBalancer,
   IconLock,
   IconMap,
   IconNetwork,
   IconPackage,
   IconPlayerPlay,
+  IconRobot,
   IconRocket,
   IconRoute,
   IconRouter,
@@ -30,6 +32,7 @@ import {
 } from '@tabler/icons-react'
 
 type SidebarGroupKey =
+  | 'sidebar.groups.aiOps'
   | 'sidebar.groups.workloads'
   | 'sidebar.groups.traffic'
   | 'sidebar.groups.storage'
@@ -67,6 +70,8 @@ export const resourceIconMap = {
   IconCode,
   IconClipboardCheck,
   IconCpu,
+  IconLayoutDashboard,
+  IconRobot,
 } as const
 
 export type ResourceIconName = keyof typeof resourceIconMap
@@ -90,6 +95,7 @@ interface ResourceCatalogEntryBase {
 }
 
 export const sidebarGroupOrder = [
+  'sidebar.groups.aiOps',
   'sidebar.groups.application',
   'sidebar.groups.workloads',
   'sidebar.groups.traffic',

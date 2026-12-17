@@ -27,7 +27,9 @@ test('bootstrap a reusable admin session', async ({ page }) => {
   await page.getByRole('button', { name: 'Connect cluster' }).click()
 
   await page.waitForURL((url) => url.pathname === '/')
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'AI SRE Operations' })
+  ).toBeVisible()
 
   ensureAuthDir()
   await page.context().storageState({ path: authFile })
