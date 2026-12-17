@@ -507,7 +507,8 @@
     "udproutes": "UDPRoutes",
     "workloadImages": "Image Versions",
     "gpu": "Accelerators",
-    "karmada": "Karmada"
+    "karmada": "Karmada",
+    "gpuFleet": "GPU Fleet"
   },
   "overview": {
     "title": "Overview",
@@ -2714,5 +2715,50 @@
     },
     "refreshError": "Failed to load the Karmada view.",
     "loading": "Loading Karmada objects..."
+  },
+  "gpuFleet": {
+    "title": "Multi-cluster GPU Fleet",
+    "description": "Rolls up accelerator capacity, utilization, queued jobs and fault findings across clusters. Unreachable clusters are called out separately so cached data is never mistaken for live state.",
+    "generatedAt": "Updated at {{time}}",
+    "retry": "Reload",
+    "error": "Failed to load GPU Fleet: {{message}}",
+    "summary": {
+      "clusters": "Clusters",
+      "clustersHint": "{{healthy}} healthy · {{degraded}} need attention · {{unreachable}} unreachable",
+      "capacity": "Accelerators",
+      "capacityHint": "{{allocated}} allocated · {{free}} free",
+      "nodes": "GPU nodes",
+      "nodesHint": "{{healthy}} healthy · {{quarantined}} quarantined",
+      "attention": "Needs attention",
+      "criticalLabel": "critical finding(s)",
+      "attentionHint": "{{warning}} warning(s) · {{pending}} pending GPU job(s)"
+    },
+    "status": {
+      "healthy": "Healthy",
+      "degraded": "Needs attention",
+      "unreachable": "Unreachable",
+      "noGpu": "No GPUs"
+    },
+    "card": {
+      "nodes": "Nodes",
+      "nodesValue": "{{healthy}} / {{total}} healthy",
+      "gpus": "GPUs",
+      "gpusValue": "{{allocated}} / {{capacity}} allocated",
+      "free": "Free GPUs",
+      "pending": "Pending jobs",
+      "pendingValue": "{{count}}",
+      "criticals": "{{count}} critical",
+      "warnings": "{{count}} warnings",
+      "utilization": "{{percent}}% used",
+      "affected": "{{nodes}} node(s) · {{workloads}} workload(s) affected",
+      "open": "Open cluster GPUs",
+      "noGpu": "This cluster has no GPU nodes.",
+      "notes": "Some data could not be read:",
+      "unreachableHint": "Cluster is currently unreachable"
+    },
+    "empty": {
+      "title": "No accessible clusters",
+      "description": "This account has no accessible clusters yet, or cluster clients are not ready."
+    }
   }
 }

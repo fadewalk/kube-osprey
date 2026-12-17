@@ -507,7 +507,8 @@
     "udproutes": "UDP 路由",
     "workloadImages": "镜像版本管理",
     "gpu": "算力资源",
-    "karmada": "Karmada 视图"
+    "karmada": "Karmada 视图",
+    "gpuFleet": "多集群算力"
   },
   "overview": {
     "title": "概览",
@@ -2714,5 +2715,50 @@
     },
     "refreshError": "加载 Karmada 视图失败。",
     "loading": "正在读取 Karmada 对象…"
+  },
+  "gpuFleet": {
+    "title": "多集群 GPU Fleet",
+    "description": "跨集群汇总加速卡容量、利用率、排队任务和故障会诊结果；不可达集群会单独标出，避免把缓存数据当成实时状态。",
+    "generatedAt": "更新于 {{time}}",
+    "retry": "重新加载",
+    "error": "加载 GPU Fleet 失败：{{message}}",
+    "summary": {
+      "clusters": "集群",
+      "clustersHint": "健康 {{healthy}} · 需关注 {{degraded}} · 不可达 {{unreachable}}",
+      "capacity": "加速卡总数",
+      "capacityHint": "已分配 {{allocated}} · 空闲 {{free}}",
+      "nodes": "GPU 节点",
+      "nodesHint": "{{healthy}} 个健康 · {{quarantined}} 个隔离",
+      "attention": "待处理",
+      "criticalLabel": "个严重诊断项",
+      "attentionHint": "{{warning}} 个警告 · {{pending}} 个排队 GPU 任务"
+    },
+    "status": {
+      "healthy": "健康",
+      "degraded": "需关注",
+      "unreachable": "不可达",
+      "noGpu": "无 GPU"
+    },
+    "card": {
+      "nodes": "节点",
+      "nodesValue": "{{healthy}} / {{total}} 健康",
+      "gpus": "GPU",
+      "gpusValue": "{{allocated}} / {{capacity}} 已分配",
+      "free": "空闲卡",
+      "pending": "排队任务",
+      "pendingValue": "{{count}} 个",
+      "criticals": "{{count}} 严重",
+      "warnings": "{{count}} 警告",
+      "utilization": "利用率 {{percent}}%",
+      "affected": "{{nodes}} 个节点 · {{workloads}} 个任务受影响",
+      "open": "查看该集群 GPU",
+      "noGpu": "该集群没有 GPU 节点。",
+      "notes": "部分数据读取受限：",
+      "unreachableHint": "集群当前不可达"
+    },
+    "empty": {
+      "title": "没有可访问的集群",
+      "description": "当前账号还没有可访问的集群，或集群客户端尚未就绪。"
+    }
   }
 }

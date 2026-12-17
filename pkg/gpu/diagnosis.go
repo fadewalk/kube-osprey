@@ -50,6 +50,7 @@ type DiagnosisSummary struct {
 	HealthyNodes      int `json:"healthyNodes"`
 	TotalGPUs         int `json:"totalGpus"`
 	FreeGPUs          int `json:"freeGpus"`
+	PendingGPUJobs    int `json:"pendingGpuJobs"`
 }
 
 // Finding is one diagnosis item. Code is stable; Title/Summary are left to the
@@ -103,6 +104,12 @@ func (h *Handler) GetDiagnosis(c *gin.Context) {
 		return
 	}
 
+	c.JSON(http.StatusOK, collectClusterDiagnosis(ctx, cs, nodes))
+}
+
+// collectClusterDiagnosis builds a diagnosis from an already-collected node
+// list so callers such as the cross-cluster fleet do not list GPU nodes twice.
+func collectClusterDiagnosis(ctx context.Context, cs *cluster.ClientSet, nodes []NodeGPU) DiagnosisReport {
 	report := DiagnosisReport{Cluster: cs.Name}
 	var allNodes []corev1.Node
 	if nodeList, err := listAllNodes(ctx, cs); err != nil {
@@ -141,7 +148,7 @@ func (h *Handler) GetDiagnosis(c *gin.Context) {
 	if len(built.Notes) > 0 {
 		report.Notes = append(report.Notes, built.Notes...)
 	}
-	c.JSON(http.StatusOK, report)
+	return report
 }
 
 func listAllNodes(ctx context.Context, cs *cluster.ClientSet) ([]corev1.Node, error) {
@@ -376,6 +383,7 @@ func buildDiagnosis(in diagnosisInput) DiagnosisReport {
 	}
 	report.Summary.NodesAffected = len(nodeAffected)
 	report.Summary.WorkloadsAffected = len(workloadAffected)
+	report.Summary.PendingGPUJobs = len(in.queued)
 	if report.Summary.Nodes > report.Summary.NodesAffected {
 		report.Summary.HealthyNodes = report.Summary.Nodes - report.Summary.NodesAffected
 	}

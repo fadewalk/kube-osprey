@@ -11,6 +11,7 @@ import {
   IconLayoutGrid,
   IconLoadBalancer,
   IconRoute,
+  IconServer2,
   IconTopologyBus,
   type Icon,
   type IconProps,
@@ -106,6 +107,11 @@ defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.gpu',
   url: '/gpu',
   icon: IconCpu,
+})
+defaultMenus['sidebar.groups.application'].push({
+  titleKey: 'nav.gpuFleet',
+  url: '/gpu-fleet',
+  icon: IconServer2,
 })
 defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.karmada',

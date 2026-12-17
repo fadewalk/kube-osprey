@@ -199,6 +199,8 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 	multiClusterOverviewHandler := system.NewMultiClusterOverviewHandler(cm)
 	api.GET("/clusters/overview", authHandler.RequireAuth(), multiClusterOverviewHandler.GetMultiClusterOverview)
 	api.GET("/clusters/workloads", authHandler.RequireAuth(), multiClusterOverviewHandler.GetCrossClusterWorkloads)
+	gpuFleetHandler := gpu.NewFleetHandler(cm)
+	api.GET("/gpu/fleet", authHandler.RequireAuth(), gpuFleetHandler.GetFleet)
 	searchHandler := search.NewSearchHandler(resources.SearchFuncs())
 	searchHandler.SetClusterSnapshotter(cm)
 	api.GET("/search/cross-cluster", authHandler.RequireAuth(), searchHandler.CrossClusterSearch)

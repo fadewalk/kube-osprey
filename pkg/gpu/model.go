@@ -210,10 +210,52 @@ type QueueReport struct {
 	Summary   QueueSummary          `json:"summary"`
 }
 
-// FleetOverview is the multi-cluster roll-up used by the GPU landing page.
+// Fleet status values describe a cluster's GPU state from the fleet view.
+const (
+	FleetStatusHealthy     = "healthy"
+	FleetStatusDegraded    = "degraded"
+	FleetStatusUnreachable = "unreachable"
+)
+
+// FleetOverview is one cluster's row in the cross-cluster GPU fleet report.
 type FleetOverview struct {
 	Overview
-	Cluster string    `json:"cluster"`
-	Error   string    `json:"error,omitempty"`
-	Since   time.Time `json:"since"`
+	Cluster           string    `json:"cluster"`
+	Version           string    `json:"version,omitempty"`
+	Status            string    `json:"status"`
+	Error             string    `json:"error,omitempty"`
+	Notes             []string  `json:"notes,omitempty"`
+	CriticalFindings  int       `json:"criticalFindings"`
+	WarningFindings   int       `json:"warningFindings"`
+	InfoFindings      int       `json:"infoFindings"`
+	NodesAffected     int       `json:"nodesAffected"`
+	WorkloadsAffected int       `json:"workloadsAffected"`
+	Since             time.Time `json:"since"`
+}
+
+// FleetSummary is the roll-up across every visible cluster. Unreachable
+// clusters are counted in Clusters but contribute no capacity numbers.
+type FleetSummary struct {
+	Clusters            int `json:"clusters"`
+	HealthyClusters     int `json:"healthyClusters"`
+	DegradedClusters    int `json:"degradedClusters"`
+	UnreachableClusters int `json:"unreachableClusters"`
+	Nodes               int `json:"nodes"`
+	HealthyNodes        int `json:"healthyNodes"`
+	QuarantinedNodes    int `json:"quarantinedNodes"`
+	Capacity            int `json:"capacity"`
+	Allocated           int `json:"allocated"`
+	Free                int `json:"free"`
+	PendingGPUJobs      int `json:"pendingGpuJobs"`
+	CriticalFindings    int `json:"criticalFindings"`
+	WarningFindings     int `json:"warningFindings"`
+	NodesAffected       int `json:"nodesAffected"`
+	WorkloadsAffected   int `json:"workloadsAffected"`
+}
+
+// FleetReport is the response of GET /api/v1/gpu/fleet.
+type FleetReport struct {
+	GeneratedAt time.Time       `json:"generatedAt"`
+	Summary     FleetSummary    `json:"summary"`
+	Clusters    []FleetOverview `json:"clusters"`
 }
