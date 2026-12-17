@@ -115,12 +115,3 @@ func CatalogSnapshot() Catalog {
 func Layers() []LayerInfo {
 	return append([]LayerInfo(nil), layerInfos...)
 }
-
-func layerByID(id string) LayerInfo {
-	for _, l := range layerInfos {
-		if l.ID == id {
-			return l
-		}
-	}
-	return LayerInfo{ID: id}
-}

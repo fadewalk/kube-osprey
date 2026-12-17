@@ -714,6 +714,22 @@ func (inv *inventory) detect(id string) (status, health string, evidence []Evide
 		return "detected", "unknown", []Evidence{{Kind: "builtin", Name: "Kubernetes control plane"}}
 	}
 
+	evidence = append(evidence, inv.crdEvidence(rule)...)
+	evidence = append(evidence, inv.workloadEvidence(rule)...)
+	evidence = append(evidence, inv.nodeEvidence(rule)...)
+	evidence = append(evidence, inv.integrationEvidence(rule)...)
+
+	if len(evidence) == 0 {
+		if rule.Soft || inv.partial {
+			return "unknown", "unknown", nil
+		}
+		return "not_found", "unknown", nil
+	}
+	return "detected", workloadHealth(evidence), evidence
+}
+
+func (inv *inventory) crdEvidence(rule detectRule) []Evidence {
+	var evidence []Evidence
 	for _, crd := range rule.CRDNames {
 		if inv.crds[strings.ToLower(crd)] {
 			evidence = append(evidence, Evidence{Kind: "CRD", Name: crd})
@@ -738,7 +754,11 @@ func (inv *inventory) detect(id string) (status, health string, evidence []Evide
 			}
 		}
 	}
+	return evidence
+}
 
+func (inv *inventory) workloadEvidence(rule detectRule) []Evidence {
+	var evidence []Evidence
 	for _, w := range inv.workloads {
 		for _, p := range rule.Workloads {
 			if matchWorkload(w, p) {
@@ -756,7 +776,11 @@ func (inv *inventory) detect(id string) (status, health string, evidence []Evide
 			}
 		}
 	}
+	return evidence
+}
 
+func (inv *inventory) nodeEvidence(rule detectRule) []Evidence {
+	var evidence []Evidence
 	for _, resource := range rule.NodeResources {
 		if inv.nodeResources[strings.ToLower(resource)] > 0 {
 			evidence = append(evidence, Evidence{
@@ -788,7 +812,12 @@ func (inv *inventory) detect(id string) (status, health string, evidence []Evide
 			}
 		}
 	}
-	if rule.CSIDriver && len(inv.csiDrivers) > 0 {
+	return evidence
+}
+
+func (inv *inventory) integrationEvidence(rule detectRule) []Evidence {
+	var evidence []Evidence
+	if rule.CSIDriver {
 		for i, name := range inv.csiDrivers {
 			if i >= 5 {
 				break
@@ -799,15 +828,11 @@ func (inv *inventory) detect(id string) (status, health string, evidence []Evide
 	if rule.PromConfigured && inv.promConfigured {
 		evidence = append(evidence, Evidence{Kind: "Integration", Name: "Prometheus 已配置", Detail: "KubeOsprey 已发现 Prometheus 数据源"})
 	}
+	return evidence
+}
 
-	if len(evidence) == 0 {
-		if rule.Soft || inv.partial {
-			return "unknown", "unknown", nil
-		}
-		return "not_found", "unknown", nil
-	}
-
-	health = "unknown"
+func workloadHealth(evidence []Evidence) string {
+	health := "unknown"
 	for _, e := range evidence {
 		if e.Detail == "" {
 			continue
@@ -824,7 +849,7 @@ func (inv *inventory) detect(id string) (status, health string, evidence []Evide
 			}
 		}
 	}
-	return "detected", health, evidence
+	return health
 }
 
 // Scan builds the live stack report for one cluster.

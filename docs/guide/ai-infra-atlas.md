@@ -21,7 +21,7 @@ KubeOsprey 的定位是**轻量、云原生、AI 原生**的 Kubernetes 工作�
 如果侧边栏配置是旧版本，按界面提示更新侧边栏，或直接访问 `/ai-infra`。
 
 ::: tip 插件版
-不想升级主仓二进制时，可以安装同仓库的 `plugins/ai-infra-atlas` 插件（`AI Infra 地图`）。插件复用同一套后端接口，检测口径一致。
+不想升级主仓二进制时，可以安装同仓库的 `plugins/ai-infra-atlas` 插件（`AI Infra 地图`）。插件复用同一套后端接口，检测口径一致；可从 GitHub Release 附件下载 `kube-osprey-ai-infra-atlas-0.1.0.tar.gz`。
 :::
 
 ## 页面怎么读
@@ -196,7 +196,7 @@ pnpm run build
 pnpm run pack
 ```
 
-把生成的 `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` 从 **插件管理 → 从文件安装** 上传即可。插件是纯前端模块，需要宿主已包含 `/api/v1/ai-infra/stack` 接口。
+把生成的或从 Release 附件下载的 `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` 从 **插件管理 → 从文件安装** 上传即可。插件是纯前端模块，需要宿主已包含 `/api/v1/ai-infra/stack` 接口。
 
 ## 相关阅读
 

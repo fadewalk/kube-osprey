@@ -21,7 +21,7 @@ Open **AI Infra Map** in the sidebar (path `/ai-infra`). Nothing extra needs to 
 If your sidebar configuration predates this page, apply the update hint or navigate directly to `/ai-infra`.
 
 ::: tip Plugin edition
-If you do not want to upgrade the main binary, install the `plugins/ai-infra-atlas` plugin (`AI Infra Map`). It reuses the same backend API with identical detection semantics.
+If you do not want to upgrade the main binary, install the `plugins/ai-infra-atlas` plugin (`AI Infra Map`). It reuses the same backend API with identical detection semantics; download `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` from the GitHub Release assets.
 :::
 
 ## Reading the page
@@ -196,7 +196,7 @@ pnpm run build
 pnpm run pack
 ```
 
-Upload the generated `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` via **Plugin Management → Install from file**. The plugin is frontend-only and expects the host to expose `/api/v1/ai-infra/stack`.
+Upload the generated or release-downloaded `kube-osprey-ai-infra-atlas-0.1.0.tar.gz` via **Plugin Management → Install from file**. The plugin is frontend-only and expects the host to expose `/api/v1/ai-infra/stack`.
 
 ## Related reading
 
