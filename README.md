@@ -34,6 +34,7 @@ KubeOsprey is a lightweight, single-binary Kubernetes workspace for multi-cluste
 - Manage core Kubernetes resources, CRDs, and Helm releases across multiple clusters.
 - Edit live YAML, scale or restart workloads, and use browser-based pod, node, and kubectl terminals.
 - Find resources with global search and access pods or services through the built-in Kube Proxy.
+- Inspect Karmada [member clusters, resource bindings and Work status](https://fadewalk.github.io/kube-osprey/guide/karmada) in a read-only view.
 
 ### Govern
 
@@ -93,7 +94,7 @@ docker run -d --name kube-osprey \
 | Users, authentication, and permissions | [User management](https://fadewalk.github.io/kube-osprey/config/user-management) · [RBAC](https://fadewalk.github.io/kube-osprey/config/rbac-config)                    |
 | Monitoring                             | [Prometheus setup](https://fadewalk.github.io/kube-osprey/config/prometheus-setup) · [Alert Center](https://fadewalk.github.io/kube-osprey/guide/alert-center) · [Health diagnostics](https://fadewalk.github.io/kube-osprey/guide/health-diagnostics)                                 |
 | Accelerators                           | [GPU and accelerators](https://fadewalk.github.io/kube-osprey/guide/gpu)                                                                                                                                                                                                                     |
-| Operations                             | [Helm management](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [Batch operations](https://fadewalk.github.io/kube-osprey/guide/batch-operations)                                            |
+| Operations                             | [Helm management](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [Batch operations](https://fadewalk.github.io/kube-osprey/guide/batch-operations) · [Karmada view](https://fadewalk.github.io/kube-osprey/guide/karmada)                                            |
 | Change management                      | [Change plans](https://fadewalk.github.io/kube-osprey/guide/change-plans) · [Notification channels](https://fadewalk.github.io/kube-osprey/config/notification-channels)                                                                                              |
 | Scale & search                        | [Resource sync](https://fadewalk.github.io/kube-osprey/guide/resource-sync) · [Global search](https://fadewalk.github.io/kube-osprey/guide/global-search)                                                                                                            |
 | AI                                     | [AI assistant](https://fadewalk.github.io/kube-osprey/guide/ai-assistant) · [MCP server](https://fadewalk.github.io/kube-osprey/guide/mcp-server)                                                                           |

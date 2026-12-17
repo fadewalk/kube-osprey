@@ -108,6 +108,11 @@ defaultMenus['sidebar.groups.application'].push({
   icon: IconCpu,
 })
 defaultMenus['sidebar.groups.application'].push({
+  titleKey: 'nav.karmada',
+  url: '/karmada',
+  icon: IconTopologyBus,
+})
+defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.changePlans',
   url: '/change-plans',
   icon: IconClipboardCheck,

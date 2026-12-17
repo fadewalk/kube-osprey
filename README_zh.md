@@ -33,6 +33,7 @@ KubeOsprey 是一个轻量、单二进制的 Kubernetes 工作空间，面向多
 - 跨多个集群管理 Kubernetes 核心资源、CRD 和 Helm Release。
 - 在线编辑 YAML、扩缩容或重启工作负载，并使用面向 Pod、Node 和 kubectl 的 Web 终端。
 - 通过全局搜索快速定位资源，或使用内置 Kube Proxy 直接访问 Pod 和 Service。
+- 在运行 Karmada 的集群上，以[只读视图](https://fadewalk.github.io/kube-osprey/guide/karmada)查看成员集群、资源分发与 Work 状态。
 
 ### 治理
 
@@ -91,7 +92,7 @@ docker run -d --name kube-osprey \
 | 与 Kite 的区别    | [差异说明](https://fadewalk.github.io/kube-osprey/guide/differences) |
 | 用户、认证和权限 | [用户管理](https://fadewalk.github.io/kube-osprey/config/user-management) · [RBAC](https://fadewalk.github.io/kube-osprey/config/rbac-config)                     |
 | 监控             | [Prometheus 配置](https://fadewalk.github.io/kube-osprey/config/prometheus-setup) · [告警中心](https://fadewalk.github.io/kube-osprey/guide/alert-center) · [健康诊断](https://fadewalk.github.io/kube-osprey/guide/health-diagnostics)                                  |
-| 运维             | [Helm 管理](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [批量运维](https://fadewalk.github.io/kube-osprey/guide/batch-operations)                             |
+| 运维             | [Helm 管理](https://fadewalk.github.io/kube-osprey/guide/helm-management) · [Cluster Agent](https://fadewalk.github.io/kube-osprey/guide/cluster-agent) · [批量运维](https://fadewalk.github.io/kube-osprey/guide/batch-operations) · [Karmada 只读视图](https://fadewalk.github.io/kube-osprey/guide/karmada)                             |
 | 变更管理         | [变更计划](https://fadewalk.github.io/kube-osprey/guide/change-plans) · [通知渠道](https://fadewalk.github.io/kube-osprey/config/notification-channels)                                                                                            |
 | 规模与搜索       | [资源同步](https://fadewalk.github.io/kube-osprey/guide/resource-sync) · [全局搜索](https://fadewalk.github.io/kube-osprey/guide/global-search)                                                                                                                   |
 | AI               | [AI 助手](https://fadewalk.github.io/kube-osprey/guide/ai-assistant) · [MCP 服务器](https://fadewalk.github.io/kube-osprey/guide/mcp-server)                                                                             |

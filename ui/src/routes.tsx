@@ -12,6 +12,7 @@ import { HealthDiagnosticsPage } from './pages/health-diagnostics-page'
 import { HelmChartDetailPage } from './pages/helm-chart-detail-page'
 import { HelmChartListPage } from './pages/helm-chart-list-page'
 import { InitializationPage } from './pages/initialization'
+import { KarmadaPage } from './pages/karmada-page'
 import { LogCenterPage } from './pages/log-center-page'
 import { LoginPage } from './pages/login'
 import { MultiClusterOverviewPage } from './pages/multi-cluster-overview'
@@ -117,6 +118,10 @@ export const router = createBrowserRouter(
         {
           path: 'gpu',
           element: <GPUPage />,
+        },
+        {
+          path: 'karmada',
+          element: <KarmadaPage />,
         },
         {
           path: 'crds/:crd',

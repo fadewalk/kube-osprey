@@ -12,6 +12,7 @@ import (
 	"github.com/fadewalk/kube-osprey/pkg/gpu"
 	"github.com/fadewalk/kube-osprey/pkg/helm"
 	"github.com/fadewalk/kube-osprey/pkg/images"
+	"github.com/fadewalk/kube-osprey/pkg/karmada"
 	"github.com/fadewalk/kube-osprey/pkg/mcpserver"
 	"github.com/fadewalk/kube-osprey/pkg/metrics"
 	"github.com/fadewalk/kube-osprey/pkg/middleware"
@@ -254,6 +255,11 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.GET("/gpu/nodes", gpuHandler.ListNodes)
 	api.GET("/gpu/queue", gpuHandler.ListQueue)
 	api.GET("/gpu/scheduling", gpuHandler.GetScheduling)
+
+	// Karmada control-plane objects, read-only. Mostly empty on clusters that
+	// do not run Karmada; the handler reports exactly that.
+	karmadaHandler := karmada.NewHandler()
+	api.GET("/karmada/overview", karmadaHandler.GetOverview)
 
 	metricsHandler := metrics.NewHandler()
 	api.GET("/prometheus/query", metricsHandler.QueryPrometheus)

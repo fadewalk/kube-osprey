@@ -24,6 +24,7 @@ KubeOsprey 是面向平台团队的轻量、开源 Kubernetes 工作空间，将
 - **查看集群健康状态和用量：** [监控](./monitoring)
 - **处理告警与静默：** [告警中心](./alert-center)
 - **一眼评估集群健康度：** [健康诊断](./health-diagnostics)
+- **只读查看 Karmada 控制面：** [Karmada 只读视图](./karmada)
 - **批量编辑多个工作负载：** [批量运维](./batch-operations)
 - **安装和管理应用：** [Helm 管理](./helm-management)
 - **为敏感变更增加审批闸门：** [变更计划](./change-plans)

@@ -24,6 +24,7 @@ Install KubeOsprey with Helm, use port forwarding for the first visit, then conn
 - **Track cluster health and usage:** [Monitoring](./monitoring)
 - **Triage alerts and silences:** [Alert Center](./alert-center)
 - **Assess cluster health at a glance:** [Health Diagnostics](./health-diagnostics)
+- **Inspect Karmada control-plane objects (read-only):** [Karmada](./karmada)
 - **Edit many workloads at once:** [Batch Operations](./batch-operations)
 - **Install and manage releases:** [Helm Management](./helm-management)
 - **Gate sensitive changes behind approval:** [Change Plans](./change-plans)

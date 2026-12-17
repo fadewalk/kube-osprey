@@ -41,6 +41,7 @@ Kite 是通用、克制的 Kubernetes 控制台；KubeOsprey 在这个底座上�
 - **Agent Token 生命周期**：轮换、吊销接口齐全，被吊销的会话立即断开
 - **多集群汇总页**：所有集群的节点、Pod、健康分放一屏，带 Ready 健康条件（原因、已持续时长，故障集群优先）
 - **跨集群搜索与工作负载分布**：跨集群搜索带来源集群标签；同名 Deployment / StatefulSet / DaemonSet 的副本就绪情况按集群并排
+- **Karmada 只读视图**：集群运行 Karmada 时可只读查看成员集群、ResourceBinding / ClusterResourceBinding 与 Work 状态，不参与调度与分发（内置页面 + 可安装插件）
 - **健康诊断**：跑一组检查项，给出 0–100 的分数和问题清单
 - **kubeconfig 导入向导**：两步导入，先解析预览再落库
 

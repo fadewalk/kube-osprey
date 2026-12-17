@@ -7,7 +7,7 @@ import { defineConfig, type HeadConfig } from "vitepress";
 export default defineConfig({
   base: process.env.BASE_PATH || "/",
   title: "KubeOsprey",
-  description: "一个现代 Kubernetes 仪表盘",
+  description: "轻量单二进制的 Kubernetes 多集群工作台",
 
   sitemap: {
     hostname: "https://fadewalk.github.io/kube-osprey/",
@@ -55,7 +55,7 @@ export default defineConfig({
       lang: "en",
       link: "/en/",
       title: "KubeOsprey",
-      description: "A modern Kubernetes dashboard",
+      description: "Lightweight single-binary Kubernetes multi-cluster workspace",
       themeConfig: {
         outline: { label: "On this page" },
         sidebarMenuLabel: "Menu",
@@ -186,6 +186,7 @@ export default defineConfig({
             { text: "告警中心", link: "/guide/alert-center" },
             { text: "健康诊断", link: "/guide/health-diagnostics" },
             { text: "GPU 与加速卡", link: "/guide/gpu" },
+            { text: "Karmada 只读视图", link: "/guide/karmada" },
             { text: "批量运维", link: "/guide/batch-operations" },
             { text: "Helm 管理", link: "/guide/helm-management" },
             { text: "AI 助手", link: "/guide/ai-assistant" },
@@ -301,6 +302,7 @@ export default defineConfig({
             { text: "Alert Center", link: "/en/guide/alert-center" },
             { text: "Health Diagnostics", link: "/en/guide/health-diagnostics" },
             { text: "GPU & Accelerators", link: "/en/guide/gpu" },
+            { text: "Karmada (read-only)", link: "/en/guide/karmada" },
             { text: "Batch Operations", link: "/en/guide/batch-operations" },
             { text: "Helm Management", link: "/en/guide/helm-management" },
             { text: "AI Assistant", link: "/en/guide/ai-assistant" },
