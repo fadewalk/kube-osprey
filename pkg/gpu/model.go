@@ -126,12 +126,33 @@ type Overview struct {
 type QueueReason string
 
 const (
-	ReasonInsufficientGPU  QueueReason = "InsufficientGPU"
-	ReasonTaintMismatch    QueueReason = "TaintMismatch"
-	ReasonSelectorMismatch QueueReason = "SelectorMismatch"
-	ReasonUnschedulable    QueueReason = "Unschedulable"
-	ReasonUnknown          QueueReason = "Unknown"
+	ReasonInsufficientGPU    QueueReason = "InsufficientGPU"
+	ReasonInsufficientCPU    QueueReason = "InsufficientCPU"
+	ReasonInsufficientMemory QueueReason = "InsufficientMemory"
+	ReasonInsufficientOther  QueueReason = "InsufficientOther"
+	ReasonQuotaExceeded      QueueReason = "QuotaExceeded"
+	ReasonTaintMismatch      QueueReason = "TaintMismatch"
+	ReasonSelectorMismatch   QueueReason = "SelectorMismatch"
+	ReasonUnschedulable      QueueReason = "Unschedulable"
+	ReasonPodAffinity        QueueReason = "PodAffinity"
+	ReasonVolumeAffinity     QueueReason = "VolumeAffinity"
+	ReasonUnknown            QueueReason = "Unknown"
 )
+
+// QueueBlocker is one scheduler predicate that failed for a pending pod. The
+// scheduler message packs several predicates into one sentence; splitting them
+// keeps counts and resources available without editing the raw message.
+type QueueBlocker struct {
+	Reason   QueueReason `json:"reason"`
+	Resource string      `json:"resource,omitempty"`
+	// Count is the number of nodes the scheduler reported for this predicate.
+	Count int `json:"count,omitempty"`
+	// Detail is the original predicate clause, kept verbatim.
+	Detail string `json:"detail,omitempty"`
+	// Pods is how many pending pods in a workload group report this blocker.
+	// Zero on a pod-level blocker.
+	Pods int `json:"pods,omitempty"`
+}
 
 // QueuedPod is a GPU workload stuck before scheduling.
 type QueuedPod struct {
@@ -148,9 +169,45 @@ type QueuedPod struct {
 	OwnerName string `json:"ownerName,omitempty"`
 	// Hint is a short human reading of Message.
 	Hint string `json:"hint,omitempty"`
+	// Blockers is the structured breakdown of Message.
+	Blockers []QueueBlocker `json:"blockers,omitempty"`
+	// GroupKey links this pod to a workload group in the queue report.
+	GroupKey      string `json:"groupKey,omitempty"`
+	Priority      int32  `json:"priority,omitempty"`
+	PriorityClass string `json:"priorityClassName,omitempty"`
 	// Workload is the top-level object that owns this pending pod, so a queue
 	// entry reads "PyTorchJob/train-resnet" instead of one of its forty pods.
 	Workload *WorkloadRef `json:"workload,omitempty"`
+}
+
+// QueuedWorkloadGroup aggregates pending pods by their top-level workload. One
+// PyTorchJob with 64 pending workers is one row people can act on, not 64.
+type QueuedWorkloadGroup struct {
+	Key           string         `json:"key"`
+	Namespace     string         `json:"namespace"`
+	Workload      *WorkloadRef   `json:"workload,omitempty"`
+	Pod           string         `json:"pod,omitempty"`
+	PodCount      int            `json:"pods"`
+	GPUs          int            `json:"gpus"`
+	PrimaryReason QueueReason    `json:"primaryReason"`
+	Blockers      []QueueBlocker `json:"blockers,omitempty"`
+	Age           string         `json:"age,omitempty"`
+	Since         string         `json:"since,omitempty"`
+}
+
+// QueueSummary rolls up the pending queue for the page header.
+type QueueSummary struct {
+	PendingPods      int            `json:"pendingPods"`
+	PendingWorkloads int            `json:"pendingWorkloads"`
+	RequestedGPUs    int            `json:"requestedGpus"`
+	ReasonCounts     map[string]int `json:"reasonCounts,omitempty"`
+}
+
+// QueueReport is the single read model behind the queue explainer.
+type QueueReport struct {
+	Pods      []QueuedPod           `json:"pods"`
+	Workloads []QueuedWorkloadGroup `json:"workloads"`
+	Summary   QueueSummary          `json:"summary"`
 }
 
 // FleetOverview is the multi-cluster roll-up used by the GPU landing page.

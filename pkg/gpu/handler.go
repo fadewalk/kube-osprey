@@ -87,7 +87,7 @@ func (h *Handler) ListQueue(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"pods": pods})
+	c.JSON(http.StatusOK, buildQueueReport(pods))
 }
 
 func clusterFrom(c *gin.Context) (*cluster.ClientSet, bool) {
@@ -501,7 +501,14 @@ func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod)
 		if scheduled {
 			continue
 		}
+		entry.Blockers = parseQueueBlockers(entry.Message)
 		entry.Reason = classifyQueueReason(entry.Message)
+		if pod.Spec.PriorityClassName != "" {
+			entry.PriorityClass = pod.Spec.PriorityClassName
+		}
+		if pod.Spec.Priority != nil {
+			entry.Priority = *pod.Spec.Priority
+		}
 		pendingPods = append(pendingPods, *pod)
 		queued = append(queued, entry)
 	}
@@ -523,19 +530,17 @@ func collectQueue(ctx context.Context, cs *cluster.ClientSet, pods []corev1.Pod)
 }
 
 func classifyQueueReason(message string) QueueReason {
-	lower := strings.ToLower(message)
-	switch {
-	case strings.Contains(lower, "insufficient") && (strings.Contains(lower, "gpu") || strings.Contains(lower, "nvidia") || strings.Contains(lower, "amd")):
-		return ReasonInsufficientGPU
-	case strings.Contains(lower, "untolerated taint") || strings.Contains(lower, "had taint") || strings.Contains(lower, "taint"):
-		return ReasonTaintMismatch
-	case strings.Contains(lower, "didn't match") || strings.Contains(lower, "node affinity") || strings.Contains(lower, "nodeselector") || strings.Contains(lower, "node selector"):
-		return ReasonSelectorMismatch
-	case strings.Contains(lower, "unschedulable") || strings.Contains(lower, "cordoned"):
-		return ReasonUnschedulable
-	default:
+	blockers := parseQueueBlockers(message)
+	if len(blockers) == 0 {
 		return ReasonUnknown
 	}
+	primary := blockers[0].Reason
+	for _, blocker := range blockers[1:] {
+		if queueReasonPriority(blocker.Reason) > queueReasonPriority(primary) {
+			primary = blocker.Reason
+		}
+	}
+	return primary
 }
 
 func metav1Owner(pod *corev1.Pod) string {

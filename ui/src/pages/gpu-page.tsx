@@ -1,9 +1,4 @@
-import {
-  IconAlertTriangle,
-  IconCpu,
-  IconRefresh,
-  IconServer2,
-} from '@tabler/icons-react'
+import { IconCpu, IconRefresh, IconServer2 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
@@ -13,15 +8,8 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { GpuDiagnosis, type DiagnosisReport } from '@/components/gpu-diagnosis'
+import { GpuQueue, type QueueReport } from '@/components/gpu-queue'
 
 interface WorkloadRef {
   kind: string
@@ -93,29 +81,12 @@ interface Overview {
   pendingGpuJobs: number
 }
 
-interface QueuedPod {
-  namespace: string
-  pod: string
-  gpu: number
-  reason: string
-  message?: string
-  age?: string
-  hint?: string
-  ownerKind?: string
-  ownerName?: string
-  workload?: WorkloadRef
-}
-
 // workloadLabel prefers the orchestration object over the pod, because that is
 // the name people use when they talk about a run: "PyTorchJob/train-resnet"
 // beats one of its forty replicas.
-const workloadLabel = (owner?: CardOwner | QueuedPod) => {
-  const workload = owner && 'workload' in owner ? owner.workload : undefined
-  if (workload) return `${workload.kind}/${workload.name}`
-  if ('pod' in (owner ?? {})) {
-    const pod = owner as CardOwner
-    return `${pod.namespace}/${pod.pod}`
-  }
+const workloadLabel = (owner?: CardOwner) => {
+  if (owner?.workload) return `${owner.workload.kind}/${owner.workload.name}`
+  if (owner) return `${owner.namespace}/${owner.pod}`
   return ''
 }
 
@@ -532,7 +503,7 @@ export function GPUPage() {
   const queueQuery = useQuery({
     queryKey: ['gpu', 'queue', currentCluster],
     queryFn: ({ signal }) =>
-      apiClient.get<{ pods: QueuedPod[] }>('/gpu/queue', { signal }),
+      apiClient.get<QueueReport>('/gpu/queue', { signal }),
     enabled,
     refetchInterval: 30000,
   })
@@ -547,7 +518,6 @@ export function GPUPage() {
 
   const overview = overviewQuery.data
   const nodes = nodesQuery.data?.nodes ?? []
-  const queued = queueQuery.data?.pods ?? []
   const loading = overviewQuery.isLoading || nodesQuery.isLoading
   const usage =
     overview && overview.capacity > 0
@@ -680,84 +650,11 @@ export function GPUPage() {
         </div>
       )}
 
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center gap-2">
-            <IconAlertTriangle className="h-4 w-4 text-muted-foreground" />
-            <CardTitle className="text-sm">{t('gpu.queue.title')}</CardTitle>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t('gpu.queue.description')}
-          </p>
-        </CardHeader>
-        <CardContent>
-          {queued.length === 0 ? (
-            <p className="py-3 text-sm text-muted-foreground">
-              {t('gpu.queue.empty')}
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('gpu.queue.workload')}</TableHead>
-                  <TableHead className="w-16 text-right">
-                    {t('gpu.queue.gpu')}
-                  </TableHead>
-                  <TableHead className="w-40">
-                    {t('gpu.queue.reason')}
-                  </TableHead>
-                  <TableHead>{t('gpu.queue.message')}</TableHead>
-                  <TableHead className="w-20 text-right">
-                    {t('gpu.queue.age')}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {queued.map((pod) => (
-                  <TableRow key={`${pod.namespace}/${pod.pod}`}>
-                    <TableCell className="text-xs">
-                      <div className="font-mono">
-                        {pod.workload
-                          ? `${pod.workload.kind}/${pod.workload.name}`
-                          : pod.pod}
-                      </div>
-                      <div
-                        className="text-[10px] text-muted-foreground"
-                        title={(pod.workload?.chain ?? []).join(' <- ')}
-                      >
-                        {pod.namespace}
-                        {pod.workload ? ` · ${pod.pod}` : ''}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {pod.gpu}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          pod.reason === 'InsufficientGPU'
-                            ? 'secondary'
-                            : 'outline'
-                        }
-                        className="text-[10px]"
-                        title={pod.hint}
-                      >
-                        {t(`gpu.reasons.${pod.reason}`, pod.reason)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="max-w-[28rem] text-xs text-muted-foreground">
-                      <span className="line-clamp-2">{pod.message}</span>
-                    </TableCell>
-                    <TableCell className="text-right text-xs text-muted-foreground">
-                      {pod.age}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <GpuQueue
+        key={currentCluster ?? 'none'}
+        report={queueQuery.data}
+        loading={queueQuery.isLoading || queueQuery.isFetching}
+      />
 
       <SchedulingCard />
     </div>
