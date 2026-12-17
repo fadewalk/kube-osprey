@@ -5,6 +5,7 @@ import (
 
 	"github.com/fadewalk/kube-osprey/pkg/ai"
 	"github.com/fadewalk/kube-osprey/pkg/apikeys"
+	"github.com/fadewalk/kube-osprey/pkg/atlas"
 	"github.com/fadewalk/kube-osprey/pkg/audit"
 	"github.com/fadewalk/kube-osprey/pkg/auth"
 	"github.com/fadewalk/kube-osprey/pkg/changeplan"
@@ -203,6 +204,8 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 	searchHandler.SetClusterSnapshotter(cm)
 	api.GET("/search/cross-cluster", authHandler.RequireAuth(), searchHandler.CrossClusterSearch)
 	api.GET("/plugins", authHandler.RequireAuth(), plugins.ListActive)
+	atlasHandler := atlas.NewHandler()
+	api.GET("/ai-infra/catalog", authHandler.RequireAuth(), atlasHandler.GetCatalog)
 	api.GET("/plugins/:id/settings", authHandler.RequireAuth(), plugins.GetSetting)
 	api.PUT("/plugins/:id/settings", authHandler.RequireAuth(), authHandler.RequireAdmin(), plugins.UpdateSetting)
 
@@ -255,6 +258,11 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.GET("/gpu/nodes", gpuHandler.ListNodes)
 	api.GET("/gpu/queue", gpuHandler.ListQueue)
 	api.GET("/gpu/scheduling", gpuHandler.GetScheduling)
+
+	// AI Infra Atlas: match the embedded 7-layer / 69-component landscape
+	// against what is actually installed in this cluster. Read-only.
+	clusterAtlasHandler := atlas.NewHandler()
+	api.GET("/ai-infra/stack", clusterAtlasHandler.GetStack)
 
 	// Karmada control-plane objects, read-only. Mostly empty on clusters that
 	// do not run Karmada; the handler reports exactly that.

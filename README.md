@@ -6,7 +6,7 @@
 
 # KubeOsprey
 
-**One lightweight console for all your clusters.**
+**One lightweight, cloud-native, AI-native console for all your clusters.**
 
 KubeOsprey is a lightweight, single-binary Kubernetes workspace for multi-cluster operations, observability, access control, and AI-assisted troubleshooting.
 
@@ -28,6 +28,7 @@ KubeOsprey is a lightweight, single-binary Kubernetes workspace for multi-cluste
 - Monitor CPU, memory, and network usage with per-cluster Prometheus integrations.
 - Stream and filter pod logs, then inspect events, conditions, and related resources in context.
 - See [which pod holds which accelerator card](https://fadewalk.github.io/kube-osprey/guide/gpu), why a GPU node was pulled out of rotation, and where queued GPU pods are stuck.
+- Map the 7-layer [AI Infra Atlas](https://fadewalk.github.io/kube-osprey/guide/ai-infra-atlas) onto what is actually installed in each cluster — with runtime evidence, gaps and links to learning material.
 
 ### Operate
 

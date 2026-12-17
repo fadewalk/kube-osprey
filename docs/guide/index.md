@@ -1,6 +1,6 @@
 # 什么是 KubeOsprey？
 
-KubeOsprey 是面向平台团队的轻量、开源 Kubernetes 工作空间，将多集群运维、可观测性、访问控制和 AI 辅助排障整合到同一个界面中。
+KubeOsprey 是面向平台团队的轻量、云原生、AI 原生开源 Kubernetes 工作空间，将多集群运维、可观测性、访问控制、AI 辅助排障与 AI Infra 落地地图整合到同一个界面中。
 
 ![KubeOsprey 仪表盘展示集群健康状态、工作负载、事件和资源用量](/screenshots/overview.png)
 
@@ -25,6 +25,7 @@ KubeOsprey 是面向平台团队的轻量、开源 Kubernetes 工作空间，将
 - **处理告警与静默：** [告警中心](./alert-center)
 - **一眼评估集群健康度：** [健康诊断](./health-diagnostics)
 - **只读查看 Karmada 控制面：** [Karmada 只读视图](./karmada)
+- **把 AI Infra Atlas 映射到当前集群：** [AI Infra 落地地图](./ai-infra-atlas)
 - **批量编辑多个工作负载：** [批量运维](./batch-operations)
 - **安装和管理应用：** [Helm 管理](./helm-management)
 - **为敏感变更增加审批闸门：** [变更计划](./change-plans)
@@ -48,7 +49,7 @@ KubeOsprey 是面向平台团队的轻量、开源 Kubernetes 工作空间，将
 
 ## KubeOsprey 适合什么场景
 
-KubeOsprey 的定位是**轻量的多集群运维工作台**：单二进制部署，不接管集群调度与工作负载分发，不需要为它维护额外的控制面。
+KubeOsprey 的定位是**轻量、云原生、AI 原生的多集群运维工作台**：单二进制部署，不接管集群调度与工作负载分发，不需要为它维护额外的控制面；同时用 [AI Infra 落地地图](./ai-infra-atlas)把 GPU、调度、训练、推理、存储、网络与观测/GitOps 七层 AI 基础设施地图映射到真实集群。
 
 - 相比 Headlamp、Kubernetes Dashboard 这类单集群工具，KubeOsprey 增加了共享的多集群工作空间、团队治理、可观测性和 AI 辅助工作流。
 - 相比 Karmada 这类多集群编排控制面，KubeOsprey 不抢占写路径与调度权，只提供跨集群的统一观察与运维入口，两者可以配合使用。

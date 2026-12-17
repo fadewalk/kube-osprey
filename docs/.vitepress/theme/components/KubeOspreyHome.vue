@@ -38,7 +38,7 @@ const content = {
       firstLine: "All your clusters.",
       secondLine: "One lightweight workspace.",
       description:
-        "KubeOsprey is the lightweight, open-source Kubernetes workspace for clusters, observability, access control, and AI operations.",
+        "KubeOsprey is the lightweight, cloud-native, AI-native open-source Kubernetes workspace for clusters, observability, access control, and AI operations.",
       primaryAction: "Get started",
       secondaryAction: "View on GitHub",
     },
@@ -157,7 +157,7 @@ const content = {
       firstLine: "所有集群。",
       secondLine: "一个轻量工作空间。",
       description:
-        "KubeOsprey 是轻量、开源的 Kubernetes 工作空间，将集群管理、可观测性、访问控制和 AI 运维整合在一起。",
+        "KubeOsprey 是轻量、云原生、AI 原生的开源 Kubernetes 工作空间，将集群管理、可观测性、访问控制和 AI 运维整合在一起。",
       primaryAction: "快速开始",
       secondaryAction: "查看 GitHub",
     },

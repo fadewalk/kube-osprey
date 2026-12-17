@@ -1,6 +1,6 @@
 # What is KubeOsprey?
 
-KubeOsprey is a lightweight, open-source Kubernetes workspace for platform teams. It brings multi-cluster operations, observability, access control, and AI-assisted troubleshooting into one interface.
+KubeOsprey is a lightweight, cloud-native, AI-native open-source Kubernetes workspace for platform teams. It brings multi-cluster operations, observability, access control, AI-assisted troubleshooting and the AI Infra landing map into one interface.
 
 ![KubeOsprey dashboard showing cluster health, workloads, events, and resource usage](/screenshots/overview.png)
 
@@ -25,6 +25,7 @@ Install KubeOsprey with Helm, use port forwarding for the first visit, then conn
 - **Triage alerts and silences:** [Alert Center](./alert-center)
 - **Assess cluster health at a glance:** [Health Diagnostics](./health-diagnostics)
 - **Inspect Karmada control-plane objects (read-only):** [Karmada](./karmada)
+- **Map AI Infra Atlas onto the current cluster:** [AI Infra Landing Map](./ai-infra-atlas)
 - **Edit many workloads at once:** [Batch Operations](./batch-operations)
 - **Install and manage releases:** [Helm Management](./helm-management)
 - **Gate sensitive changes behind approval:** [Change Plans](./change-plans)
@@ -48,7 +49,7 @@ Manage team access with OAuth, MFA, passkeys, users, RBAC, role mappings, and au
 
 ## Where KubeOsprey fits
 
-KubeOsprey is a **lightweight multi-cluster operations workspace**: one binary, no control plane to maintain, and no takeover of scheduling or workload propagation.
+KubeOsprey is a **lightweight, cloud-native, AI-native multi-cluster operations workspace**: one binary, no control plane to maintain, and no takeover of scheduling or workload propagation. It also maps the 7-layer [AI Infra Landing Map](./ai-infra-atlas) — compute, scheduling, training, inference, storage, network and observability/GitOps — onto what is actually installed in each cluster.
 
 - Compared with single-cluster tools like Headlamp and Kubernetes Dashboard, KubeOsprey adds a shared multi-cluster workspace, team governance, observability, and AI-assisted workflows.
 - Compared with orchestration control planes like Karmada, KubeOsprey does not own the write path or scheduling decisions; it gives you one place to observe and operate clusters and works alongside them.

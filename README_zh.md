@@ -6,9 +6,9 @@
 
 # KubeOsprey
 
-**轻量单二进制，所有集群一个控制台。**
+**轻量 · 云原生 · AI 原生，所有集群一个控制台。**
 
-KubeOsprey 是一个轻量、单二进制的 Kubernetes 工作空间，面向多集群运维、可观测性、访问控制与 AI 辅助排障。
+KubeOsprey 是一个轻量、单二进制的云原生 Kubernetes 工作空间，面向多集群运维、可观测性、访问控制与 AI 辅助排障，并向 AI 原生基础设施延伸。
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](LICENSE)
 
@@ -27,6 +27,7 @@ KubeOsprey 是一个轻量、单二进制的 Kubernetes 工作空间，面向多
 
 - 通过各集群独立配置的 Prometheus 查看实时 CPU、内存和网络指标。
 - 实时查看并过滤 Pod 日志，在同一上下文中检查事件、状态和关联资源。
+- 用 [AI Infra 落地地图](https://fadewalk.github.io/kube-osprey/guide/ai-infra-atlas)把 7 层 AI 基础设施地图映射到每个集群的真实安装情况：检测证据、能力缺口与学习入口一处看全。
 
 ### 运维
 

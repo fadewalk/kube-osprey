@@ -1,0 +1,1220 @@
+{
+  "version": "2026-12-17",
+  "source": "https://fadewalk.github.io/ai-infra-atlas/",
+  "components": [
+    {
+      "id": "gpu-operator",
+      "name": "NVIDIA GPU Operator",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "train",
+        "serve"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "一条 Operator 装齐驱动、容器运行时、DCGM、Device Plugin 与 MIG 管理器，把节点 GPU 变成可调度资源。",
+      "why": "手装驱动与 runtime 是生产事故高发区，版本错配比不会调优更常见。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/01_k8s_gpu.html",
+      "linkText": "看 K8s 上怎么跑 GPU",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/02_gpu_programming/01_environment/01_nvidia_container_setup/",
+      "docText": "NVIDIA GPU 容器环境：原理与构建指南"
+    },
+    {
+      "id": "device-plugin",
+      "name": "Device Plugin",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "sched"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA / K8s 扩展机制",
+      "description": "以 DaemonSet 形式向 kubelet 注册扩展资源，把 GPU 按整数个数上报，Pod 用 nvidia.com/gpu: 1 申请。",
+      "why": "所有 GPU 调度的起点；它的局限（只能整数、不看拓扑）正是 DRA 出现的理由。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/01_k8s_gpu.html",
+      "linkText": "看 K8s 上怎么跑 GPU",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/02_nvidia_k8s_device_plugin_analysis/",
+      "docText": "Nvidia K8s Device Plugin 原理解析与源码分析"
+    },
+    {
+      "id": "dra",
+      "name": "DRA 动态资源分配",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "sched"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "用 ResourceClaim 结构化描述设备需求（显存、互联、拓扑），由驱动匹配具体设备并绑定，1.34 起 GA。",
+      "why": "把“要一张卡”变成“要一张满足条件的卡”，多卡拓扑与异构混布才有解。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/07_nfd_dra/#dra",
+      "docText": "从 NFD 到 DRA：Kubernetes 如何描述与分配异构设备"
+    },
+    {
+      "id": "mig",
+      "name": "MIG 硬件切分",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "serve"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "在 A100/H100 上把一张卡切成最多 7 个独立实例，各自有独立显存与计算单元。",
+      "why": "故障与性能强隔离，多租户推理最稳；代价是切分固定、不能超卖。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/01_k8s_gpu.html",
+      "linkText": "看 K8s 上怎么跑 GPU",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/01_hardware_architecture/nvidia/mig_hands_on/",
+      "docText": "MIG 配置与实操"
+    },
+    {
+      "id": "timeslicing",
+      "name": "时间片共享 / MPS",
+      "layer": "L1",
+      "tags": [
+        "infra"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "时间片让多个容器轮流用整卡；MPS 让多进程共享同一 CUDA 上下文。",
+      "why": "都没有显存隔离，一个 OOM 全组陪葬，只适合开发与小模型。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/01_k8s_gpu.html",
+      "linkText": "看 K8s 上怎么跑 GPU",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/04_gpu_scheduling/04_gpu_sharing_scheduling/",
+      "docText": "GPU 共享调度：MIG、MPS、Time-slicing"
+    },
+    {
+      "id": "hami",
+      "name": "HAMi",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "train",
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 孵化",
+      "description": "异构 GPU 虚拟化：Webhook 改写资源请求、Scheduler Extender 选节点、容器内 libvgpu 拦截 CUDA 调用，按 1 MiB 显存与算力百分比切分。",
+      "why": "国内中小集群共享 GPU 的主流选择，能把一张卡卖给四个任务。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/03_hami_kueue.html",
+      "linkText": "看 HAMi 与 Kueue 的配合",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/gpu_manager/hami/hami-gpu-resources-guide/",
+      "docText": "HAMi GPU 资源管理完整指南"
+    },
+    {
+      "id": "nvfractions",
+      "name": "GPU Fractioning Operator",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "serve"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA（KAI 组织）",
+      "description": "配合 CUDA 13.4 的显存硬限制，用 MPS 下发 per-container 的显存上限，弥补软件切分没有硬边界的短板。",
+      "why": "“软切分也能有硬隔离”是新趋势，值得关注但生态仍在早期。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/gpu_manager/03_resource_management/",
+      "docText": "GPU 虚拟化与资源管理（三）：资源管理与优化"
+    },
+    {
+      "id": "ascend",
+      "name": "昇腾 Device Plugin",
+      "layer": "L1",
+      "tags": [
+        "infra"
+      ],
+      "rel": "vendor",
+      "org": "华为",
+      "description": "把昇腾 NPU 的算力切分与拓扑信息上报给 kubelet，配合 CANN 运行时使用。",
+      "why": "国产算力池绕不开；异构集群的调度标签体系要从这里开始设计。",
+      "hot": false,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/02_npu_programming/01_overview.html",
+      "linkText": "看 NPU 与 CUDA 生态对照",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/02_npu_programming/",
+      "docText": "华为 NPU 编程入门"
+    },
+    {
+      "id": "nfd",
+      "name": "Node Feature Discovery",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "sched"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "自动探测节点 CPU 特性、GPU 型号、驱动与 CUDA 版本，写成节点标签。",
+      "why": "调度器靠这些标签选卡；标签错了，后面所有调度策略都失效。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/07_nfd_dra/#nfd",
+      "docText": "从 NFD 到 DRA：Kubernetes 如何描述与分配异构设备"
+    },
+    {
+      "id": "karpenter",
+      "name": "Karpenter",
+      "layer": "L1",
+      "tags": [
+        "infra",
+        "sched"
+      ],
+      "rel": "vendor",
+      "org": "AWS 开源",
+      "description": "监听 pending Pod 的形状，直接调用云 API 开一台规格最贴合的节点，不经过节点组。",
+      "why": "GPU 节点按小时计费，弹性比固定池省钱；与 Cluster Autoscaler 二选一。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/08_scheduler_and_autoscaling/#karpenter",
+      "docText": "调度与弹性的另一半版图：Koordinator、YuniKorn、KEDA、CA 与 Karpenter"
+    },
+    {
+      "id": "kube-scheduler",
+      "name": "kube-scheduler",
+      "layer": "L2",
+      "tags": [
+        "sched"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "默认调度器：过滤、打分、绑定。DRA 插件负责设备申请的实际分配与拓扑校验。",
+      "why": "所有高级调度最终都落到它；理解它才知道别的组件在它前面还是后面。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/03b_scheduler_choice.html",
+      "linkText": "看 GPU 调度器四选一",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/04_gpu_scheduling/01_gpu_scheduling_problem/",
+      "docText": "GPU 调度为什么比 CPU 调度难"
+    },
+    {
+      "id": "kueue",
+      "name": "Kueue",
+      "layer": "L2",
+      "tags": [
+        "sched",
+        "train",
+        "serve"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "作业级排队：ClusterQueue 管配额、LocalQueue 接作业，支持优先级、抢占与跨队列借用，批准后才允许创建 Pod。",
+      "why": "配额制度的第一道闸；它管“准不准跑”，不管“跑在哪台机器”。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/03_hami_kueue.html",
+      "linkText": "看 Kueue 的队列与配额",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/03_kueue_hami_integration/",
+      "docText": "Kueue + HAMi：原生 AI 工作负载管理与 GPU 虚拟化"
+    },
+    {
+      "id": "volcano",
+      "name": "Volcano",
+      "layer": "L2",
+      "tags": [
+        "sched",
+        "train"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 孵化",
+      "description": "批调度器：Gang 调度（全上或全不上）、多队列公平分享、拓扑感知、Binpack。",
+      "why": "训练作业最怕“一半 Pod 起来了干等”，gang 就是解这个的。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/02_scheduling_demo.html",
+      "linkText": "看 gang 调度的实际效果",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/04_gpu_scheduling/02_gang_scheduling_for_training/",
+      "docText": "训练为什么需要 Gang 调度"
+    },
+    {
+      "id": "kai",
+      "name": "KAI Scheduler",
+      "layer": "L2",
+      "tags": [
+        "sched",
+        "train",
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "CNCF Sandbox（原 Run:ai）",
+      "description": "面向 AI 的大规模调度器：层级队列、GPU 共享、gang、弹性与高吞吐。",
+      "why": "大集群高利用率的代表；被 NVIDIA 收购后与 GPU 栈结合更紧。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/03b_scheduler_choice.html",
+      "linkText": "看 GPU 调度器四选一",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/gpu_manager/hami/kai_vs_hami_comparison/",
+      "docText": "NVIDIA KAI Scheduler 功能架构解析"
+    },
+    {
+      "id": "koordinator",
+      "name": "Koordinator",
+      "layer": "L2",
+      "tags": [
+        "sched",
+        "infra"
+      ],
+      "rel": "oss",
+      "org": "阿里云开源",
+      "description": "混部调度：QoS 分级、资源超卖、干扰检测，也支持 GPU 共享。",
+      "why": "在线与离线混跑时的典型方案，解决“白天推理、夜里训练”。",
+      "hot": false,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/03b_scheduler_choice.html",
+      "linkText": "看 GPU 调度器四选一",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/08_scheduler_and_autoscaling/#koordinator",
+      "docText": "调度与弹性的另一半版图：Koordinator、YuniKorn、KEDA、CA 与 Karpenter"
+    },
+    {
+      "id": "yunikorn",
+      "name": "Apache YuniKorn",
+      "layer": "L2",
+      "tags": [
+        "sched"
+      ],
+      "rel": "oss",
+      "org": "Apache",
+      "description": "批处理队列调度器，层级队列与公平分享，源自大数据调度经验。",
+      "why": "Hadoop/Spark 迁移过来的团队更熟这套语义。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/08_scheduler_and_autoscaling/#yunikorn",
+      "docText": "调度与弹性的另一半版图：Koordinator、YuniKorn、KEDA、CA 与 Karpenter"
+    },
+    {
+      "id": "descheduler",
+      "name": "Descheduler",
+      "layer": "L2",
+      "tags": [
+        "sched"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "按策略驱逐并重排 Pod：碎片整理、热点打散、满足拓扑约束。",
+      "why": "集群跑久了必然碎片化，它是“不重启也能整理”的手段。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/04_gpu_scheduling/01_gpu_scheduling_problem/",
+      "docText": "GPU 调度为什么比 CPU 调度难"
+    },
+    {
+      "id": "keda",
+      "name": "KEDA",
+      "layer": "L2",
+      "tags": [
+        "sched",
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 毕业",
+      "description": "按事件源扩缩：队列长度、Kafka 堆积、Prometheus 指标、QPS。",
+      "why": "推理服务的弹性入口；比只看 CPU 更贴近真实负载。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/08_scheduler_and_autoscaling/#keda",
+      "docText": "调度与弹性的另一半版图：Koordinator、YuniKorn、KEDA、CA 与 Karpenter"
+    },
+    {
+      "id": "ca",
+      "name": "Cluster Autoscaler",
+      "layer": "L2",
+      "tags": [
+        "sched",
+        "infra"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "有 Pod 调度不上就扩节点组，节点长期空闲就缩容。",
+      "why": "与 Karpenter 路线不同：一个调节点组，一个直接调云 API。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/08_scheduler_and_autoscaling/#cluster-autoscaler",
+      "docText": "调度与弹性的另一半版图：Koordinator、YuniKorn、KEDA、CA 与 Karpenter"
+    },
+    {
+      "id": "trainer",
+      "name": "Kubeflow Trainer v2",
+      "layer": "L3",
+      "tags": [
+        "train"
+      ],
+      "rel": "cncf",
+      "org": "Kubeflow",
+      "description": "用一个 TrainJob 取代 PyTorchJob/TFJob/MPIJob 等框架专属 CRD，框架细节收进 TrainingRuntime。",
+      "why": "平台不必为每个框架写一套控制器；用户也不用学五种 YAML。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/09_training_orchestration/#trainer",
+      "docText": "Kubernetes 训练编排：TrainJob、JobSet、MPI Operator 与 KubeRay"
+    },
+    {
+      "id": "jobset",
+      "name": "JobSet",
+      "layer": "L3",
+      "tags": [
+        "train"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "把多个 Job 组成一个工作负载：多模板 Pod 组、dependsOn 依赖、稳定 headless DNS、coordinator 指向 rank-0。",
+      "why": "分布式训练“谁等谁、怎么找到彼此”的底座，TrainJob 最终翻译成它。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/09_training_orchestration/#jobset",
+      "docText": "Kubernetes 训练编排：TrainJob、JobSet、MPI Operator 与 KubeRay"
+    },
+    {
+      "id": "mpi-operator",
+      "name": "MPI Operator",
+      "layer": "L3",
+      "tags": [
+        "train"
+      ],
+      "rel": "cncf",
+      "org": "Kubeflow",
+      "description": "MPIJob：拉起 launcher 与 worker，用 mpirun 分发 rank。",
+      "why": "HPC 式训练的经典路径，科学计算场景仍在用。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/09_training_orchestration/#mpi-operator",
+      "docText": "Kubernetes 训练编排：TrainJob、JobSet、MPI Operator 与 KubeRay"
+    },
+    {
+      "id": "kuberay",
+      "name": "KubeRay",
+      "layer": "L3",
+      "tags": [
+        "train",
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "Ray 社区",
+      "description": "在 K8s 上管理 RayCluster 与 RayJob，head/worker 分离。",
+      "why": "Python 侧分布式（数据并行 + 超参 + 推理）一套运行时打通。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/09_training_orchestration/#kuberay",
+      "docText": "Kubernetes 训练编排：TrainJob、JobSet、MPI Operator 与 KubeRay"
+    },
+    {
+      "id": "katib",
+      "name": "Katib",
+      "layer": "L3",
+      "tags": [
+        "train"
+      ],
+      "rel": "cncf",
+      "org": "Kubeflow",
+      "description": "超参搜索与早停：网格、随机、贝叶斯，按指标自动终止劣质试验。",
+      "why": "调参是最烧卡的一步，早停省下的都是真金白银。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/10_training_pipelines/#katib",
+      "docText": "训练流水线：Kubeflow、Katib、KFP、Argo Workflows 与 Flyte"
+    },
+    {
+      "id": "kfp",
+      "name": "Kubeflow Pipelines",
+      "layer": "L3",
+      "tags": [
+        "train",
+        "data"
+      ],
+      "rel": "cncf",
+      "org": "Kubeflow",
+      "description": "把数据准备、训练、评估串成 DAG，记录每次运行的产物与参数。",
+      "why": "没有流水线就没有复现；被问“你怎么保证可复现”时靠它答。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/10_training_pipelines/#kfp",
+      "docText": "训练流水线：Kubeflow、Katib、KFP、Argo Workflows 与 Flyte"
+    },
+    {
+      "id": "argo",
+      "name": "Argo Workflows",
+      "layer": "L3",
+      "tags": [
+        "train",
+        "data"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 毕业",
+      "description": "容器化 DAG 工作流，每个步骤一个 Pod，支持循环、分支、产物传递。",
+      "why": "K8s 上的“批处理胶水”，ML 之外的 ETL 也常用它。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/10_training_pipelines/#argo",
+      "docText": "训练流水线：Kubeflow、Katib、KFP、Argo Workflows 与 Flyte"
+    },
+    {
+      "id": "flyte",
+      "name": "Flyte",
+      "layer": "L3",
+      "tags": [
+        "train",
+        "data"
+      ],
+      "rel": "oss",
+      "org": "Flyte（Linux 基金会）",
+      "description": "强类型的数据与 ML 工作流，强调版本化与可复现。",
+      "why": "数据团队主导的平台更偏它；与 KFP 是同类不同流派。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/10_training_pipelines/#flyte",
+      "docText": "训练流水线：Kubeflow、Katib、KFP、Argo Workflows 与 Flyte"
+    },
+    {
+      "id": "torchrun",
+      "name": "torchrun / PyTorch Distributed",
+      "layer": "L3",
+      "tags": [
+        "train"
+      ],
+      "rel": "oss",
+      "org": "PyTorch",
+      "description": "根据环境变量设置 rank、world_size、master 地址，拉起每台机器上的训练进程。",
+      "why": "所有训练编排的最后一步都落到它；会合失败先查 DNS 与环境变量。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/05_model_training_and_fine_tuning/06_framework_map.html",
+      "linkText": "看训练框架地图",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/05_model_training_and_fine_tuning/torchrun_distributed/#torchrun",
+      "docText": "torchrun 与 PyTorch 分布式训练：DDP、FSDP 与启动排障"
+    },
+    {
+      "id": "nccl",
+      "name": "NCCL",
+      "layer": "L3",
+      "tags": [
+        "train",
+        "infra"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "GPU 集合通信库：AllReduce、AllGather、ReduceScatter，自动选 Ring/Tree 与 RDMA 路径。",
+      "why": "训练慢先怀疑它；NCCL 拓扑选错，卡再多也跑不满。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/03_ai_cluster_ops/04_nccl_intro.html",
+      "linkText": "看 NCCL 通信入门",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/03_nccl/01_nccl_theory/",
+      "docText": "NCCL 技术理论深度解析"
+    },
+    {
+      "id": "deepspeed",
+      "name": "DeepSpeed / TorchTune",
+      "layer": "L3",
+      "tags": [
+        "train"
+      ],
+      "rel": "oss",
+      "org": "Microsoft / PyTorch",
+      "description": "ZeRO 分片、Offload、混合精度，以及 LoRA/QLoRA 等微调工具链。",
+      "why": "显存不够时的第一选择；分片策略直接改变通信模式。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/05_model_training_and_fine_tuning/06_framework_map.html",
+      "linkText": "看训练框架地图",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/05_model_training_and_fine_tuning/sft_example/",
+      "docText": "SFT 微调实战与指南"
+    },
+    {
+      "id": "vllm",
+      "name": "vLLM",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "vLLM 社区",
+      "description": "PagedAttention 管理 KV Cache、连续批处理提升吞吐，OpenAI 兼容接口。",
+      "why": "开源推理引擎的事实标准；不会它，推理岗很难开口。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/06_vllm_overview.html",
+      "linkText": "看 vLLM 原理",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/09_inference_system/vllm/",
+      "docText": "vLLM 推理系统专题"
+    },
+    {
+      "id": "sglang",
+      "name": "SGLang",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "SGLang 社区",
+      "description": "RadixAttention 做前缀树缓存复用，配合结构化输出与前端 DSL。",
+      "why": "多轮对话、Agent 场景前缀命中高，吞吐优势明显。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/07_sglang_overview.html",
+      "linkText": "看 SGLang 原理",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/09_inference_system/sglang/",
+      "docText": "SGLang 推理系统专题"
+    },
+    {
+      "id": "triton",
+      "name": "NVIDIA Triton",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "多框架后端（TensorRT、ONNX、PyTorch）、ensemble 流水线、动态批处理。",
+      "why": "传统模型服务的老牌选手；LLM 场景常与 TensorRT-LLM 搭配。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/11_serving_platforms/#triton",
+      "docText": "推理服务平台：KServe、Knative、Ray Serve、Triton 与 AIBrix"
+    },
+    {
+      "id": "tensorrtllm",
+      "name": "TensorRT-LLM",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "把模型编译成优化引擎：算子融合、FP8/INT4 量化、in-flight batching。",
+      "why": "极致吞吐的代价是编译期绑定；模型一换就要重编。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/11_engine_choice.html",
+      "linkText": "看推理引擎三选一",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/09_inference_system/reference_design/03-核心推理优化技术深度解析/",
+      "docText": "核心推理优化技术深度解析"
+    },
+    {
+      "id": "kserve",
+      "name": "KServe",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 孵化",
+      "description": "InferenceService 抽象：多运行时、灰度、缩容到零、请求日志。",
+      "why": "平台层“统一入口”的经典答案；偏传统模型，LLM 需扩展。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/12_serving_control_plane.html",
+      "linkText": "看推理控制面",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/11_serving_platforms/#kserve",
+      "docText": "推理服务架构设计"
+    },
+    {
+      "id": "gie",
+      "name": "Gateway API Inference Extension",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG Network",
+      "description": "定义 InferencePool 与 InferenceModel，通过 EPP（ext_proc）让网关按模型与 KV 状态选 Pod。",
+      "why": "把“负载均衡”升级成“推理感知路由”，是 llm-d 与 Dynamo 的共同底座。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/12_serving_control_plane.html",
+      "linkText": "看推理控制面",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/05_llm_d_intro/",
+      "docText": "云原生高性能分布式 LLM 推理框架 llm-d"
+    },
+    {
+      "id": "llmd",
+      "name": "llm-d",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "CNCF Sandbox（Red Hat / Google / IBM / NVIDIA）",
+      "description": "分布式推理栈：Router + EPP 做前缀与 KV 感知路由，InferencePool 聚合模型 Pod，支持 P/D 分离与 Wide EP。",
+      "why": "“把 K8s 变成推理操作系统”的最完整开源方案。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/04_lws_llmd.html",
+      "linkText": "看 LWS 与 llm-d",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/05_llm_d_intro/",
+      "docText": "云原生高性能分布式 LLM 推理框架 llm-d"
+    },
+    {
+      "id": "dynamo",
+      "name": "NVIDIA Dynamo",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "推理运行时：Router 做 KV 感知路由、Planner 做容量规划、NIXL 做 KV 传输。",
+      "why": "厂商侧的同类答案；与 GAIE 插件兼容，可与开源栈混用。",
+      "hot": false,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/12_serving_control_plane.html",
+      "linkText": "看推理控制面",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/09_inference_system/kv_cache/02_systems/03_kvbm/01_kvbm_analysis/",
+      "docText": "KV Block Manager（KVBM）深度解析"
+    },
+    {
+      "id": "aibrix",
+      "name": "AIBrix",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "字节跳动开源",
+      "description": "云原生推理控制面：分布式 KV 缓存、LLM 感知的自动扩缩、模型分发。",
+      "why": "国内大规模推理实践的参考实现，思路与 llm-d 相近。",
+      "hot": false,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/12_serving_control_plane.html",
+      "linkText": "看推理控制面",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/11_serving_platforms/#aibrix",
+      "docText": "推理服务平台：KServe、Knative、Ray Serve、Triton 与 AIBrix"
+    },
+    {
+      "id": "mooncake",
+      "name": "Mooncake",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "月之暗面开源",
+      "description": "以 KVCache 为中心的分离式架构：KV 池化、按前缀复用、PD 分离调度。",
+      "why": "长上下文与高并发场景的极端解法，读它能理解“KV 就是新内存”。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/09_pd_disaggregation.html",
+      "linkText": "看 P/D 分离",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/09_inference_system/kv_cache/02_systems/04_mooncake/01_mooncake_architecture/",
+      "docText": "Mooncake 架构概览"
+    },
+    {
+      "id": "knative",
+      "name": "Knative Serving",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "CNCF",
+      "description": "请求驱动扩缩、缩容到零、流量切分与版本管理。",
+      "why": "低频模型最省钱的做法；冷启动是它的老问题。",
+      "hot": false,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/12_serving_control_plane.html",
+      "linkText": "看推理控制面",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/11_serving_platforms/#knative",
+      "docText": "推理服务平台：KServe、Knative、Ray Serve、Triton 与 AIBrix"
+    },
+    {
+      "id": "rayserve",
+      "name": "Ray Serve",
+      "layer": "L4",
+      "tags": [
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "Ray",
+      "description": "Python 侧服务编排：组合多个模型、内置批处理与副本路由。",
+      "why": "复合推理链路（检索 + 重排 + 生成）用 Python 串起来最快。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/11_serving_platforms/#rayserve",
+      "docText": "推理服务平台：KServe、Knative、Ray Serve、Triton 与 AIBrix"
+    },
+    {
+      "id": "csi",
+      "name": "CSI 存储接口",
+      "layer": "L5",
+      "tags": [
+        "data"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "把块存储、文件存储、对象存储挂进 Pod 的标准接口。",
+      "why": "所有存储方案的第一层抽象；性能差异都在 CSI 之下。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/storage/03_csi_fluid_ceph_minio/#csi",
+      "docText": "存储底座：CSI、Fluid、Ceph 与 MinIO"
+    },
+    {
+      "id": "fluid",
+      "name": "Fluid",
+      "layer": "L5",
+      "tags": [
+        "data",
+        "train"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 孵化",
+      "description": "Dataset 抽象 + 缓存 Runtime（Alluxio/JuiceFS/Jindo 等），根据数据亲和性调度 Pod。",
+      "why": "把数据提前拉到 GPU 旁边，是训练提速最便宜的一招。",
+      "hot": false,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/05_storage.html",
+      "linkText": "看 AI 场景的存储选型",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/storage/03_csi_fluid_ceph_minio/#fluid",
+      "docText": "存储底座：CSI、Fluid、Ceph 与 MinIO"
+    },
+    {
+      "id": "juicefs",
+      "name": "JuiceFS",
+      "layer": "L5",
+      "tags": [
+        "data"
+      ],
+      "rel": "oss",
+      "org": "Juicedata",
+      "description": "对象存储做数据底座、独立元数据引擎，POSIX 兼容，支持分布式缓存。",
+      "why": "训练与推理共享一套文件语义，扩容不用搬数据。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/05_storage.html",
+      "linkText": "看 AI 存储三篇",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/storage/juicefs/",
+      "docText": "JuiceFS 专题"
+    },
+    {
+      "id": "fs3",
+      "name": "3FS",
+      "layer": "L5",
+      "tags": [
+        "data",
+        "train"
+      ],
+      "rel": "oss",
+      "org": "DeepSeek 开源",
+      "description": "面向 AI 的高吞吐并行文件系统，用 RDMA 与链式复制换带宽。",
+      "why": "读放大的训练负载专用；它说明“通用存储不够快”是真的。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/04_cloud_native_ai_platform/05_storage.html",
+      "linkText": "看 AI 存储三篇",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/storage/deepseek_3fs/",
+      "docText": "DeepSeek 3FS 专题"
+    },
+    {
+      "id": "ceph",
+      "name": "Ceph",
+      "layer": "L5",
+      "tags": [
+        "data"
+      ],
+      "rel": "oss",
+      "org": "Ceph",
+      "description": "统一块、文件、对象三种接口的分布式存储。",
+      "why": "自建机房的老牌选择；重运维，但对块设备支持最好。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/storage/03_csi_fluid_ceph_minio/#ceph",
+      "docText": "存储底座：CSI、Fluid、Ceph 与 MinIO"
+    },
+    {
+      "id": "minio",
+      "name": "S3 / MinIO",
+      "layer": "L5",
+      "tags": [
+        "data"
+      ],
+      "rel": "oss",
+      "org": "MinIO",
+      "description": "S3 兼容对象存储，模型权重与数据集的默认底座。",
+      "why": "几乎所有训练框架与推理引擎都优先支持 S3 协议。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/storage/03_csi_fluid_ceph_minio/#minio",
+      "docText": "存储底座：CSI、Fluid、Ceph 与 MinIO"
+    },
+    {
+      "id": "registry",
+      "name": "Model Registry",
+      "layer": "L5",
+      "tags": [
+        "data",
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "Kubeflow",
+      "description": "模型版本、指标、血缘与部署状态的登记处。",
+      "why": "没有它，“线上跑的是哪个权重”会变成玄学问题。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/05_model_training_and_fine_tuning/model_registry_and_features/#registry",
+      "docText": "模型仓库与特征存储：Model Registry、Hugging Face Hub、MLflow 与 Feast"
+    },
+    {
+      "id": "hf",
+      "name": "Hugging Face Hub",
+      "layer": "L5",
+      "tags": [
+        "data",
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "Hugging Face",
+      "description": "权重分发与本地缓存，支持断点续传与私有仓库。",
+      "why": "拉模型的第一站；内网部署要提前做镜像或缓存代理。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/05_model_training_and_fine_tuning/model_registry_and_features/#hf",
+      "docText": "模型仓库与特征存储：Model Registry、Hugging Face Hub、MLflow 与 Feast"
+    },
+    {
+      "id": "multus",
+      "name": "Multus",
+      "layer": "L6",
+      "tags": [
+        "infra",
+        "train"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "给一个 Pod 挂多张网卡：管理网走 Calico，高速网走 SR-IOV。",
+      "why": "训练流量与业务流量必须分开，否则一条网卡扛不住 AllReduce。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/12_network_multus_sriov_cilium/#multus",
+      "docText": "云原生网络三件套：Multus、SR-IOV CNI 与 Cilium"
+    },
+    {
+      "id": "sriov",
+      "name": "SR-IOV CNI",
+      "layer": "L6",
+      "tags": [
+        "infra",
+        "train"
+      ],
+      "rel": "k8s",
+      "org": "Kubernetes SIG",
+      "description": "把物理网卡切成 VF 直通给 Pod，绕过内核协议栈。",
+      "why": "低延迟高带宽的基础；VF 数量与 NUMA 对齐决定实际性能。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/12_network_multus_sriov_cilium/#sriov",
+      "docText": "云原生网络三件套：Multus、SR-IOV CNI 与 Cilium"
+    },
+    {
+      "id": "rdma",
+      "name": "RDMA / RoCE / IB",
+      "layer": "L6",
+      "tags": [
+        "infra",
+        "train"
+      ],
+      "rel": "infra",
+      "org": "标准协议",
+      "description": "内核旁路、零拷贝的远程内存访问，微秒级延迟。",
+      "why": "多机训练的生死线；PFC、ECN 配错会看到“带宽够但吞吐上不去”。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/03_ai_cluster_ops/03_ib_rdma.html",
+      "linkText": "看 IB 与 RDMA",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/02_infiniband/01_ib_network_theory/",
+      "docText": "InfiniBand 网络理论与实践"
+    },
+    {
+      "id": "gpudirect",
+      "name": "GPUDirect",
+      "layer": "L6",
+      "tags": [
+        "infra",
+        "train"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "GPU 直接读写网卡或存储，绕开 CPU 与主机内存拷贝。",
+      "why": "省下的不只是时间，还有 CPU 与内存带宽。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/01_hardware_architecture/04_gpudirect.html",
+      "linkText": "看 GPUDirect 图解",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/01_hardware_architecture/gpudirect/01_gpudirect_technology/",
+      "docText": "GPUDirect 技术详解"
+    },
+    {
+      "id": "cilium",
+      "name": "Cilium",
+      "layer": "L6",
+      "tags": [
+        "infra"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 毕业",
+      "description": "eBPF 数据面：网络策略、服务负载均衡、可观测。",
+      "why": "大规模集群里比 iptables 更稳；但别和 RDMA 流量混在一起谈。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/12_network_multus_sriov_cilium/#cilium",
+      "docText": "云原生网络三件套：Multus、SR-IOV CNI 与 Cilium"
+    },
+    {
+      "id": "nixl",
+      "name": "NIXL",
+      "layer": "L6",
+      "tags": [
+        "serve",
+        "infra"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "推理场景的 KV 传输库，支持节点内与跨节点的高速搬运。",
+      "why": "P/D 分离的命脉：KV 传得慢，分离就不划算。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/09_inference_system/12_serving_control_plane.html",
+      "linkText": "看推理控制面",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/09_inference_system/kv_cache/02_systems/05_nixl/01_nixl_introduction/",
+      "docText": "NIXL（NVIDIA Inference Xfer Library）简介"
+    },
+    {
+      "id": "kubeflow",
+      "name": "Kubeflow",
+      "layer": "L7",
+      "tags": [
+        "train",
+        "serve",
+        "data"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 孵化",
+      "description": "端到端 ML 平台：Notebook、Pipelines、Trainer、KServe、Katib 组合。",
+      "why": "“自建 AI 平台”最常见的起点；组件多，要按需裁剪。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/10_training_pipelines/#kubeflow",
+      "docText": "训练流水线：Kubeflow、Katib、KFP、Argo Workflows 与 Flyte"
+    },
+    {
+      "id": "mlflow",
+      "name": "MLflow",
+      "layer": "L7",
+      "tags": [
+        "data",
+        "train"
+      ],
+      "rel": "oss",
+      "org": "Databricks",
+      "description": "实验跟踪、参数与指标记录、模型注册。",
+      "why": "算法团队自己要用的工具；平台方负责把它接进流水线。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/05_model_training_and_fine_tuning/model_registry_and_features/#mlflow",
+      "docText": "模型仓库与特征存储：Model Registry、Hugging Face Hub、MLflow 与 Feast"
+    },
+    {
+      "id": "feast",
+      "name": "Feast",
+      "layer": "L7",
+      "tags": [
+        "data"
+      ],
+      "rel": "oss",
+      "org": "Feast",
+      "description": "特征存储：离线训练与在线推理共用同一份特征定义。",
+      "why": "训练/推理特征不一致是线上效果下跌的经典原因。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/05_model_training_and_fine_tuning/model_registry_and_features/#feast",
+      "docText": "模型仓库与特征存储：Model Registry、Hugging Face Hub、MLflow 与 Feast"
+    },
+    {
+      "id": "milvus",
+      "name": "Milvus",
+      "layer": "L7",
+      "tags": [
+        "data",
+        "serve"
+      ],
+      "rel": "oss",
+      "org": "Zilliz",
+      "description": "向量数据库：索引、检索、标量过滤。",
+      "why": "RAG 的检索层；它慢，生成再快也没用。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/07_rag_and_tools/01_rag_basics.html",
+      "linkText": "看 RAG 是怎么回事",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/07_rag_and_tools/rag_basics/milvus_vector_database/#milvus",
+      "docText": "向量数据库 Milvus：架构、索引与在 RAG 里的位置"
+    },
+    {
+      "id": "dcgm",
+      "name": "DCGM Exporter",
+      "layer": "L7",
+      "tags": [
+        "infra"
+      ],
+      "rel": "vendor",
+      "org": "NVIDIA",
+      "description": "导出 GPU 利用率、显存、温度、功耗、ECC、NVLink 与 XID 错误。",
+      "why": "没有 XID 与 ECC 指标，GPU 硬件故障只能靠用户投诉发现。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/03_ai_cluster_ops/01_gpu_ops.html",
+      "linkText": "看 GPU 运维",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/01_gpu_ops/05_dcgm_monitoring/",
+      "docText": "DCGM 监控实操"
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus",
+      "layer": "L7",
+      "tags": [
+        "infra"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 毕业",
+      "description": "拉模式指标采集、PromQL 查询、告警规则。",
+      "why": "GPU 指标的事实标准出口；大规模要配 VictoriaMetrics 或分片。",
+      "hot": true,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/03_ai_cluster_ops/01_gpu_ops.html",
+      "linkText": "看 GPU 运维",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/01_gpu_ops/05_dcgm_monitoring/",
+      "docText": "DCGM 监控实操（含 Prometheus 指标）"
+    },
+    {
+      "id": "otel",
+      "name": "OpenTelemetry",
+      "layer": "L7",
+      "tags": [
+        "infra"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 毕业",
+      "description": "统一 traces、metrics、logs 的采集与导出规范。",
+      "why": "训练任务跨十几个组件，没有 trace 就只能猜。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/13_observability_otel/#otel",
+      "docText": "可观测与追踪：OpenTelemetry 在 AI 集群里怎么落地"
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana",
+      "layer": "L7",
+      "tags": [
+        "infra"
+      ],
+      "rel": "oss",
+      "org": "Grafana",
+      "description": "面板、告警路由、多数据源并联。",
+      "why": "给业务方看“卡在哪、谁在用”，比给一堆 PromQL 有用。",
+      "hot": false,
+      "link": "https://fadewalk.github.io/ai-infra-visual-course/03_ai_cluster_ops/01_gpu_ops.html",
+      "linkText": "看 GPU 运维",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/03_ai_cluster_ops/01_gpu_ops/05_dcgm_monitoring/",
+      "docText": "DCGM 监控实操（含 Grafana 面板）"
+    },
+    {
+      "id": "karmada",
+      "name": "Karmada",
+      "layer": "L7",
+      "tags": [
+        "infra",
+        "sched"
+      ],
+      "rel": "cncf",
+      "org": "CNCF 孵化",
+      "description": "多集群调度与容灾：按策略把工作负载分发到成员集群。",
+      "why": "单集群放不下或多地域合规时的选择。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/14_multi_cluster_karmada_kaito/#karmada",
+      "docText": "多集群与平台化交付：Karmada 与 KAITO"
+    },
+    {
+      "id": "kaito",
+      "name": "KAITO",
+      "layer": "L7",
+      "tags": [
+        "serve",
+        "infra"
+      ],
+      "rel": "cncf",
+      "org": "Microsoft",
+      "description": "AI Toolchain Operator：按模型规格自动选机型、装运行时、暴露服务。",
+      "why": "“把推理部署做成一条命令”的思路，平台产品化可参考。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/14_multi_cluster_karmada_kaito/#kaito",
+      "docText": "多集群与平台化交付：Karmada 与 KAITO"
+    },
+    {
+      "id": "argocd",
+      "name": "Argo CD",
+      "layer": "L7",
+      "tags": [
+        "infra",
+        "sched"
+      ],
+      "rel": "cncf",
+      "org": "Argo · CNCF 毕业",
+      "description": "拉取式 GitOps 持续交付控制器：把 Git 里的清单渲染后与集群实时 diff，自动或手动同步，支持漂移自愈、多集群与渐进发布。",
+      "why": "“Git 是唯一期望状态”的落地工具；被问 GitOps 必绕不开 Application、Sync/Health 与 Sync Wave。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/15_gitops_argocd/#argocd",
+      "docText": "GitOps 与 Argo CD：声明式交付、漂移修正与渐进发布"
+    },
+    {
+      "id": "flux",
+      "name": "Flux CD",
+      "layer": "L7",
+      "tags": [
+        "infra",
+        "sched"
+      ],
+      "rel": "cncf",
+      "org": "Flux · CNCF 毕业",
+      "description": "GitOps Toolkit：source / kustomize / helm / notification / image 等控制器组合，集群 bootstrap 后自己拉取 Git 对账。",
+      "why": "与 Argo CD 并列的另一条 GitOps 路线；无内置 UI、控制器组合更轻，选型常被放进同一张对比表。",
+      "hot": true,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/15_gitops_argocd/#flux",
+      "docText": "GitOps 与 Argo CD：声明式交付、漂移修正与渐进发布"
+    },
+    {
+      "id": "rollouts",
+      "name": "Argo Rollouts",
+      "layer": "L7",
+      "tags": [
+        "infra",
+        "serve"
+      ],
+      "rel": "cncf",
+      "org": "Argo · CNCF 毕业",
+      "description": "用 Rollout CRD 替代 Deployment，支持金丝雀与蓝绿发布，配合 AnalysisTemplate 按指标自动晋级或回滚。",
+      "why": "把“发版”做成受控实验；与 Argo CD 组合完成渐进交付，避免一次性全量切换。",
+      "hot": false,
+      "link": "",
+      "linkText": "",
+      "doc": "https://fadewalk.github.io/AI-fundamentals/docs/04_cloud_native_ai_platform/k8s/15_gitops_argocd/#rollouts",
+      "docText": "GitOps 与 Argo CD：声明式交付、漂移修正与渐进发布"
+    }
+  ]
+}

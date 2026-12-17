@@ -506,7 +506,8 @@
     "udproutes": "UDPRoutes",
     "workloadImages": "Image Versions",
     "gpu": "Accelerators",
-    "karmada": "Karmada"
+    "karmada": "Karmada",
+    "aiInfra": "AI Infra Map"
   },
   "overview": {
     "title": "Overview",
@@ -2553,5 +2554,73 @@
     },
     "refreshError": "Failed to load the Karmada view.",
     "loading": "Loading Karmada objects..."
+  },
+  "aiInfra": {
+    "badge": "Lightweight · Cloud Native · AI Native",
+    "title": "AI Infra Landing Map",
+    "description": "Maps the 7 layers and 69 components of AI Infra Atlas onto what is actually installed in this cluster: what you have, what is missing, and why each layer matters.",
+    "catalogVersion": "Atlas data {{version}}",
+    "openAtlas": "Open AI Infra Atlas",
+    "partial": "Some resources could not be read; detection may be incomplete",
+    "loadFailed": "Failed to load the AI Infra map",
+    "hot": "Must know",
+    "why": "Why it matters",
+    "evidence": "Evidence",
+    "notFoundHint": "No runtime signature was detected in this cluster. If it is deployed in another way, trust the actual cluster configuration.",
+    "links": {
+      "topic": "Topic",
+      "course": "Course",
+      "doc": "AI-Fundamentals"
+    },
+    "health": {
+      "healthy": "Healthy",
+      "degraded": "Replicas not ready"
+    },
+    "status": {
+      "detected": "Detected",
+      "notFound": "Not found",
+      "unknown": "Needs check"
+    },
+    "summary": {
+      "detected": "Components detected",
+      "unknownCount": "{{count}} more need manual confirmation",
+      "hot": "Must-know coverage",
+      "hotHint": "The 39 must-know components in Atlas",
+      "layers": "Layers covered",
+      "layersHint": "{{nodes}} nodes · {{workloads}} workloads",
+      "gpu": "GPU resources",
+      "gpuUnit": "cards",
+      "gpuHint": "{{nodes}} GPU nodes"
+    },
+    "recommendations": {
+      "title": "Capabilities to consider next",
+      "description": "Using the Atlas layers, review must-know components not detected in this cluster first; open a topic for selection guidance and production pitfalls.",
+      "read": "Read topic",
+      "layerGap": "{{layer}} · {{name}}: {{count}} must-know components not detected",
+      "detail": "Review whether to deploy with the Atlas topic: {{names}}"
+    },
+    "layers": {
+      "all": "All",
+      "allCount": "{{detected}}/{{total}} detected",
+      "hot": "Must-know {{detected}}/{{total}}",
+      "detectedCount": "{{detected}}/{{total}}"
+    },
+    "filters": {
+      "search": "Search component / org / keyword",
+      "all": "All"
+    },
+    "empty": {
+      "title": "No matching components",
+      "description": "Try another keyword or filter."
+    },
+    "layerNames": {
+      "L1": "Compute & devices",
+      "L2": "Queue & scheduling",
+      "L3": "Training orchestration",
+      "L4": "Inference serving",
+      "L5": "Data & storage",
+      "L6": "High-speed network",
+      "L7": "Platform, observability + GitOps"
+    }
   }
 }
