@@ -353,7 +353,9 @@
     "hidden": "Hidden",
     "actions": "Actions",
     "toggleTheme": "Toggle Theme",
-    "switchCluster": "Switch to cluster {{name}}"
+    "switchCluster": "Switch to cluster {{name}}",
+    "allClusters": "Search all clusters",
+    "partialClusters": "Some clusters failed: {{clusters}}"
   },
   "sidebar": {
     "groups": {
@@ -870,10 +872,46 @@
   "multiCluster": {
     "unreachable": "Unreachable",
     "openCluster": "Open cluster",
-    "description": "Aggregated scale and reachability for every cluster you can access. Numbers refresh every minute.",
+    "description": "Health status, scale and cross-cluster workload distribution for every cluster you can access. Refreshes every minute.",
     "empty": "No accessible clusters yet.",
     "reachable": "Reachable",
-    "healthy": "All clusters reporting."
+    "healthy": "All clusters reporting.",
+    "health": {
+      "healthy": "Ready",
+      "degraded": "Degraded",
+      "unreachable": "Unreachable"
+    },
+    "reason": {
+      "clusterReady": "All nodes ready",
+      "nodesNotReady": "Nodes not ready",
+      "noNodes": "No nodes",
+      "clusterUnreachable": "API server unreachable",
+      "clusterAgentWaiting": "Waiting for Cluster Agent",
+      "listFailed": "Failed to list resources"
+    },
+    "nodesNotReady": "{{n}} of {{total}} nodes not ready",
+    "noNodes": "Cluster has no registered nodes",
+    "since": "for {{duration}}",
+    "duration": {
+      "min": "{{n}}m",
+      "hour": "{{n}}h",
+      "day": "{{n}}d"
+    },
+    "workloads": {
+      "title": "Cross-cluster workload distribution",
+      "description": "Ready/desired replicas for the same Deployment, StatefulSet or DaemonSet across clusters. Click a cluster chip to open it there.",
+      "filter": "Filter by name / namespace",
+      "workload": "Workload",
+      "distribution": "Clusters (ready/desired)",
+      "total": "Total",
+      "loading": "Loading cross-cluster workloads...",
+      "error": "Failed to load cross-cluster workloads.",
+      "empty": "No workloads to aggregate.",
+      "noMatch": "No matching workloads.",
+      "partial": "{{n}} cluster(s) did not respond: {{clusters}}",
+      "truncated": "Showing first {{n}} rows; refine the filter to narrow down.",
+      "openInCluster": "Open in {{cluster}}"
+    }
   },
   "roleExpiry": {
     "label": "Expiry date (optional)",

@@ -39,7 +39,8 @@ On the audit side: HTTP operation audit, request IDs threaded through, configura
 - **Node pools**: group nodes with the `kite.io/node-pool` label and schedule workloads per pool
 - **Cluster Agent permission profiles**: `read-only` / `operator` / `admin` / `custom`, so private-network clusters can be locked down
 - **Agent token lifecycle**: rotate and revoke endpoints; revoked sessions disconnect immediately
-- **Fleet overview**: nodes, pods, and health scores for every cluster on one screen
+- **Fleet overview**: nodes, pods, and health scores for every cluster on one screen, with a Ready condition (reason, duration, unhealthy clusters first)
+- **Cross-cluster search and workload distribution**: search across clusters with source-cluster badges; ready/desired replicas of the same Deployment / StatefulSet / DaemonSet side by side per cluster
 - **Health diagnostics**: a battery of checks producing a 0–100 score plus a findings list
 - **kubeconfig import wizard**: two steps, parse and preview before writing anything
 

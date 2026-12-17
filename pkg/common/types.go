@@ -11,6 +11,9 @@ type SearchResult struct {
 	Namespace    string `json:"namespace,omitempty"`
 	ResourceType string `json:"resourceType"`
 	CreatedAt    string `json:"createdAt"`
+	// Cluster is only populated by cross-cluster search so the UI can tell
+	// which cluster a result belongs to.
+	Cluster string `json:"cluster,omitempty"`
 }
 
 type RelatedResource struct {

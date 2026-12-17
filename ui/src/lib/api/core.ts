@@ -82,11 +82,23 @@ export interface SearchResult {
   namespace?: string
   resourceType: string
   createdAt: string
+  /** Populated only by cross-cluster search. */
+  cluster?: string
 }
 
 export interface SearchResponse {
   results: SearchResult[]
   total: number
+}
+
+export interface CrossClusterSearchStatus {
+  name: string
+  results: number
+  error?: string
+}
+
+export interface CrossClusterSearchResponse extends SearchResponse {
+  clusters: CrossClusterSearchStatus[]
 }
 
 // Global search API
@@ -117,6 +129,33 @@ export const globalSearch = async (
     ...response,
     results,
     total: response.total ?? results.length,
+  }
+}
+
+// Cross-cluster search: fans out to every accessible cluster and tags each
+// result with its source cluster. The caller's current cluster is irrelevant.
+export const crossClusterSearch = async (
+  query: string,
+  options?: { limit?: number }
+): Promise<CrossClusterSearchResponse> => {
+  if (!query.trim()) {
+    return { results: [], total: 0, clusters: [] }
+  }
+
+  const params = new URLSearchParams({
+    q: query,
+    limit: String(options?.limit || 50),
+  })
+
+  const response = await fetchAPI<CrossClusterSearchResponse>(
+    `/search/cross-cluster?${params.toString()}`
+  )
+  const results = response.results || []
+  return {
+    ...response,
+    results,
+    total: response.total ?? results.length,
+    clusters: response.clusters || [],
   }
 }
 // Scale deployment API

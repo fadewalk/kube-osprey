@@ -197,6 +197,10 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 	api.GET("/clusters", authHandler.RequireAuth(), cm.GetClusters)
 	multiClusterOverviewHandler := system.NewMultiClusterOverviewHandler(cm)
 	api.GET("/clusters/overview", authHandler.RequireAuth(), multiClusterOverviewHandler.GetMultiClusterOverview)
+	api.GET("/clusters/workloads", authHandler.RequireAuth(), multiClusterOverviewHandler.GetCrossClusterWorkloads)
+	searchHandler := search.NewSearchHandler(resources.SearchFuncs())
+	searchHandler.SetClusterSnapshotter(cm)
+	api.GET("/search/cross-cluster", authHandler.RequireAuth(), searchHandler.CrossClusterSearch)
 	api.GET("/plugins", authHandler.RequireAuth(), plugins.ListActive)
 	api.GET("/plugins/:id/settings", authHandler.RequireAuth(), plugins.GetSetting)
 	api.PUT("/plugins/:id/settings", authHandler.RequireAuth(), authHandler.RequireAdmin(), plugins.UpdateSetting)
@@ -223,7 +227,7 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 
 	defaultAPI := api.Group("")
 	defaultAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
-	registerClusterProtectedRoutes(defaultAPI, helmChartsHandler)
+	registerClusterProtectedRoutes(defaultAPI, helmChartsHandler, searchHandler)
 
 	nodePoolAPI := defaultAPI.Group("/node-pools")
 	nodePoolAPI.Use(authHandler.RequireAdmin())
@@ -235,10 +239,10 @@ func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, 
 
 	clusterAPI := api.Group("/_clusters/:cluster")
 	clusterAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
-	registerClusterProtectedRoutes(clusterAPI, helmChartsHandler)
+	registerClusterProtectedRoutes(clusterAPI, helmChartsHandler, searchHandler)
 }
 
-func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *helm.HelmChartHandler) {
+func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *helm.HelmChartHandler, searchHandler *search.SearchHandler) {
 	api.GET("/overview", system.GetOverview)
 	api.GET("/health-report", system.GetHealthReport)
 
@@ -277,7 +281,6 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	kubectlTerminalHandler := terminal.NewKubectlTerminalHandler()
 	api.GET("/kubectl-terminal/ws", kubectlTerminalHandler.HandleKubectlTerminalWebSocket)
 
-	searchHandler := search.NewSearchHandler(resources.SearchFuncs())
 	api.GET("/search", searchHandler.GlobalSearch)
 
 	resourceApplyHandler := resources.NewResourceApplyHandler()

@@ -7,9 +7,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/fadewalk/kube-osprey/pkg/cluster"
 	"github.com/fadewalk/kube-osprey/pkg/common"
 	"github.com/fadewalk/kube-osprey/pkg/middleware"
 	"github.com/fadewalk/kube-osprey/pkg/model"
@@ -22,18 +24,41 @@ import (
 	"k8s.io/klog/v2"
 )
 
+// ClusterSnapshotter exposes the cluster manager state needed to fan a search
+// out across clusters. *cluster.ClusterManager satisfies it.
+type ClusterSnapshotter interface {
+	SnapshotState() (map[string]*cluster.ClientSet, map[string]string, string)
+}
+
 type SearchHandler struct {
 	cache       *expirable.LRU[string, []common.SearchResult]
 	searchFuncs map[string]resources.SearchFunc
+	clusters    ClusterSnapshotter
 }
 type SearchResponse struct {
 	Results []common.SearchResult `json:"results"`
 	Total   int                   `json:"total"`
 }
 
+// CrossClusterSearchStatus reports per-cluster outcome for a cross-cluster
+// search so the UI can be honest about clusters that timed out or are down.
+type CrossClusterSearchStatus struct {
+	Name    string `json:"name"`
+	Results int    `json:"results"`
+	Error   string `json:"error,omitempty"`
+}
+
+type CrossClusterSearchResponse struct {
+	Results  []common.SearchResult      `json:"results"`
+	Total    int                        `json:"total"`
+	Clusters []CrossClusterSearchStatus `json:"clusters"`
+}
+
 const (
 	defaultSearchLimit = 50
 	maxSearchLimit     = 100
+
+	crossClusterSearchTimeout = 8 * time.Second
 )
 
 var searchResourceOrder = map[string]int{
@@ -54,6 +79,10 @@ func NewSearchHandler(searchFuncs map[string]resources.SearchFunc) *SearchHandle
 		cache:       expirable.NewLRU[string, []common.SearchResult](100, nil, time.Minute*10),
 		searchFuncs: searchFuncs,
 	}
+}
+
+func (h *SearchHandler) SetClusterSnapshotter(snapshotter ClusterSnapshotter) {
+	h.clusters = snapshotter
 }
 
 func (h *SearchHandler) createCacheKey(clusterName, userKey, query string, limit int) string {
@@ -200,6 +229,117 @@ func (h *SearchHandler) GlobalSearch(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, response)
+}
+
+// CrossClusterSearch runs the regular per-cluster search against every cluster
+// the user can access and merges the results, tagging each one with its source
+// cluster. An unreachable or slow cluster only contributes its own error entry
+// in Clusters; the other clusters still return results.
+func (h *SearchHandler) CrossClusterSearch(c *gin.Context) {
+	user := c.MustGet("user").(model.User)
+	query := normalizeSearchQuery(c.Query("q"))
+	if query == "" {
+		c.JSON(http.StatusOK, CrossClusterSearchResponse{})
+		return
+	}
+	if h.clusters == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "cluster manager is not configured"})
+		return
+	}
+
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", strconv.Itoa(defaultSearchLimit)))
+	if err != nil {
+		limit = defaultSearchLimit
+	}
+	limit = normalizeSearchLimit(limit)
+
+	clients, clusterErrors, _ := h.clusters.SnapshotState()
+	names := make([]string, 0, len(clients)+len(clusterErrors))
+	seen := make(map[string]struct{}, len(clients)+len(clusterErrors))
+	for name := range clients {
+		if !rbac.CanAccessCluster(user, name) {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	for name := range clusterErrors {
+		if _, ok := seen[name]; ok || !rbac.CanAccessCluster(user, name) {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	type clusterResult struct {
+		results []common.SearchResult
+		status  CrossClusterSearchStatus
+	}
+	outcomes := make([]clusterResult, len(names))
+	var wg sync.WaitGroup
+	for i, name := range names {
+		cs, hasClient := clients[name]
+		if !hasClient {
+			msg := clusterErrors[name]
+			if msg == "" {
+				msg = "cluster client is not available"
+			}
+			outcomes[i].status = CrossClusterSearchStatus{Name: name, Error: msg}
+			continue
+		}
+		wg.Add(1)
+		go func(i int, name string, cs *cluster.ClientSet) {
+			defer wg.Done()
+			outcomes[i].status = CrossClusterSearchStatus{Name: name}
+
+			// Each cluster gets its own gin context copy carrying the keys the
+			// per-resource search functions expect, plus a request context
+			// with a timeout so one slow cluster cannot block the response.
+			clusterCtx := c.Copy()
+			clusterCtx.Set("cluster", cs)
+			clusterCtx.Set(middleware.ClusterNameKey, name)
+			ctx, cancel := context.WithTimeout(c.Request.Context(), crossClusterSearchTimeout)
+			defer cancel()
+			clusterCtx.Request = c.Request.WithContext(ctx)
+
+			results, searchErr := h.Search(clusterCtx, query, limit)
+			if searchErr != nil {
+				outcomes[i].status.Error = searchErr.Error()
+				return
+			}
+			outcomes[i].results = results
+			outcomes[i].status.Results = len(results)
+			if ctx.Err() != nil {
+				outcomes[i].status.Error = "search timed out"
+			}
+		}(i, name, cs)
+	}
+	wg.Wait()
+
+	statuses := make([]CrossClusterSearchStatus, len(names))
+	merged := make([]common.SearchResult, 0)
+	for i := range outcomes {
+		statuses[i] = outcomes[i].status
+		for _, result := range outcomes[i].results {
+			result.Cluster = names[i]
+			merged = append(merged, result)
+		}
+	}
+
+	// sortResults expects the bare keyword (the resource type prefix has been
+	// stripped by GuessSearchResources) so exact-name matches still sort first.
+	_, q := utils.GuessSearchResources(query)
+	sortResults(merged, strings.ToLower(q))
+	if len(merged) > limit {
+		merged = merged[:limit]
+	}
+
+	c.JSON(http.StatusOK, CrossClusterSearchResponse{
+		Results:  merged,
+		Total:    len(merged),
+		Clusters: statuses,
+	})
 }
 
 func filterSearchResultsByAccess(user model.User, clusterName string, results []common.SearchResult) []common.SearchResult {

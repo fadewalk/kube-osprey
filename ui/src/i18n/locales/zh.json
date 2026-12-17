@@ -353,7 +353,9 @@
     "hidden": "已隐藏",
     "actions": "操作",
     "toggleTheme": "切换主题",
-    "switchCluster": "切换到集群 {{name}}"
+    "switchCluster": "切换到集群 {{name}}",
+    "allClusters": "搜索所有集群",
+    "partialClusters": "部分集群查询失败：{{clusters}}"
   },
   "sidebar": {
     "groups": {
@@ -870,10 +872,46 @@
   "multiCluster": {
     "unreachable": "无法连接",
     "openCluster": "进入集群",
-    "description": "汇总你可访问的全部集群规模与连通性，数据每分钟刷新。",
+    "description": "汇总你可访问的全部集群的健康状态、规模与跨集群工作负载分布，数据每分钟刷新。",
     "empty": "暂无可访问的集群。",
     "reachable": "可连接",
-    "healthy": "所有集群运行正常。"
+    "healthy": "所有集群运行正常。",
+    "health": {
+      "healthy": "就绪",
+      "degraded": "降级",
+      "unreachable": "不可达"
+    },
+    "reason": {
+      "clusterReady": "全部节点就绪",
+      "nodesNotReady": "节点未就绪",
+      "noNodes": "没有节点",
+      "clusterUnreachable": "API Server 不可达",
+      "clusterAgentWaiting": "等待 Cluster Agent 连接",
+      "listFailed": "读取资源失败"
+    },
+    "nodesNotReady": "{{n}}/{{total}} 个节点未就绪",
+    "noNodes": "集群没有注册节点",
+    "since": "已持续 {{duration}}",
+    "duration": {
+      "min": "{{n}} 分钟",
+      "hour": "{{n}} 小时",
+      "day": "{{n}} 天"
+    },
+    "workloads": {
+      "title": "跨集群工作负载分布",
+      "description": "同一 Deployment / StatefulSet / DaemonSet 在各集群的副本就绪情况，点击集群标签可进入该集群查看详情。",
+      "filter": "按名称 / 命名空间筛选",
+      "workload": "工作负载",
+      "distribution": "集群分布（就绪/期望）",
+      "total": "总计",
+      "loading": "正在加载跨集群工作负载…",
+      "error": "加载跨集群工作负载失败。",
+      "empty": "没有可聚合的工作负载。",
+      "noMatch": "没有匹配的工作负载。",
+      "partial": "{{n}} 个集群未返回结果：{{clusters}}",
+      "truncated": "仅显示前 {{n}} 条，输入关键词缩小范围。",
+      "openInCluster": "在集群 {{cluster}} 中打开"
+    }
   },
   "roleExpiry": {
     "label": "失效日期（可选）",

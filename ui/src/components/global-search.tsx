@@ -20,7 +20,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
-import { globalSearch, SearchResult } from '@/lib/api'
+import { crossClusterSearch, globalSearch, SearchResult } from '@/lib/api'
 import {
   getResourceCatalogEntry,
   getResourceIconComponent,
@@ -46,6 +46,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAppearance } from '@/components/appearance-provider'
 import { SidebarItemIcon } from '@/components/sidebar-item-icon'
+import { Switch } from '@/components/ui/switch'
 
 interface SidebarSearchItem {
   id: string
@@ -68,6 +69,16 @@ interface ActionSearchItem {
 interface GlobalSearchProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+}
+
+const ALL_CLUSTERS_STORAGE_KEY = 'kube-osprey.global-search.all-clusters'
+
+function readAllClustersPreference(): boolean {
+  try {
+    return window.localStorage.getItem(ALL_CLUSTERS_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
 }
 
 let cachedSearchResults: SearchResult[] = []
@@ -118,6 +129,10 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     () => cachedSearchResults || []
   )
   const [isLoading, setIsLoading] = useState(false)
+  const [allClusters, setAllClusters] = useState<boolean>(
+    readAllClustersPreference
+  )
+  const [failedClusters, setFailedClusters] = useState<string[]>([])
   const searchRequestIdRef = useRef(0)
   const mountedRef = useRef(true)
   const navigate = useNavigate()
@@ -368,6 +383,9 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
   )
 
   useEffect(() => {
+    if (allClusters) {
+      return
+    }
     const searchQuery = query.trim()
     const favoriteResults = favorites || []
     const previousResults = lastSearchResults || []
@@ -398,19 +416,33 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     setResults((currentResults) =>
       filterResults(cachedResults || currentResults, searchQuery)
     )
-  }, [favorites, filterResults, lastSearchResults, query])
+  }, [allClusters, favorites, filterResults, lastSearchResults, query])
 
   const performSearch = useCallback(
-    async (searchQuery: string, requestId: number) => {
+    async (searchQuery: string, requestId: number, searchAll: boolean) => {
       try {
-        const response = await globalSearch(searchQuery, { limit: 10 })
-        if (!mountedRef.current || searchRequestIdRef.current !== requestId) {
-          return
+        if (searchAll) {
+          const response = await crossClusterSearch(searchQuery, { limit: 10 })
+          if (!mountedRef.current || searchRequestIdRef.current !== requestId) {
+            return
+          }
+          setResults(response.results || [])
+          setFailedClusters(
+            (response.clusters || [])
+              .filter((cluster) => cluster.error)
+              .map((cluster) => cluster.name)
+          )
+        } else {
+          const response = await globalSearch(searchQuery, { limit: 10 })
+          if (!mountedRef.current || searchRequestIdRef.current !== requestId) {
+            return
+          }
+          const nextResults = response.results || []
+          cacheSearchResults(searchQuery, nextResults)
+          setLastSearchResults(nextResults)
+          setResults(nextResults)
+          setFailedClusters([])
         }
-        const nextResults = response.results || []
-        cacheSearchResults(searchQuery, nextResults)
-        setLastSearchResults(nextResults)
-        setResults(nextResults)
       } catch (error) {
         if (mountedRef.current && searchRequestIdRef.current === requestId) {
           console.error('Search failed:', error)
@@ -437,11 +469,11 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     setIsLoading(true)
 
     const timeoutId = setTimeout(() => {
-      performSearch(searchQuery, requestId)
+      performSearch(searchQuery, requestId, allClusters)
     }, 100)
 
     return () => clearTimeout(timeoutId)
-  }, [query, performSearch])
+  }, [allClusters, query, performSearch])
 
   // Handle item selection
   const handleSelect = useCallback(
@@ -459,6 +491,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
       searchRequestIdRef.current += 1
       setQuery('')
       setIsLoading(false)
+      setFailedClusters([])
     }
   }, [open])
 
@@ -483,6 +516,39 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
             value={query}
             onValueChange={setQuery}
           />
+          {clusters.length > 1 && (
+            <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-xs">
+              <label className="text-muted-foreground flex cursor-pointer items-center gap-2">
+                <Switch
+                  checked={allClusters}
+                  onCheckedChange={(checked) => {
+                    setAllClusters(checked)
+                    setResults([])
+                    setFailedClusters([])
+                    try {
+                      window.localStorage.setItem(
+                        ALL_CLUSTERS_STORAGE_KEY,
+                        checked ? '1' : '0'
+                      )
+                    } catch {
+                      // Ignore storage failures (private mode, etc.).
+                    }
+                  }}
+                />
+                <span>{t('globalSearch.allClusters')}</span>
+              </label>
+              {allClusters && failedClusters.length > 0 && (
+                <span
+                  className="truncate text-amber-600 dark:text-amber-400"
+                  title={failedClusters.join(', ')}
+                >
+                  {t('globalSearch.partialClusters', {
+                    clusters: failedClusters.join(', '),
+                  })}
+                </span>
+              )}
+            </div>
+          )}
           <CommandList>
             <CommandEmpty>
               {isLoading ? (
@@ -605,11 +671,16 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                     : `/${result.resourceType}/${result.name}`
                   return (
                     <CommandItem
-                      key={result.id}
+                      key={`${result.cluster ?? ''}-${result.id}`}
                       value={`${result.name} ${result.namespace || ''} ${result.resourceType} ${
                         resourceLabel
-                      }`}
-                      onSelect={() => handleSelect(path)}
+                      } ${result.cluster || ''}`}
+                      onSelect={() => {
+                        if (result.cluster && result.cluster !== currentCluster) {
+                          setCurrentCluster(result.cluster)
+                        }
+                        handleSelect(path)
+                      }}
                       className="flex items-center gap-3 py-3"
                     >
                       <Icon className="h-4 w-4 text-sidebar-primary" />
@@ -617,6 +688,14 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{result.name}</span>
                           <Badge className="text-xs">{resourceLabel}</Badge>
+                          {result.cluster && (
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-xs"
+                            >
+                              {result.cluster}
+                            </Badge>
+                          )}
                         </div>
                         {result.namespace && (
                           <div className="text-xs text-muted-foreground mt-1">

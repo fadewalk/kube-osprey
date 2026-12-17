@@ -32,8 +32,17 @@ https://github.com/fadewalk/kube-osprey/blob/dev/pkg/utils/search.go
 
 - For performance reasons, the search will not be triggered when the input character length is less than 3.
 - Fuzzy search is not supported.
-- Does not support cross-cluster search.
 - Search will initiate a listAll request to the cluster, so if there are too many resources in the cluster, it may cause the search to slow down. (KubeOsprey will cache search results for 10 minutes)
+
+## Cross-cluster search
+
+When you can access more than one cluster, a "Search all clusters" switch appears below the search input (your choice is remembered). When enabled:
+
+- The same query runs against every accessible cluster; each result carries a source cluster badge and clicking it switches to that cluster before opening the resource.
+- A slow or unreachable cluster does not block the others; the UI lists which clusters failed.
+- Clusters hidden by RBAC are never searched.
+
+API: `GET /api/v1/search/cross-cluster?q=...&limit=...`.
 
 ## Known Issue
 
