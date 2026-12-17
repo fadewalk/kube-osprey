@@ -1,8 +1,8 @@
-# kite
+# kube-osprey
 
-![Version: 0.16.0](https://img.shields.io/badge/Version-0.16.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: latest](https://img.shields.io/badge/AppVersion-latest-informational?style=flat-square)
+![Version: 0.16.0](https://img.shields.io/badge/Version-0.16.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.16.0](https://img.shields.io/badge/AppVersion-v0.16.0-informational?style=flat-square)
 
-A Helm chart for Kubernetes Dashboard - Kite
+A Helm chart for KubeOsprey, a multi-cluster Kubernetes console.
 
 ## Installation
 
@@ -10,44 +10,28 @@ A Helm chart for Kubernetes Dashboard - Kite
 
 ```bash
 # Install in kube-system namespace (recommended)
-helm install kite oci://ghcr.io/kite-org/charts/kite -n kube-system
+helm install kube-osprey oci://ghcr.io/fadewalk/charts/kube-osprey -n kube-system
 
 # Or install in custom namespace
-helm install kite oci://ghcr.io/kite-org/charts/kite -n my-namespace --create-namespace
-```
-
-### Add Helm Repository
-
-```bash
-helm repo add kite https://charts.kitehq.dev
-helm repo update
-```
-
-### Install Chart
-
-```bash
-# Install in kube-system namespace (recommended)
-helm install kite kite/kite -n kube-system
-
-# Or install in custom namespace
-helm install kite kite/kite -n my-namespace --create-namespace
+helm install kube-osprey oci://ghcr.io/fadewalk/charts/kube-osprey -n my-namespace --create-namespace
 ```
 
 ### Upgrade Chart
 
 ```bash
-helm upgrade kite oci://ghcr.io/kite-org/charts/kite -n kube-system
-
-# Or use the Helm repository
-helm upgrade kite kite/kite -n kube-system
+helm upgrade kube-osprey oci://ghcr.io/fadewalk/charts/kube-osprey -n kube-system
 ```
 
 ### Uninstall Chart
 
 ```bash
-helm uninstall kite -n kube-system
+helm uninstall kube-osprey -n kube-system
 ```
 
-### Chart Values
+## Chart Values
 
-[Chart Values](https://kitehq.dev/config/chart-values)
+See [values.yaml](./values.yaml) for the full list of configurable values, including the
+image repository (`ghcr.io/fadewalk/kube-osprey`), ingress, and kubeconfig sources.
+
+Note: the chart version and app version are stamped automatically from the release tag
+by the release workflow; do not bump `Chart.yaml` by hand for releases.
