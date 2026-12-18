@@ -1,16 +1,22 @@
 import { useEffect, useState, type RefObject } from 'react'
 import {
+  ArrowRight,
   Bot,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
+  Cpu,
   Loader2,
   Wrench,
   XCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown from 'react-markdown'
+import { useLocation, useNavigate } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 
+import { withSubPath } from '@/lib/subpath'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -24,12 +30,133 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
-import { ChatMessage, PageContext } from './ai-chat-types'
+import { ChatMessage, PageContext, ToolChangePlanMeta } from './ai-chat-types'
 import {
   buildInputDefaults,
   buildToolPreview,
   describeAction,
 } from './ai-chat-utils'
+
+// Aligned with the badge palettes used by the change-plans page
+// (pkg/model: status PENDING/..., danger LOW/MEDIUM/HIGH,
+// blast-radius risk low/medium/high/critical).
+const CHANGE_PLAN_STATUS_STYLE: Record<string, string> = {
+  PENDING:
+    'border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  APPROVED:
+    'border-blue-500/30 bg-blue-500/15 text-blue-600 dark:text-blue-400',
+  APPLIED:
+    'border-green-500/30 bg-green-500/15 text-green-600 dark:text-green-400',
+  FAILED: 'border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-400',
+  REJECTED:
+    'border-zinc-500/30 bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
+  EXPIRED: 'border-zinc-500/30 bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
+}
+
+const CHANGE_PLAN_RISK_STYLE: Record<string, string> = {
+  critical: 'border-red-500/40 bg-red-500/15 text-red-600 dark:text-red-400',
+  high: 'border-red-500/40 bg-red-500/15 text-red-600 dark:text-red-400',
+  medium:
+    'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  low: 'border-green-500/40 bg-green-500/15 text-green-600 dark:text-green-400',
+}
+
+function ChangePlanCard({ changePlan }: { changePlan: ToolChangePlanMeta }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const riskToken = (
+    changePlan.riskLevel ||
+    changePlan.dangerLevel ||
+    ''
+  ).toLowerCase()
+
+  const openPlan = () => {
+    // In the floating chatbox, SPA navigation keeps the conversation open.
+    // The standalone full-page chat would be torn down by navigation, so
+    // open the plan in a new tab there instead.
+    if (location.pathname === '/ai-chat-box') {
+      window.open(withSubPath(changePlan.url), '_blank', 'noopener,noreferrer')
+      return
+    }
+    navigate(changePlan.url)
+  }
+
+  return (
+    <div className="mt-1.5 overflow-hidden rounded-lg border border-primary/25 bg-primary/5">
+      <div className="flex items-center gap-2 border-b border-primary/15 bg-primary/10 px-3 py-2">
+        <ClipboardList className="h-3.5 w-3.5 shrink-0 text-primary" />
+        <span className="text-xs font-semibold text-foreground">
+          {t('aiChat.changePlanCard.title', 'Change Plan')}
+        </span>
+        <span className="font-mono text-xs font-medium text-muted-foreground">
+          #{changePlan.id}
+        </span>
+        <span className="ml-auto flex min-w-0 items-center gap-1.5">
+          {changePlan.status && (
+            <Badge
+              variant="outline"
+              className={CHANGE_PLAN_STATUS_STYLE[changePlan.status] ?? ''}
+            >
+              {changePlan.status}
+            </Badge>
+          )}
+          {riskToken && (
+            <Badge
+              variant="outline"
+              className={CHANGE_PLAN_RISK_STYLE[riskToken] ?? ''}
+            >
+              {riskToken}
+            </Badge>
+          )}
+        </span>
+      </div>
+      <div className="space-y-2.5 p-3">
+        {changePlan.description && (
+          <p className="text-xs leading-relaxed text-foreground">
+            {changePlan.description}
+          </p>
+        )}
+        {(changePlan.affectedGpuCount != null ||
+          (changePlan.namespaces?.length ?? 0) > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {changePlan.affectedGpuCount != null &&
+              changePlan.affectedGpuCount > 0 && (
+                <Badge
+                  variant="outline"
+                  className="border-purple-500/40 bg-purple-500/15 text-purple-600 dark:text-purple-400"
+                >
+                  <Cpu className="mr-1 h-3 w-3" />
+                  {t('aiChat.changePlanCard.affectedGpus', {
+                    count: changePlan.affectedGpuCount,
+                    defaultValue: 'Affects {{count}} GPUs',
+                  })}
+                </Badge>
+              )}
+            {changePlan.namespaces?.map((namespace) => (
+              <Badge
+                key={namespace}
+                variant="outline"
+                className="border-zinc-500/30 bg-zinc-500/15 text-zinc-600 dark:text-zinc-400"
+              >
+                {namespace}
+              </Badge>
+            ))}
+          </div>
+        )}
+        <Button
+          size="sm"
+          className="h-7 w-full px-3 text-xs"
+          onClick={openPlan}
+        >
+          {t('aiChat.changePlanCard.viewAndApprove', 'View & Approve Plan')}
+          <ArrowRight className="ml-1 h-3 w-3" />
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 function ToolCallMessage({
   message,
@@ -140,6 +267,7 @@ function ToolCallMessage({
           {message.toolResult}
         </pre>
       )}
+      {message.changePlan && <ChangePlanCard changePlan={message.changePlan} />}
       {inputRequest && (
         <div className="mt-1.5 rounded border border-primary/20 bg-primary/5 p-3">
           <p className="text-sm font-medium text-foreground">

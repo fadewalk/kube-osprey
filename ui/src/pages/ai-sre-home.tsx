@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
 import { useAuth } from '@/contexts/auth-context'
 import {
@@ -17,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { apiClient } from '@/lib/api-client'
+import { fetchAlerts } from '@/lib/api/alertmanager'
 import { usePendingChangePlanCount } from '@/lib/api/changeplans'
 import { fetchGPUFinOps, formatFinOpsMoney } from '@/lib/api/gpu'
 import { useCluster } from '@/hooks/use-cluster'
@@ -42,6 +44,248 @@ const utilizationTone = (ratio: number) =>
       ? 'bg-amber-500'
       : 'bg-emerald-500'
 
+interface HealthReportLite {
+  score: number
+  checks: Array<{
+    id: string
+    category: string
+    severity: string
+    count: number
+    sample?: string
+  }>
+}
+
+const severityRank: Record<string, number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+}
+
+// Locale bundles catch up incrementally; fallbacks keep brand-new checks
+// readable while health.checks.<id> translations are still missing.
+const CHECK_TITLE_FALLBACKS: Record<string, string> = {
+  pod_oom_killed: '{{count}} containers were OOM-killed',
+  service_no_endpoints: '{{count}} services have no ready endpoints',
+  workload_degraded: '{{count}} workloads are below the desired replicas',
+}
+
+const scoreToneClass = (score: number) =>
+  score >= 90
+    ? 'bg-emerald-500'
+    : score >= 70
+      ? 'bg-amber-500'
+      : 'bg-destructive'
+
+function alertDisplayName(alert: {
+  labels?: Record<string, string>
+  annotations?: Record<string, string>
+  fingerprint?: string
+}): string {
+  return (
+    alert.labels?.alertname ||
+    alert.annotations?.summary ||
+    alert.annotations?.message ||
+    alert.fingerprint ||
+    ''
+  )
+}
+
+function ClusterHealthCard() {
+  const { t } = useTranslation()
+  const { currentCluster } = useCluster()
+
+  const healthQuery = useQuery({
+    queryKey: ['health-report', currentCluster],
+    queryFn: ({ signal }) =>
+      apiClient.get<HealthReportLite>('/health-report', { signal }),
+    enabled: !!currentCluster,
+    refetchInterval: 60000,
+  })
+  // AlertManager is optional: 4xx/503 must degrade silently, so the alerts
+  // block simply stays hidden instead of surfacing an error state.
+  const alertsQuery = useQuery({
+    queryKey: ['alertmanager-alerts', currentCluster],
+    queryFn: ({ signal }) => fetchAlerts(signal),
+    enabled: !!currentCluster,
+    refetchInterval: 30000,
+    retry: false,
+  })
+
+  const report = healthQuery.data
+  const loading = healthQuery.isLoading
+  const abnormalChecks = useMemo(
+    () =>
+      (report?.checks ?? []).filter(
+        (check) => check.severity === 'critical' || check.severity === 'warning'
+      ),
+    [report]
+  )
+  const keyChecks = useMemo(
+    () =>
+      [...abnormalChecks]
+        .sort(
+          (a, b) =>
+            (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9) ||
+            b.count - a.count
+        )
+        .slice(0, 3),
+    [abnormalChecks]
+  )
+  const firingAlerts = useMemo(
+    () =>
+      (alertsQuery.data ?? []).filter(
+        (alert) =>
+          alert.status?.state === 'active' &&
+          (alert.status.silencedBy?.length ?? 0) === 0
+      ),
+    [alertsQuery.data]
+  )
+  const topAlerts = firingAlerts.slice(0, 2)
+
+  return (
+    <Card className="flex flex-col">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <IconGauge className="size-4 text-muted-foreground" />
+          {t('aiSreHome.clusterHealth.title', 'Cluster Health & Alerts')}
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'aiSreHome.clusterHealth.description',
+            'Health score, key risks and firing alerts'
+          )}
+        </p>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <div
+            className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-xl text-xl font-bold text-white ${
+              report
+                ? scoreToneClass(report.score)
+                : 'bg-muted text-muted-foreground'
+            }`}
+          >
+            {loading || healthQuery.isError ? '—' : report?.score}
+          </div>
+          <div className="grid flex-1 grid-cols-2 gap-3">
+            <div>
+              <p className="text-xs text-muted-foreground">
+                {t('aiSreHome.clusterHealth.abnormalChecks', 'Abnormal checks')}
+              </p>
+              <p
+                className={`mt-1 text-xl font-semibold tabular-nums ${
+                  abnormalChecks.length > 0
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : ''
+                }`}
+              >
+                {loading ? '—' : abnormalChecks.length}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">
+                {t('aiSreHome.clusterHealth.firingAlerts', 'Firing alerts')}
+              </p>
+              <p
+                className={`mt-1 text-xl font-semibold tabular-nums ${
+                  firingAlerts.length > 0 ? 'text-destructive' : ''
+                }`}
+              >
+                {alertsQuery.isLoading ? '—' : firingAlerts.length}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {healthQuery.isError ? (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'aiSreHome.clusterHealth.unavailable',
+              'Health report is unavailable right now.'
+            )}
+          </p>
+        ) : loading ? (
+          <p className="text-xs text-muted-foreground">
+            {t('common.messages.loading')}
+          </p>
+        ) : keyChecks.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'aiSreHome.clusterHealth.allHealthy',
+              'No abnormal checks detected.'
+            )}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {keyChecks.map((check) => (
+              <div key={check.id} className="flex items-start gap-2">
+                <span
+                  className={`mt-1.5 size-1.5 shrink-0 rounded-full ${
+                    check.severity === 'critical'
+                      ? 'bg-destructive'
+                      : 'bg-amber-500'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs">
+                    {t(`health.checks.${check.id}`, {
+                      count: check.count,
+                      defaultValue: CHECK_TITLE_FALLBACKS[check.id] ?? check.id,
+                    })}
+                  </p>
+                  {check.sample ? (
+                    <p className="truncate font-mono text-[10px] text-muted-foreground">
+                      {check.sample}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {alertsQuery.isSuccess ? (
+          <div className="rounded-md border px-3 py-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t('aiSreHome.clusterHealth.topAlerts', 'Top firing alerts')}
+            </p>
+            {topAlerts.length === 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('aiSreHome.clusterHealth.noFiring', 'No firing alerts.')}
+              </p>
+            ) : (
+              <div className="mt-1 flex flex-col gap-1">
+                {topAlerts.map((alert, index) => (
+                  <p
+                    key={alert.fingerprint ?? index}
+                    className="truncate font-mono text-[11px]"
+                    title={alertDisplayName(alert)}
+                  >
+                    {alertDisplayName(alert)}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        <div className="mt-auto flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link to="/diagnostics">
+              {t('aiSreHome.clusterHealth.openDiagnostics', 'Open Diagnostics')}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="ghost">
+            <Link to="/alerts">
+              {t('aiSreHome.clusterHealth.openAlerts', 'Alert Center')}
+            </Link>
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function GpuHealthCard() {
   const { t } = useTranslation()
   const { capabilities } = useAuth()
@@ -55,7 +299,8 @@ function GpuHealthCard() {
     refetchInterval: 30000,
   })
   // FinOps summary with the backend defaults (1h window, 15% SM threshold);
-  // static allocation degrades gracefully when DCGM is absent.
+  // static allocation degrades gracefully when DCGM is absent. Skipped on
+  // GPU-less clusters so no useless request or all-zero banner shows up.
   const finopsQuery = useQuery({
     queryKey: ['gpu', 'finops-summary', currentCluster],
     queryFn: ({ signal }) =>
@@ -67,7 +312,7 @@ function GpuHealthCard() {
         undefined,
         signal
       ),
-    enabled: !!currentCluster,
+    enabled: !!currentCluster && (overviewQuery.data?.capacity ?? 0) > 0,
     refetchInterval: 60000,
     retry: false,
   })
@@ -89,6 +334,43 @@ function GpuHealthCard() {
   const showCost =
     (capabilities?.finopsCostDisplayEnabled ?? true) &&
     (finops?.costEnabled ?? true)
+
+  // Non-GPU clusters get a compact friendly empty state instead of all-zero
+  // progress bars and FinOps waste hints.
+  if (!loading && (overview?.capacity ?? 0) === 0) {
+    return (
+      <Card className="flex flex-col">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <IconCpu className="size-4 text-muted-foreground" />
+            {t('aiSreHome.gpu.title')}
+          </CardTitle>
+          <p className="text-xs text-muted-foreground">
+            {t('aiSreHome.gpu.description')}
+          </p>
+        </CardHeader>
+        <CardContent className="flex flex-1 flex-col gap-3">
+          <div className="flex items-center gap-3 rounded-md border border-dashed px-3 py-3">
+            <IconCpu className="size-5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {t('aiSreHome.gpu.noGpu.title', 'No GPU nodes detected')}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {t(
+                  'aiSreHome.gpu.noGpu.description',
+                  'GPU monitoring and FinOps will show up here once GPU nodes join the cluster.'
+                )}
+              </p>
+            </div>
+          </div>
+          <Button asChild size="sm" variant="outline" className="mt-auto w-fit">
+            <Link to="/gpu">{t('aiSreHome.gpu.openMonitor')}</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card className="flex flex-col">
@@ -414,6 +696,7 @@ export function AiSreHome() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
+        <ClusterHealthCard />
         <GpuHealthCard />
         <AssistantCard />
       </div>

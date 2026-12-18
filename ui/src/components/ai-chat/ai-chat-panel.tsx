@@ -33,7 +33,8 @@ export function AIChatPanel({
   onClose: () => void
 }) {
   const { t, i18n } = useTranslation()
-  const { closeChat, pageContext } = useAIChatContext()
+  const { closeChat, pageContext, queuedPrompt, consumeQueuedPrompt } =
+    useAIChatContext()
   const {
     messages,
     isLoading,
@@ -52,7 +53,7 @@ export function AIChatPanel({
   } = useAIChat()
   const [input, setInput] = useState('')
   const [showHistory, setShowHistory] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement | null>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -61,6 +62,36 @@ export function AIChatPanel({
     if (!history.find((session) => session.id === sessionId)) return
     loadSession(sessionId)
   }, [currentSessionId, history, loadSession, sessionId, standalone])
+
+  // This panel only mounts while the chat surface is open, so a queued
+  // prompt observed here is ready to act on. While a response is streaming,
+  // fall back to just pre-filling the composer and keep the chat open.
+  useEffect(() => {
+    if (!queuedPrompt) return
+    consumeQueuedPrompt()
+    if (isLoading) {
+      setInput((prev) => (prev.trim() ? prev : queuedPrompt.text))
+      return
+    }
+    if (queuedPrompt.autoSend) {
+      sendMessage(
+        queuedPrompt.text,
+        pageContext,
+        i18n.resolvedLanguage || i18n.language
+      )
+      return
+    }
+    setInput(queuedPrompt.text)
+    window.setTimeout(() => inputRef.current?.focus(), 50)
+  }, [
+    consumeQueuedPrompt,
+    i18n.language,
+    i18n.resolvedLanguage,
+    isLoading,
+    pageContext,
+    queuedPrompt,
+    sendMessage,
+  ])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })

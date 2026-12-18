@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react'
+import { useAIChatContext } from '@/contexts/ai-chat-context'
 import {
   IconBellOff,
+  IconFileText,
   IconPlus,
   IconRefresh,
+  IconSparkles,
   IconTrash,
   IconX,
 } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
@@ -67,6 +71,44 @@ function alertSummary(alert: AlertManagerAlert): string {
   )
 }
 
+function buildAlertPrompt(alert: AlertManagerAlert): string {
+  const labels = alert.labels ?? {}
+  const lines = [
+    `Investigate AlertManager alert: ${labels.alertname || alertSummary(alert)}`,
+    `Severity: ${labels.severity || 'info'}`,
+  ]
+  const summary = alert.annotations?.summary || alert.annotations?.message
+  if (summary) lines.push(`Summary: ${summary}`)
+  if (alert.annotations?.description) {
+    lines.push(`Description: ${alert.annotations.description}`)
+  }
+  const context = [
+    'namespace',
+    'pod',
+    'node',
+    'deployment',
+    'service',
+    'job',
+    'instance',
+  ]
+    .filter((key) => labels[key])
+    .map((key) => `${key}=${labels[key]}`)
+  if (context.length > 0) lines.push(`Labels: ${context.join(', ')}`)
+  lines.push(
+    'Please correlate events and logs to find the root cause and propose remediation steps.'
+  )
+  return lines.join('\n')
+}
+
+function alertLogsHref(alert: AlertManagerAlert): string | null {
+  const labels = alert.labels ?? {}
+  if (!labels.namespace && !labels.pod) return null
+  const params = new URLSearchParams()
+  if (labels.namespace) params.set('namespace', labels.namespace)
+  if (labels.pod) params.set('pod', labels.pod)
+  return `/logs?${params.toString()}`
+}
+
 function isSilenced(alert: AlertManagerAlert): boolean {
   return (alert.status?.silencedBy?.length ?? 0) > 0
 }
@@ -95,6 +137,7 @@ function toApiMatcher(row: MatcherRow): AlertManagerMatcher {
 export function AlertCenterPage() {
   const { t } = useTranslation()
   const { currentCluster } = useCluster()
+  const { openChatWithPrompt } = useAIChatContext()
   usePageTitle(t('nav.alertCenter'))
   const queryClient = useQueryClient()
 
@@ -294,7 +337,7 @@ export function AlertCenterPage() {
                   <TableHead className="w-56">
                     {t('alertCenter.table.age')}
                   </TableHead>
-                  <TableHead className="w-24 text-right">
+                  <TableHead className="w-48 text-right">
                     {t('alertCenter.table.actions')}
                   </TableHead>
                 </TableRow>
@@ -303,6 +346,7 @@ export function AlertCenterPage() {
                 {filteredAlerts.map((alert) => {
                   const severity = alert.labels?.severity ?? 'info'
                   const silenced = isSilenced(alert)
+                  const logsHref = alertLogsHref(alert)
                   return (
                     <TableRow
                       key={alert.fingerprint || JSON.stringify(alert.labels)}
@@ -340,14 +384,42 @@ export function AlertCenterPage() {
                         {formatDate(alert.startsAt, true)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSilenceTarget(alert)}
-                        >
-                          <IconBellOff className="h-4 w-4" />
-                          {t('alertCenter.silence')}
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            title={t('alertCenter.askAI', 'Ask AI')}
+                            onClick={() =>
+                              openChatWithPrompt(buildAlertPrompt(alert), {
+                                autoSend: true,
+                              })
+                            }
+                          >
+                            <IconSparkles className="h-4 w-4" />
+                          </Button>
+                          {logsHref ? (
+                            <Button
+                              asChild
+                              variant="ghost"
+                              size="icon"
+                              className="size-8"
+                              title={t('alertCenter.viewLogs', 'View Logs')}
+                            >
+                              <Link to={logsHref}>
+                                <IconFileText className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                          ) : null}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSilenceTarget(alert)}
+                          >
+                            <IconBellOff className="h-4 w-4" />
+                            {t('alertCenter.silence')}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -431,6 +503,8 @@ function AlertDetailDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const { openChatWithPrompt } = useAIChatContext()
+  const logsHref = alert ? alertLogsHref(alert) : null
   return (
     <Dialog open={!!alert} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[640px]">
@@ -473,6 +547,26 @@ function AlertDetailDialog({
               entries={alert.annotations}
             />
           </div>
+        ) : null}
+        {alert ? (
+          <DialogFooter>
+            {logsHref ? (
+              <Button asChild variant="outline">
+                <Link to={logsHref}>
+                  <IconFileText className="h-4 w-4" />
+                  {t('alertCenter.viewLogs', 'View Logs')}
+                </Link>
+              </Button>
+            ) : null}
+            <Button
+              onClick={() =>
+                openChatWithPrompt(buildAlertPrompt(alert), { autoSend: true })
+              }
+            >
+              <IconSparkles className="h-4 w-4" />
+              {t('alertCenter.askAI', 'Ask AI')}
+            </Button>
+          </DialogFooter>
         ) : null}
       </DialogContent>
     </Dialog>

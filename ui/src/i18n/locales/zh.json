@@ -123,6 +123,7 @@
       "kernelVersion": "内核版本",
       "key": "键",
       "keys": "键",
+      "kind": "类别",
       "kubeProxyVersion": "Kube-Proxy 版本",
       "kubeletVersion": "Kubelet 版本",
       "labels": "标签",
@@ -1736,7 +1737,12 @@
       }
     },
     "chatHistory": "对话历史",
-    "openInNewTab": "在新标签页打开"
+    "openInNewTab": "在新标签页打开",
+    "changePlanCard": {
+      "title": "变更计划",
+      "affectedGpus": "影响 {{count}} 张 GPU",
+      "viewAndApprove": "查看并审批计划"
+    }
   },
   "templateManagement": {
     "title": "模板管理",
@@ -2133,6 +2139,24 @@
       "config": "配置 / 环境引用",
       "storage": "存储卷声明",
       "all": "全部关系"
+    },
+    "ready": "就绪",
+    "restarts": "重启次数",
+    "allNamespaces": "全部命名空间",
+    "allHealthy": "当前视图内没有异常对象。",
+    "truncated": "结果已在 {{limit}} 个对象处截断 — 选择单个命名空间即可查看完整关系图。",
+    "unhealthyOnly": "仅显示异常",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "zoomReset": "重置",
+    "sheet": {
+      "noRelations": "无",
+      "placeholder": "未同步引用",
+      "openResource": "打开资源",
+      "viewLogs": "查看 Pod 日志",
+      "aiDiagnose": "AI 诊断",
+      "upstream": "上游（依赖）",
+      "downstream": "下游（被依赖）"
     }
   },
   "imageTitle": "更新镜像 — {{name}}",
@@ -2155,6 +2179,8 @@
     "title": "告警列表",
     "noAlerts": "没有符合筛选条件的告警",
     "silence": "静默",
+    "askAI": "问 AI",
+    "viewLogs": "查看日志",
     "stats": {
       "firing": "触发中",
       "critical": "严重",
@@ -2214,6 +2240,8 @@
     "selectorLabel": "标签选择器",
     "selectorHint": "例如 app=nginx；留空则聚合命名空间下全部 Pod",
     "podCount": "{{count}} 个 Pod 流式传输中",
+    "askAI": "问 AI",
+    "podNotFound": "该命名空间下找不到 Pod \"{{pod}}\"，已回退为默认选择。",
     "selectNamespace": "选择一个命名空间开始查看日志",
     "linkTitle": "查看该工作负载匹配 Pod 的聚合日志"
   },
@@ -2257,7 +2285,9 @@
     "topPods": {
       "title": "Pod 用量排行",
       "memory": "内存"
-    }
+    },
+    "askAI": "问 AI",
+    "viewLogs": "查看日志"
   },
   "gpu": {
     "title": "算力资源",
@@ -2757,6 +2787,44 @@
       }
     }
   },
+  "auditManagement": {
+    "tabs": {
+      "auditLog": "操作日志",
+      "auditPolicy": "审计策略",
+      "mcpAudit": "MCP 工具调用"
+    }
+  },
+  "mcpAuditLog": {
+    "title": "MCP 工具调用审计",
+    "description": "审查经 AI 运维网关发起的每一次 MCP 工具调用",
+    "filters": {
+      "username": "按用户过滤",
+      "toolName": "工具名称",
+      "allClusters": "全部集群",
+      "allStatuses": "全部状态"
+    },
+    "fields": {
+      "time": "时间",
+      "user": "用户",
+      "tool": "工具",
+      "cluster": "集群",
+      "args": "参数",
+      "duration": "耗时",
+      "status": "状态",
+      "error": "错误"
+    },
+    "values": {
+      "success": "成功",
+      "failed": "失败"
+    },
+    "empty": "暂无 MCP 工具调用记录",
+    "dialog": {
+      "argsTitle": "工具参数",
+      "errorTitle": "错误详情",
+      "noArgs": "未记录参数",
+      "noError": "未记录错误信息"
+    }
+  },
   "userGroups": {
     "title": "用户组",
     "description": "将角色绑定到用户组，组成员自动继承权限；成员绑定可设置失效日期。",
@@ -2914,6 +2982,18 @@
   "aiSreHome": {
     "title": "AI SRE 运维总览",
     "description": "日常运维的第一入口：GPU 算力健康、AI 辅助排障与变更审批待办。Kubernetes 底座总览一键可达。",
+    "clusterHealth": {
+      "title": "集群健康与告警",
+      "description": "健康评分、关键风险与触发中的告警",
+      "abnormalChecks": "异常检查项",
+      "firingAlerts": "触发中告警",
+      "unavailable": "暂时无法获取健康报告。",
+      "allHealthy": "未发现异常检查项。",
+      "topAlerts": "触发中告警 Top",
+      "noFiring": "当前没有触发中的告警。",
+      "openDiagnostics": "打开健康诊断",
+      "openAlerts": "告警中心"
+    },
     "gpu": {
       "title": "GPU 算力健康",
       "description": "当前集群的加速卡总量、分配与排队任务的实时状态。",
@@ -2927,6 +3007,10 @@
         "clean": "未发现浪费的 GPU 算力。",
         "dcgmOff": "各 Namespace 已申请 {{count}} 张卡",
         "noDcgm": "未接入 DCGM"
+      },
+      "noGpu": {
+        "title": "未检测到 GPU 节点",
+        "description": "待 GPU 节点加入集群后，这里会展示算力监控与 FinOps 信息。"
       }
     },
     "assistant": {

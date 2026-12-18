@@ -125,6 +125,7 @@
       "kernelVersion": "Kernel Version",
       "key": "Key",
       "keys": "Keys",
+      "kind": "Kind",
       "kubeProxyVersion": "Kube Proxy Version",
       "kubeletVersion": "Kubelet Version",
       "labels": "Labels",
@@ -1730,7 +1731,12 @@
       }
     },
     "chatHistory": "Chat history",
-    "openInNewTab": "Open in new tab"
+    "openInNewTab": "Open in new tab",
+    "changePlanCard": {
+      "title": "Change Plan",
+      "affectedGpus": "Affects {{count}} GPUs",
+      "viewAndApprove": "View & Approve Plan"
+    }
   },
   "apikeyManagement": {
     "actions": {
@@ -2075,6 +2081,24 @@
       "config": "Config / env reference",
       "storage": "Volume claim",
       "all": "All relations"
+    },
+    "ready": "Ready",
+    "restarts": "Restarts",
+    "allNamespaces": "All namespaces",
+    "allHealthy": "No unhealthy objects in this view.",
+    "truncated": "Result truncated at {{limit}} objects — pick a single namespace to see the complete graph.",
+    "unhealthyOnly": "Unhealthy only",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Reset",
+    "sheet": {
+      "noRelations": "None",
+      "placeholder": "unsynced reference",
+      "openResource": "Open resource",
+      "viewLogs": "View pod logs",
+      "aiDiagnose": "AI diagnose",
+      "upstream": "Upstream (dependencies)",
+      "downstream": "Downstream (dependents)"
     }
   },
   "imageTitle": "Update images — {{name}}",
@@ -2097,6 +2121,8 @@
     "title": "Alerts",
     "noAlerts": "No alerts match the current filters",
     "silence": "Silence",
+    "askAI": "Ask AI",
+    "viewLogs": "View Logs",
     "stats": {
       "firing": "Firing",
       "critical": "Critical",
@@ -2156,6 +2182,8 @@
     "selectorLabel": "Label selector",
     "selectorHint": "e.g. app=nginx — leave empty to stream every pod",
     "podCount": "{{count}} pods streaming",
+    "askAI": "Ask AI",
+    "podNotFound": "Pod \"{{pod}}\" was not found in this namespace; showing the default selection instead.",
     "selectNamespace": "Select a namespace to start streaming logs",
     "linkTitle": "View aggregate logs for pods matching this workload"
   },
@@ -2199,7 +2227,9 @@
     "topPods": {
       "title": "Top pods by usage",
       "memory": "Memory"
-    }
+    },
+    "askAI": "Ask AI",
+    "viewLogs": "View Logs"
   },
   "gpu": {
     "title": "Accelerators",
@@ -2699,6 +2729,44 @@
       }
     }
   },
+  "auditManagement": {
+    "tabs": {
+      "auditLog": "Operations",
+      "auditPolicy": "Audit Policy",
+      "mcpAudit": "MCP Tool Calls"
+    }
+  },
+  "mcpAuditLog": {
+    "title": "MCP Tool Call Audit",
+    "description": "Review every MCP tool call made through the AI ops gateway",
+    "filters": {
+      "username": "Filter by user",
+      "toolName": "Tool name",
+      "allClusters": "All clusters",
+      "allStatuses": "All statuses"
+    },
+    "fields": {
+      "time": "Time",
+      "user": "User",
+      "tool": "Tool",
+      "cluster": "Cluster",
+      "args": "Arguments",
+      "duration": "Duration",
+      "status": "Status",
+      "error": "Error"
+    },
+    "values": {
+      "success": "Success",
+      "failed": "Failed"
+    },
+    "empty": "No MCP tool calls recorded",
+    "dialog": {
+      "argsTitle": "Tool Arguments",
+      "errorTitle": "Error Details",
+      "noArgs": "No arguments recorded",
+      "noError": "No error message"
+    }
+  },
   "userGroups": {
     "title": "User Groups",
     "description": "Grant roles to groups so members inherit permissions; memberships can carry an expiry date.",
@@ -2914,6 +2982,18 @@
   "aiSreHome": {
     "title": "AI SRE Operations",
     "description": "The daily ops entrypoint: GPU compute health, AI-assisted troubleshooting, and pending change approvals. The Kubernetes base overview stays one click away.",
+    "clusterHealth": {
+      "title": "Cluster Health & Alerts",
+      "description": "Health score, key risks and firing alerts",
+      "abnormalChecks": "Abnormal checks",
+      "firingAlerts": "Firing alerts",
+      "unavailable": "Health report is unavailable right now.",
+      "allHealthy": "No abnormal checks detected.",
+      "topAlerts": "Top firing alerts",
+      "noFiring": "No firing alerts.",
+      "openDiagnostics": "Open Diagnostics",
+      "openAlerts": "Alert Center"
+    },
     "gpu": {
       "title": "GPU Compute Health",
       "description": "Live accelerator capacity, allocation and pending jobs for the current cluster.",
@@ -2927,6 +3007,10 @@
         "clean": "No wasted GPU compute detected.",
         "dcgmOff": "{{count}} cards allocated across namespaces",
         "noDcgm": "DCGM not connected"
+      },
+      "noGpu": {
+        "title": "No GPU nodes detected",
+        "description": "GPU monitoring and FinOps will show up here once GPU nodes join the cluster."
       }
     },
     "assistant": {

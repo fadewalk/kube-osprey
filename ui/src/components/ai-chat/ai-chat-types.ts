@@ -34,6 +34,27 @@ export interface ChatPendingAction {
   args: Record<string, unknown>
 }
 
+// Mirrors pkg/ai ToolChangePlanMeta: the structured card riding the
+// tool_result SSE payload when a mutation tool created a change plan.
+// It is display-only and never re-enters the model's message history.
+export interface ToolChangePlanMeta {
+  id: number
+  description: string
+  status: string
+  dangerLevel: string
+  riskLevel?: string
+  affectedGpuCount?: number
+  namespaces?: string[]
+  url: string
+}
+
+// Prompt queued by openChatWithPrompt, consumed by the mounted chat panel.
+export interface QueuedAIChatPrompt {
+  id: string
+  text: string
+  autoSend: boolean
+}
+
 export interface ChatMessage {
   id: string
   role: ChatRole
@@ -43,6 +64,7 @@ export interface ChatMessage {
   toolName?: string
   toolArgs?: Record<string, unknown>
   toolResult?: string
+  changePlan?: ToolChangePlanMeta
   inputRequest?: ChatInputRequest
   pendingAction?: ChatPendingAction
   actionStatus?: 'pending' | 'confirmed' | 'denied' | 'error'

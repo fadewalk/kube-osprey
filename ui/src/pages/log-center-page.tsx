@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { IconFilter } from '@tabler/icons-react'
+import { useAIChatContext } from '@/contexts/ai-chat-context'
+import { IconFilter, IconSparkles } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 
 import { useResources, useResourcesWatch } from '@/lib/api'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,6 +21,7 @@ import { LogViewer } from '@/components/log-viewer'
 
 export function LogCenterPage() {
   const { t } = useTranslation()
+  const { openChatWithPrompt } = useAIChatContext()
   usePageTitle(t('nav.logCenter'))
 
   const { data: namespaces } = useResources('namespaces', '_all')
@@ -32,6 +35,10 @@ export function LogCenterPage() {
   )
   const [labelSelector, setLabelSelector] = useState(
     () => searchParams.get('selector') ?? ''
+  )
+  // Deep links from diagnostics/alerts carry a target pod to preselect.
+  const [targetPod, setTargetPod] = useState(
+    () => searchParams.get('pod') ?? ''
   )
 
   // Keep the URL shareable when the user commits a namespace/selector.
@@ -48,9 +55,25 @@ export function LogCenterPage() {
   })
   const podItems = pods ?? []
 
+  const podMissing =
+    !!targetPod &&
+    podItems.length > 0 &&
+    !podItems.some((pod) => pod?.metadata?.name === targetPod)
+
   const commitSelector = () => {
     const trimmed = selectorInput.trim()
     setLabelSelector(trimmed)
+  }
+
+  const askAIAboutLogs = () => {
+    const lines = ['Analyze the Kubernetes logs I am currently viewing.']
+    if (namespace) lines.push(`Namespace: ${namespace}`)
+    if (labelSelector) lines.push(`Label selector: ${labelSelector}`)
+    if (targetPod) lines.push(`Pod: ${targetPod}`)
+    lines.push(
+      'Look for errors, warnings, crash loops or OOM signals and summarize the likely root cause with remediation advice.'
+    )
+    openChatWithPrompt(lines.join('\n'), { autoSend: true })
   }
 
   return (
@@ -74,6 +97,7 @@ export function LogCenterPage() {
                 setNamespace(value)
                 setSelectorInput('')
                 setLabelSelector('')
+                setTargetPod('')
               }}
             >
               <SelectTrigger id="log-center-namespace" className="w-56">
@@ -120,6 +144,25 @@ export function LogCenterPage() {
               {t('logCenter.podCount', { count: podItems.length })}
             </span>
           ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            className="mb-1"
+            disabled={!namespace}
+            onClick={askAIAboutLogs}
+          >
+            <IconSparkles className="h-4 w-4" />
+            {t('logCenter.askAI', 'Ask AI')}
+          </Button>
+          {podMissing ? (
+            <p className="w-full text-xs text-amber-600 dark:text-amber-400">
+              {t(
+                'logCenter.podNotFound',
+                'Pod "{{pod}}" was not found in this namespace; showing the default selection instead.',
+                { pod: targetPod }
+              )}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -129,7 +172,7 @@ export function LogCenterPage() {
             namespace={namespace}
             pods={podItems}
             labelSelector={labelSelector || undefined}
-            defaultPodName="_all"
+            defaultPodName={targetPod || '_all'}
           />
         </div>
       ) : (

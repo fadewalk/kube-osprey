@@ -136,23 +136,42 @@ async function createConfigMapPlan(
 }
 
 test.describe('AI SRE home and Kubernetes base', () => {
-  test('renders the AI SRE home with degraded GPU health and working entries', async ({
+  test('renders the AI SRE home with real cluster health and the no-GPU friendly state', async ({
     page,
+    request,
   }) => {
     const problems = trackPageProblems(page)
+
+    // The home health card shows the cluster's real score; pin the API shape
+    // first so the UI assertion below cannot pass on a blank card.
+    const report = await expectJSON<{ score: number }>(
+      await request.get('/api/v1/health-report'),
+      200
+    )
+    expect(report.score).toBeGreaterThanOrEqual(0)
+    expect(report.score).toBeLessThanOrEqual(100)
 
     await page.goto('/')
     await expect(
       page.getByRole('heading', { name: 'AI SRE Operations' })
     ).toBeVisible()
 
-    // Without DCGM the GPU health card degrades to a muted summary with an
-    // explicit badge instead of erroring or blanking the page. The page
-    // description also mentions "GPU compute health", so pin the card title.
+    // kind nodes expose no nvidia.com/gpu resource, so the GPU health card
+    // renders its friendly empty state instead of the legacy "DCGM not
+    // connected" degradation strip. The page description also mentions
+    // "GPU compute health", so pin the card title.
     await expect(
       page.getByText('GPU Compute Health', { exact: true })
     ).toBeVisible()
-    await expect(page.getByText('DCGM not connected')).toBeVisible()
+    await expect(page.getByText('No GPU nodes detected')).toBeVisible()
+    await expect(page.getByText('DCGM not connected')).toHaveCount(0)
+
+    // The generic K8s health card complements the GPU card on non-GPU
+    // clusters: the score badge resolves to a number, never "—" or blank.
+    await expect(
+      page.getByText('Cluster Health & Alerts', { exact: true })
+    ).toBeVisible()
+    await expect(page.locator('div.rounded-xl.text-xl')).toHaveText(/^\d{1,3}$/)
 
     await page.getByRole('link', { name: 'Open GPU Monitor' }).click()
     await page.waitForURL('**/gpu')

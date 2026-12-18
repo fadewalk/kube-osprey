@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseKubeconfig } from './cluster-import-dialog'
+import { parseKubeconfig } from '@/lib/kubeconfig-parser'
 
 const validKubeconfig = `
 apiVersion: v1
