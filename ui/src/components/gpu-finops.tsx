@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from '@/contexts/auth-context'
 import {
   IconAlertTriangle,
   IconCircleCheck,
@@ -186,7 +187,79 @@ function CostKpis({ report }: { report: FinOpsReport }) {
   )
 }
 
-function NamespaceTable({ report }: { report: FinOpsReport }) {
+/** Pure compute KPIs shown instead of the money tiles when cost display is
+ * off: requested cards, idle/zombie cards and multi-GPU skewed pods. */
+function ComputeKpis({ report }: { report: FinOpsReport }) {
+  const { t } = useTranslation()
+  const { summary, dcgmAvailable } = report
+  const idleZombie = summary.idleCandidateGpus + summary.zombieAllocGpus
+  const tiles = [
+    {
+      key: 'requested',
+      label: t('gpu.finops.compute.requested'),
+      value: String(summary.totalRequested),
+      hint: t('gpu.finops.compute.requestedHint', {
+        total: summary.totalAllocatable,
+      }),
+      tone: '',
+      warn: false,
+    },
+    {
+      key: 'idleZombie',
+      label: t('gpu.finops.compute.idleZombie'),
+      value: dcgmAvailable ? String(idleZombie) : '—',
+      hint: t('gpu.finops.compute.idleZombieHint', {
+        pct: formatPercent(report.utilThresholdPct),
+      }),
+      tone:
+        dcgmAvailable && idleZombie > 0
+          ? 'border-amber-500/40 bg-amber-500/5'
+          : '',
+      warn: dcgmAvailable && idleZombie > 0,
+    },
+    {
+      key: 'skewPods',
+      label: t('gpu.finops.compute.skewPods'),
+      value: dcgmAvailable ? String(summary.skewPods) : '—',
+      hint: t('gpu.finops.compute.skewPodsHint'),
+      tone:
+        dcgmAvailable && summary.skewPods > 0
+          ? 'border-amber-500/40 bg-amber-500/5'
+          : '',
+      warn: dcgmAvailable && summary.skewPods > 0,
+    },
+  ]
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      {tiles.map((tile) => (
+        <div
+          key={tile.key}
+          className={`rounded-md border px-3 py-2.5 ${tile.tone || 'bg-muted/20'}`}
+        >
+          <p className="text-[11px] text-muted-foreground">{tile.label}</p>
+          <p
+            className={`mt-0.5 text-lg font-semibold tabular-nums ${
+              tile.warn ? 'text-amber-600' : ''
+            }`}
+          >
+            {tile.value}
+          </p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">
+            {tile.hint}
+          </p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function NamespaceTable({
+  report,
+  showCost,
+}: {
+  report: FinOpsReport
+  showCost: boolean
+}) {
   const { t } = useTranslation()
   const namespaces = report.namespaces ?? []
   if (namespaces.length === 0) {
@@ -209,12 +282,16 @@ function NamespaceTable({ report }: { report: FinOpsReport }) {
               {t('gpu.finops.namespaces.pods')}
             </TableHead>
             <TableHead>{t('gpu.finops.namespaces.share')}</TableHead>
-            <TableHead className="text-right">
-              {t('gpu.finops.namespaces.hourlyCost')}
-            </TableHead>
-            <TableHead className="text-right">
-              {t('gpu.finops.namespaces.monthlyCost')}
-            </TableHead>
+            {showCost ? (
+              <>
+                <TableHead className="text-right">
+                  {t('gpu.finops.namespaces.hourlyCost')}
+                </TableHead>
+                <TableHead className="text-right">
+                  {t('gpu.finops.namespaces.monthlyCost')}
+                </TableHead>
+              </>
+            ) : null}
             <TableHead>{t('gpu.finops.namespaces.nodes')}</TableHead>
             <TableHead>{t('gpu.finops.namespaces.models')}</TableHead>
           </TableRow>
@@ -244,18 +321,22 @@ function NamespaceTable({ report }: { report: FinOpsReport }) {
                   </span>
                 </div>
               </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatFinOpsMoney(
-                  entry.estimatedHourlyCost,
-                  report.summary.currency
-                )}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatFinOpsMoney(
-                  entry.estimatedMonthlyCost,
-                  report.summary.currency
-                )}
-              </TableCell>
+              {showCost ? (
+                <>
+                  <TableCell className="text-right tabular-nums">
+                    {formatFinOpsMoney(
+                      entry.estimatedHourlyCost,
+                      report.summary.currency
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatFinOpsMoney(
+                      entry.estimatedMonthlyCost,
+                      report.summary.currency
+                    )}
+                  </TableCell>
+                </>
+              ) : null}
               <TableCell className="max-w-40 truncate font-mono text-[11px] text-muted-foreground">
                 {(entry.nodes ?? []).join(', ') || '—'}
               </TableCell>
@@ -270,7 +351,13 @@ function NamespaceTable({ report }: { report: FinOpsReport }) {
   )
 }
 
-function TeamTable({ report }: { report: FinOpsReport }) {
+function TeamTable({
+  report,
+  showCost,
+}: {
+  report: FinOpsReport
+  showCost: boolean
+}) {
   const { t } = useTranslation()
   const teams: TeamGPUAllocation[] = report.teams ?? []
   if (teams.length === 0) {
@@ -296,12 +383,16 @@ function TeamTable({ report }: { report: FinOpsReport }) {
             <TableHead className="text-right">
               {t('gpu.finops.teams.waste')}
             </TableHead>
-            <TableHead className="text-right">
-              {t('gpu.finops.namespaces.hourlyCost')}
-            </TableHead>
-            <TableHead className="text-right">
-              {t('gpu.finops.namespaces.monthlyCost')}
-            </TableHead>
+            {showCost ? (
+              <>
+                <TableHead className="text-right">
+                  {t('gpu.finops.namespaces.hourlyCost')}
+                </TableHead>
+                <TableHead className="text-right">
+                  {t('gpu.finops.namespaces.monthlyCost')}
+                </TableHead>
+              </>
+            ) : null}
             <TableHead>{t('gpu.finops.teams.namespaces')}</TableHead>
           </TableRow>
         </TableHeader>
@@ -345,18 +436,22 @@ function TeamTable({ report }: { report: FinOpsReport }) {
               >
                 {entry.wasteGpus}
               </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatFinOpsMoney(
-                  entry.estimatedHourlyCost,
-                  report.summary.currency
-                )}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatFinOpsMoney(
-                  entry.estimatedMonthlyCost,
-                  report.summary.currency
-                )}
-              </TableCell>
+              {showCost ? (
+                <>
+                  <TableCell className="text-right tabular-nums">
+                    {formatFinOpsMoney(
+                      entry.estimatedHourlyCost,
+                      report.summary.currency
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatFinOpsMoney(
+                      entry.estimatedMonthlyCost,
+                      report.summary.currency
+                    )}
+                  </TableCell>
+                </>
+              ) : null}
               <TableCell className="max-w-48 truncate font-mono text-[11px] text-muted-foreground">
                 {(entry.namespaces ?? []).join(', ') || '—'}
               </TableCell>
@@ -371,10 +466,12 @@ function TeamTable({ report }: { report: FinOpsReport }) {
 function WasteRow({
   candidate,
   currency,
+  showCost,
   onRelease,
 }: {
   candidate: GPUWasteCandidate
   currency: string
+  showCost: boolean
   onRelease?: (candidate: GPUWasteCandidate) => void
 }) {
   const { t } = useTranslation()
@@ -402,7 +499,7 @@ function WasteRow({
             {card.pod}
           </span>
         ) : null}
-        {candidate.estimatedMonthlyWaste > 0 ? (
+        {showCost && candidate.estimatedMonthlyWaste > 0 ? (
           <span className="font-medium text-amber-600 tabular-nums">
             {t('gpu.finops.waste.monthlyWaste', {
               amount: formatFinOpsMoney(
@@ -441,9 +538,11 @@ function WasteRow({
 
 function WasteSection({
   report,
+  showCost,
   onRelease,
 }: {
   report: FinOpsReport
+  showCost: boolean
   onRelease?: (candidate: GPUWasteCandidate) => void
 }) {
   const { t } = useTranslation()
@@ -485,6 +584,7 @@ function WasteSection({
                     key={`${candidate.card.uuid || candidate.card.node}/${candidate.card.gpu}`}
                     candidate={candidate}
                     currency={currency}
+                    showCost={showCost}
                     onRelease={onRelease}
                   />
                 ))}
@@ -500,6 +600,7 @@ function WasteSection({
                     key={`${candidate.card.uuid || candidate.card.node}/${candidate.card.gpu}`}
                     candidate={candidate}
                     currency={currency}
+                    showCost={showCost}
                     onRelease={onRelease}
                   />
                 ))}
@@ -512,7 +613,13 @@ function WasteSection({
   )
 }
 
-function SkewSection({ report }: { report: FinOpsReport }) {
+function SkewSection({
+  report,
+  showCost,
+}: {
+  report: FinOpsReport
+  showCost: boolean
+}) {
   const { t } = useTranslation()
   const skewPods = report.skewPods ?? []
   return (
@@ -560,7 +667,7 @@ function SkewSection({ report }: { report: FinOpsReport }) {
                     requested: skew.requestedGpus,
                   })}
                 </Badge>
-                {skew.estimatedMonthlyWaste > 0 ? (
+                {showCost && skew.estimatedMonthlyWaste > 0 ? (
                   <span className="font-medium text-amber-600 tabular-nums">
                     {t('gpu.finops.waste.monthlyWaste', {
                       amount: formatFinOpsMoney(
@@ -755,6 +862,7 @@ export function GpuFinops({
   onHourlyRateChange: (value: number) => void
 }) {
   const { t } = useTranslation()
+  const { capabilities } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   // Draft threshold commits on release so dragging the slider does not spam
@@ -767,6 +875,11 @@ export function GpuFinops({
   const [releaseCandidate, setReleaseCandidate] =
     useState<GPUWasteCandidate | null>(null)
   const notes = report?.notes ?? []
+  // Money fields show only when both the global admin switch (bootstrap
+  // capabilities) and the backend report (costEnabled) allow them.
+  const showCost =
+    (capabilities?.finopsCostDisplayEnabled ?? true) &&
+    (report?.costEnabled ?? true)
 
   const exportMutation = useMutation({
     mutationFn: (format: 'csv' | 'json') =>
@@ -911,47 +1024,51 @@ export function GpuFinops({
               {draftThreshold}%
             </span>
           </div>
-          <div className="flex items-center gap-1">
-            <span className="mr-1 text-[11px] text-muted-foreground">
-              {t('gpu.finops.currencyLabel')}
-            </span>
-            {FINOPS_CURRENCIES.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={currency === value}
-                className={`rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${filterButtonTone(currency === value)}`}
-                onClick={() => onCurrencyChange(value)}
+          {showCost ? (
+            <div className="flex items-center gap-1">
+              <span className="mr-1 text-[11px] text-muted-foreground">
+                {t('gpu.finops.currencyLabel')}
+              </span>
+              {FINOPS_CURRENCIES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={currency === value}
+                  className={`rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${filterButtonTone(currency === value)}`}
+                  onClick={() => onCurrencyChange(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {showCost ? (
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="finops-hourly-rate"
+                className="text-[11px] text-muted-foreground"
               >
-                {value}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="finops-hourly-rate"
-              className="text-[11px] text-muted-foreground"
-            >
-              {t('gpu.finops.rateLabel')}
-            </label>
-            <Input
-              id="finops-hourly-rate"
-              type="number"
-              min={0}
-              step={0.05}
-              inputMode="decimal"
-              value={draftRate}
-              placeholder={t('gpu.finops.ratePlaceholder')}
-              aria-label={t('gpu.finops.rateLabel')}
-              title={t('gpu.finops.rateHint')}
-              className="h-7 w-28 text-xs tabular-nums"
-              onChange={(event) => setDraftRate(event.target.value)}
-              onBlur={commitRate}
-              onKeyUp={(event) => {
-                if (event.key === 'Enter') commitRate()
-              }}
-            />
-          </div>
+                {t('gpu.finops.rateLabel')}
+              </label>
+              <Input
+                id="finops-hourly-rate"
+                type="number"
+                min={0}
+                step={0.05}
+                inputMode="decimal"
+                value={draftRate}
+                placeholder={t('gpu.finops.ratePlaceholder')}
+                aria-label={t('gpu.finops.rateLabel')}
+                title={t('gpu.finops.rateHint')}
+                className="h-7 w-28 text-xs tabular-nums"
+                onChange={(event) => setDraftRate(event.target.value)}
+                onBlur={commitRate}
+                onKeyUp={(event) => {
+                  if (event.key === 'Enter') commitRate()
+                }}
+              />
+            </div>
+          ) : null}
         </div>
 
         {report ? <SummaryChips report={report} /> : null}
@@ -998,13 +1115,17 @@ export function GpuFinops({
               </div>
             ) : null}
 
-            <CostKpis report={report} />
+            {showCost ? (
+              <CostKpis report={report} />
+            ) : (
+              <ComputeKpis report={report} />
+            )}
 
             <div className="space-y-2">
               <p className="text-xs font-medium">
                 {t('gpu.finops.namespaces.title')}
               </p>
-              <NamespaceTable report={report} />
+              <NamespaceTable report={report} showCost={showCost} />
             </div>
 
             <div className="space-y-2">
@@ -1014,13 +1135,17 @@ export function GpuFinops({
               <p className="text-xs text-muted-foreground">
                 {t('gpu.finops.teams.description')}
               </p>
-              <TeamTable report={report} />
+              <TeamTable report={report} showCost={showCost} />
             </div>
 
             <div className="grid gap-3 xl:grid-cols-2">
-              <WasteSection report={report} onRelease={setReleaseCandidate} />
+              <WasteSection
+                report={report}
+                showCost={showCost}
+                onRelease={setReleaseCandidate}
+              />
               <div className="space-y-3">
-                <SkewSection report={report} />
+                <SkewSection report={report} showCost={showCost} />
                 <InferenceSection report={report} />
               </div>
             </div>
@@ -1057,7 +1182,8 @@ export function GpuFinops({
                   : ''}
                 {releaseCandidate?.card.pod || '—'}
               </span>
-              {releaseCandidate &&
+              {showCost &&
+              releaseCandidate &&
               releaseCandidate.estimatedMonthlyWaste > 0 ? (
                 <span className="font-medium text-amber-600 tabular-nums">
                   {t('gpu.finops.waste.release.saving', {

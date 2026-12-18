@@ -95,6 +95,99 @@ func TestHandleUpdateGeneralSettingRejectsUnsafeAIConfiguration(t *testing.T) {
 	}
 }
 
+// TestGeneralSettingFinopsCostDisplayToggle pins the admin contract for the
+// global FinOps money switch: the default row is created with cost display on,
+// GET exposes it, PUT flips it off (and back on), and the model helper used by
+// report builds follows the stored value.
+func TestGeneralSettingFinopsCostDisplayToggle(t *testing.T) {
+	originalDB := model.DB
+	originalEncryptKey := common.EncryptKey
+	originalJWTSecret := common.JwtSecret
+	originalVersionCheck := common.EnableVersionCheck
+
+	common.EncryptKey = "finops-toggle-test-key"
+	common.JwtSecret = "finops-toggle-test-jwt-secret"
+
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatalf("opening test database: %v", err)
+	}
+	if err := db.AutoMigrate(&model.GeneralSetting{}); err != nil {
+		t.Fatalf("migrating test database: %v", err)
+	}
+	model.DB = db
+	t.Cleanup(func() {
+		sqlDB, err := db.DB()
+		if err == nil {
+			_ = sqlDB.Close()
+		}
+		model.DB = originalDB
+		common.EncryptKey = originalEncryptKey
+		common.JwtSecret = originalJWTSecret
+		common.EnableVersionCheck = originalVersionCheck
+	})
+
+	// The first read creates the default row with cost display enabled.
+	setting, err := model.GetGeneralSetting()
+	if err != nil {
+		t.Fatalf("creating default general setting: %v", err)
+	}
+	if !setting.FinopsCostDisplayEnabled {
+		t.Fatalf("default row FinopsCostDisplayEnabled = false, want true")
+	}
+	if !model.IsFinopsCostDisplayEnabled() {
+		t.Fatalf("IsFinopsCostDisplayEnabled() = false on the default row, want true")
+	}
+
+	router := generalSettingTestRouter()
+
+	initial := performGeneralSettingRequest(t, router, http.MethodGet, "")
+	if initial.Code != http.StatusOK {
+		t.Fatalf("GET status = %d, want %d: %s", initial.Code, http.StatusOK, initial.Body.String())
+	}
+	if got := decodeGeneralSettingResponse(t, initial); got["finopsCostDisplayEnabled"] != true {
+		t.Fatalf("default GET finopsCostDisplayEnabled = %#v, want true", got["finopsCostDisplayEnabled"])
+	}
+
+	update := performGeneralSettingRequest(t, router, http.MethodPut, `{"finopsCostDisplayEnabled":false}`)
+	if update.Code != http.StatusOK {
+		t.Fatalf("PUT status = %d, want %d: %s", update.Code, http.StatusOK, update.Body.String())
+	}
+	if got := decodeGeneralSettingResponse(t, update); got["finopsCostDisplayEnabled"] != false {
+		t.Fatalf("PUT response finopsCostDisplayEnabled = %#v, want false", got["finopsCostDisplayEnabled"])
+	}
+
+	var stored model.GeneralSetting
+	if err := model.DB.First(&stored, 1).Error; err != nil {
+		t.Fatalf("loading stored setting: %v", err)
+	}
+	if stored.FinopsCostDisplayEnabled {
+		t.Fatalf("stored finops_cost_display_enabled = true, want false after PUT")
+	}
+	if model.IsFinopsCostDisplayEnabled() {
+		t.Fatalf("IsFinopsCostDisplayEnabled() = true, want false after PUT")
+	}
+
+	again := performGeneralSettingRequest(t, router, http.MethodGet, "")
+	if again.Code != http.StatusOK {
+		t.Fatalf("GET status = %d, want %d: %s", again.Code, http.StatusOK, again.Body.String())
+	}
+	if got := decodeGeneralSettingResponse(t, again); got["finopsCostDisplayEnabled"] != false {
+		t.Fatalf("persisted GET finopsCostDisplayEnabled = %#v, want false", got["finopsCostDisplayEnabled"])
+	}
+
+	reEnable := performGeneralSettingRequest(t, router, http.MethodPut, `{"finopsCostDisplayEnabled":true}`)
+	if reEnable.Code != http.StatusOK {
+		t.Fatalf("PUT status = %d, want %d: %s", reEnable.Code, http.StatusOK, reEnable.Body.String())
+	}
+	if got := decodeGeneralSettingResponse(t, reEnable); got["finopsCostDisplayEnabled"] != true {
+		t.Fatalf("re-enable PUT finopsCostDisplayEnabled = %#v, want true", got["finopsCostDisplayEnabled"])
+	}
+	if !model.IsFinopsCostDisplayEnabled() {
+		t.Fatalf("IsFinopsCostDisplayEnabled() = false, want true after re-enable")
+	}
+}
+
 func setupGeneralSettingTestDB(t *testing.T, apiKey string) {
 	t.Helper()
 	originalDB := model.DB

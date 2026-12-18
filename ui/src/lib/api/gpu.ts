@@ -140,6 +140,8 @@ export interface FinOpsReport {
   teams: TeamGPUAllocation[]
   dcgmAvailable: boolean
   degradedReason?: string
+  /** False when cost display is disabled server-side; the UI hides money fields. */
+  costEnabled?: boolean
   wasteCandidates: GPUWasteCandidate[]
   skewPods: GPUSkewPod[]
   inferenceServices: InferenceServiceMetric[]

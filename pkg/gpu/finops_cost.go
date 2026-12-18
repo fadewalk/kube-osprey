@@ -109,8 +109,12 @@ func teamOfPod(pod *corev1.Pod) string {
 }
 
 // rateForCard picks the billing rate of one card: the explicit override when
-// set, otherwise the model's reference rate in the report currency.
+// set, otherwise the model's reference rate in the report currency. It returns
+// 0 when cost display is off, keeping waste and skew money estimates empty.
 func (r *FinOpsReport) rateForCard(model string) float64 {
+	if !r.CostEnabled {
+		return 0
+	}
 	if r.Summary.HourlyRate > 0 {
 		return r.Summary.HourlyRate
 	}
@@ -120,8 +124,10 @@ func (r *FinOpsReport) rateForCard(model string) float64 {
 // wasteReleasePlan builds the one-click remediation for a waste candidate: a
 // pre-filled delete_resource step that the change-plan approval flow accepts
 // verbatim. Cards without a pod or namespace cannot be released this way and
-// get no plan.
-func wasteReleasePlan(candidate prometheus.GPUWasteCandidate, monthlyWaste float64, currency string) *SuggestedChangePlan {
+// get no plan. The summary quotes the monthly saving when cost display is on;
+// otherwise it sticks to the released card count, SM utilization and memory
+// footprint, never mentioning money.
+func wasteReleasePlan(candidate prometheus.GPUWasteCandidate, monthlyWaste float64, currency string, costEnabled bool) *SuggestedChangePlan {
 	pod, namespace := candidate.Card.Pod, candidate.Card.Namespace
 	if pod == "" || namespace == "" {
 		return nil
@@ -136,11 +142,22 @@ func wasteReleasePlan(candidate prometheus.GPUWasteCandidate, monthlyWaste float
 		return nil
 	}
 	card := candidate.Card
-	return &SuggestedChangePlan{
-		Title: "Release " + kind + " GPU pod " + namespace + "/" + pod,
-		Summary: strings.TrimSpace(candidate.Detail) +
+	detail := strings.TrimSpace(candidate.Detail)
+	var summary string
+	if costEnabled {
+		summary = detail +
 			". Estimated saving: " + money(monthlyWaste) + " " + currency + "/month (card " + card.Model +
-			" on " + card.Node + "). " + candidate.Recommendation,
+			" on " + card.Node + "). " + candidate.Recommendation
+	} else {
+		summary = detail +
+			". Releases 1 " + kind + " card (" + card.Model + " on " + card.Node +
+			", avg SM utilization " + strconv.FormatFloat(card.UtilAvg, 'f', 1, 64) + "%" +
+			", " + strconv.FormatFloat(card.MemUsedMiB, 'f', 0, 64) + " MiB memory used)" +
+			". " + candidate.Recommendation
+	}
+	return &SuggestedChangePlan{
+		Title:   "Release " + kind + " GPU pod " + namespace + "/" + pod,
+		Summary: summary,
 		Steps: []SuggestedPlanStep{{
 			// Args mirror the delete_resource schema in pkg/ai/tools.go
 			// (properties kind/name/namespace, required kind+name), so the

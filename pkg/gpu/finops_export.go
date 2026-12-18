@@ -61,16 +61,23 @@ func (h *Handler) ExportFinOps(c *gin.Context) {
 	c.Data(http.StatusOK, "text/csv; charset=utf-8", append([]byte{0xEF, 0xBB, 0xBF}, body...))
 }
 
-// finOpsCSVHeader is the shared flat schema; each section fills the columns it
-// owns and leaves the rest empty.
-var finOpsCSVHeader = []string{
+// finOpsCSVHeaderBase is the shared flat schema without pricing; each section
+// fills the columns it owns and leaves the rest empty.
+var finOpsCSVHeaderBase = []string{
 	"section", "name", "namespaces", "pod", "node", "gpu", "model", "reason",
 	"requested_gpus", "pods", "share_pct", "waste_gpus", "util_avg_pct", "mem_used_mib",
-	"estimated_hourly_cost", "estimated_monthly_cost", "estimated_monthly_waste", "currency",
 }
 
+// finOpsCSVHeader is the full cost-enabled schema: the base columns plus the
+// four pricing columns that cost-disabled exports drop.
+var finOpsCSVHeader = append(append([]string{}, finOpsCSVHeaderBase...),
+	"estimated_hourly_cost", "estimated_monthly_cost", "estimated_monthly_waste", "currency")
+
 // buildFinOpsCSV renders the report as one flat table with section rows:
-// namespace allocation, team allocation and waste candidates.
+// namespace allocation, team allocation and waste candidates. When the report
+// has cost display off, both the header and every row omit the pricing
+// columns and only topology, card counts, teams, utilization and
+// recommendations remain.
 func buildFinOpsCSV(report *FinOpsReport) []byte {
 	var buf strings.Builder
 	writer := csv.NewWriter(&buf)
@@ -81,26 +88,40 @@ func buildFinOpsCSV(report *FinOpsReport) []byte {
 		}
 		_ = writer.Write(escaped)
 	}
-	row(finOpsCSVHeader...)
+
+	header := finOpsCSVHeaderBase
+	if report.CostEnabled {
+		header = finOpsCSVHeader
+	}
+	row(header...)
 
 	num := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 	cash := func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
 
 	for _, ns := range report.Namespaces {
-		row("namespace", ns.Namespace, ns.Namespace, "", "", "", strings.Join(ns.Models, ";"), "",
-			strconv.Itoa(ns.RequestedGPUs), strconv.Itoa(ns.Pods), num(ns.SharePct), "", "", "",
-			cash(ns.EstimatedHourlyCost), cash(ns.EstimatedMonthlyCost), "", report.Summary.Currency)
+		cells := []string{"namespace", ns.Namespace, ns.Namespace, "", "", "", strings.Join(ns.Models, ";"), "",
+			strconv.Itoa(ns.RequestedGPUs), strconv.Itoa(ns.Pods), num(ns.SharePct), "", "", ""}
+		if report.CostEnabled {
+			cells = append(cells, cash(ns.EstimatedHourlyCost), cash(ns.EstimatedMonthlyCost), "", report.Summary.Currency)
+		}
+		row(cells...)
 	}
 	for _, team := range report.Teams {
-		row("team", team.Team, strings.Join(team.Namespaces, ";"), "", "", "", "", "",
-			strconv.Itoa(team.RequestedGPUs), strconv.Itoa(team.Pods), num(team.SharePct), strconv.Itoa(team.WasteGPUs), "", "",
-			cash(team.EstimatedHourlyCost), cash(team.EstimatedMonthlyCost), "", report.Summary.Currency)
+		cells := []string{"team", team.Team, strings.Join(team.Namespaces, ";"), "", "", "", "", "",
+			strconv.Itoa(team.RequestedGPUs), strconv.Itoa(team.Pods), num(team.SharePct), strconv.Itoa(team.WasteGPUs), "", ""}
+		if report.CostEnabled {
+			cells = append(cells, cash(team.EstimatedHourlyCost), cash(team.EstimatedMonthlyCost), "", report.Summary.Currency)
+		}
+		row(cells...)
 	}
 	for _, item := range report.WasteCandidates {
 		card := item.Card
-		row("waste", card.Pod, card.Namespace, card.Pod, card.Node, card.GPU, card.Model, item.Reason,
-			"", "", "", "", num(card.UtilAvg), num(card.MemUsedMiB),
-			"", "", cash(item.EstimatedMonthlyWaste), report.Summary.Currency)
+		cells := []string{"waste", card.Pod, card.Namespace, card.Pod, card.Node, card.GPU, card.Model, item.Reason,
+			"", "", "", "", num(card.UtilAvg), num(card.MemUsedMiB)}
+		if report.CostEnabled {
+			cells = append(cells, "", "", cash(item.EstimatedMonthlyWaste), report.Summary.Currency)
+		}
+		row(cells...)
 	}
 	writer.Flush()
 	return []byte(buf.String())

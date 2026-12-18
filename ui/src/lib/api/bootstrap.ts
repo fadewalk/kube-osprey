@@ -12,6 +12,8 @@ export interface BootstrapCapabilities {
   aiEnabled: boolean
   kubectlEnabled: boolean
   nodeTerminalEnabled: boolean
+  /** False when the admin turned FinOps cost estimates off (General settings). */
+  finopsCostDisplayEnabled: boolean
 }
 
 export interface AuthProviderCatalog {

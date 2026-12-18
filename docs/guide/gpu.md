@@ -223,6 +223,10 @@ curl -s -b cookie.txt -H "x-cluster-name: prod" \
 Prometheus 未配置、DCGM 序列缺失或查询失败，报告都不会报错：`dcgmAvailable=false` 并给出 `degradedReason`，浪费相关的计数归零，静态分配部分照常返回。缺监控的集群看到的是「先有基准表，监控接上后再出浪费清单」，而不是一个空页面。
 :::
 
+::: tip 关闭金额显示
+对于无需按云厂商单价核算成本的自建机房团队，管理员可在「系统设置 → 通用设置」关闭 GPU 成本估算显示：前端面板与 AI 运维总览会隐藏小时/月度估算成本、币种切换与单卡单价设置，CSV/JSON 导出也会同步去掉金额字段，仅保留卡数与算力效率。
+:::
+
 ## 训练/推理跨层因果诊断
 
 ![训练/推理跨层因果诊断](/screenshots/gpu-diagnosis.png)

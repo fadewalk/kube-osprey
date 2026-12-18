@@ -1263,6 +1263,10 @@
         "enableVersionCheck": "启用版本检查"
       }
     },
+    "finopsCost": {
+      "title": "显示 FinOps GPU 成本估算",
+      "description": "关闭后将在全控制台隐藏小时/月度估算成本、币种切换与单卡单价设置，导出的 CSV/JSON 也会去掉金额字段；适合不关注云账单的自建算力团队，卡数与算力效率信息保持可见。"
+    },
     "loginPrompt": {
       "title": "登录提示",
       "description": "在登录页展示自定义提示。",
@@ -2393,6 +2397,14 @@
         "monthly": "估算月度成本",
         "wastedMonthly": "月度可节省浪费",
         "hint": "按参考单价估算，每月 {{hours}} 小时"
+      },
+      "compute": {
+        "requested": "已申请 GPU 卡数",
+        "requestedHint": "共 {{total}} 张可分配",
+        "idleZombie": "闲置或僵尸卡数",
+        "idleZombieHint": "窗口 SM 平均 ≤ {{pct}}",
+        "skewPods": "多卡倾斜 Pod 数",
+        "skewPodsHint": "申请多卡仅部分在用"
       },
       "namespaces": {
         "title": "Namespace 分配",

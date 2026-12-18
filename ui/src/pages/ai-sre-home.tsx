@@ -1,4 +1,5 @@
 import { useAIChatContext } from '@/contexts/ai-chat-context'
+import { useAuth } from '@/contexts/auth-context'
 import {
   IconBell,
   IconChartLine,
@@ -43,6 +44,7 @@ const utilizationTone = (ratio: number) =>
 
 function GpuHealthCard() {
   const { t } = useTranslation()
+  const { capabilities } = useAuth()
   const { currentCluster } = useCluster()
 
   const overviewQuery = useQuery({
@@ -83,6 +85,10 @@ function GpuHealthCard() {
         finops.summary.zombieAllocGpus +
         finops.summary.skewPods
       : 0
+  // Money estimate hidden when cost display is off globally or in the report.
+  const showCost =
+    (capabilities?.finopsCostDisplayEnabled ?? true) &&
+    (finops?.costEnabled ?? true)
 
   return (
     <Card className="flex flex-col">
@@ -180,7 +186,8 @@ function GpuHealthCard() {
                     skew: finops.summary.skewPods,
                   })}
                 </span>
-                {wasteCount > 0 &&
+                {showCost &&
+                wasteCount > 0 &&
                 finops.summary.estimatedWastedMonthlyCost > 0 ? (
                   <span className="text-amber-600 tabular-nums">
                     {t('aiSreHome.gpu.finops.wasteCost', {

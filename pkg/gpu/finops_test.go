@@ -276,9 +276,10 @@ const planMutationToolDelete = "delete_resource"
 
 func TestMergeWasteBuildsPlansAndCosts(t *testing.T) {
 	report := &FinOpsReport{
-		Summary:   FinOpsSummary{Currency: CurrencyUSD},
-		Teams:     []TeamGPUAllocation{{Team: "alpha"}, {Team: "beta"}},
-		teamByPod: map[string]string{"ml/trainer-0": "alpha", "ml/zombie-0": "beta"},
+		CostEnabled: true,
+		Summary:     FinOpsSummary{Currency: CurrencyUSD},
+		Teams:       []TeamGPUAllocation{{Team: "alpha"}, {Team: "beta"}},
+		teamByPod:   map[string]string{"ml/trainer-0": "alpha", "ml/zombie-0": "beta"},
 	}
 	waste := &prometheus.GPUWasteReport{Available: true, Candidates: []prometheus.GPUWasteCandidate{
 		{
@@ -484,7 +485,8 @@ func TestExportFinOpsCSV(t *testing.T) {
 // waste-section cell is provably formula-neutralized.
 func TestBuildFinOpsCSVEscapesWasteRows(t *testing.T) {
 	report := &FinOpsReport{
-		Summary: FinOpsSummary{Currency: CurrencyUSD},
+		CostEnabled: true,
+		Summary:     FinOpsSummary{Currency: CurrencyUSD},
 		Namespaces: []NamespaceGPUAllocation{{
 			Namespace: "+1024*1024+30", RequestedGPUs: 1, Pods: 1, Models: []string{"H100"},
 			EstimatedHourlyCost: 3.5, EstimatedMonthlyCost: 2555,
@@ -649,6 +651,238 @@ func TestExportFilenameSanitizes(t *testing.T) {
 	for input, want := range cases {
 		if got := exportFilename(input); got != want {
 			t.Errorf("exportFilename(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// cost display toggle
+// ---------------------------------------------------------------------------
+
+// assertMoneyFreeReport fails when any money estimate survives a report built
+// with the cost display off. Structure (card counts, teams, shares) must stay.
+func assertMoneyFreeReport(t *testing.T, report *FinOpsReport) {
+	t.Helper()
+	if report.CostEnabled {
+		t.Fatalf("costEnabled = true, want false")
+	}
+	if report.Summary.Currency != "" {
+		t.Errorf("summary currency = %q, want empty", report.Summary.Currency)
+	}
+	if report.Summary.HourlyRate != 0 {
+		t.Errorf("summary hourlyRate = %v, want 0", report.Summary.HourlyRate)
+	}
+	if report.Summary.EstimatedHourlyCost != 0 || report.Summary.EstimatedMonthlyCost != 0 ||
+		report.Summary.EstimatedWastedMonthlyCost != 0 {
+		t.Errorf("summary costs = hourly %v / monthly %v / wasted %v, want zeros",
+			report.Summary.EstimatedHourlyCost, report.Summary.EstimatedMonthlyCost, report.Summary.EstimatedWastedMonthlyCost)
+	}
+	for _, ns := range report.Namespaces {
+		if ns.EstimatedHourlyCost != 0 || ns.EstimatedMonthlyCost != 0 {
+			t.Errorf("namespace %q costs = %v/%v, want zeros", ns.Namespace, ns.EstimatedHourlyCost, ns.EstimatedMonthlyCost)
+		}
+	}
+	for _, team := range report.Teams {
+		if team.EstimatedHourlyCost != 0 || team.EstimatedMonthlyCost != 0 {
+			t.Errorf("team %q costs = %v/%v, want zeros", team.Team, team.EstimatedHourlyCost, team.EstimatedMonthlyCost)
+		}
+	}
+	for _, item := range report.WasteCandidates {
+		if item.EstimatedMonthlyWaste != 0 {
+			t.Errorf("waste %s/%s monthly = %v, want 0", item.Card.Namespace, item.Card.Pod, item.EstimatedMonthlyWaste)
+		}
+	}
+	for _, skew := range report.SkewPods {
+		if skew.EstimatedMonthlyWaste != 0 {
+			t.Errorf("skew %s/%s monthly = %v, want 0", skew.Namespace, skew.Pod, skew.EstimatedMonthlyWaste)
+		}
+	}
+}
+
+func TestBuildFinOpsWithOptionsCostDisplayDisabled(t *testing.T) {
+	const clusterName = "finops-nocost"
+	cs := finopsMoneyCluster(t, clusterName)
+	disabled := false
+
+	// Even with pricing params supplied, the toggle zeroes every estimate.
+	report, err := BuildFinOpsWithOptions(context.Background(), cs, clusterName, FinOpsOptions{
+		Currency:           "cny",
+		HourlyRate:         2,
+		CostDisplayEnabled: &disabled,
+	})
+	if err != nil {
+		t.Fatalf("BuildFinOpsWithOptions() error = %v", err)
+	}
+	assertMoneyFreeReport(t, report)
+
+	// The structure stays stable: allocation facts survive the money strip.
+	if report.Summary.TotalAllocatable != 10 || report.Summary.TotalRequested != 4 || report.Summary.RequestedPct != 40 {
+		t.Errorf("summary allocation = %d cards / %d requested / %v%%, want 10/4/40",
+			report.Summary.TotalAllocatable, report.Summary.TotalRequested, report.Summary.RequestedPct)
+	}
+	ml := nsByName(t, report.Namespaces, "ml")
+	if ml.RequestedGPUs != 3 || ml.Pods != 2 {
+		t.Errorf("ml allocation = %+v, want 3 gpus / 2 pods", ml)
+	}
+	if len(report.Teams) != 3 {
+		t.Fatalf("teams = %+v, want 3", report.Teams)
+	}
+	if got := teamByName(t, report.Teams, "alpha"); got.RequestedGPUs != 2 || got.SharePct != 20 {
+		t.Errorf("alpha = %+v, want 2 gpus / 20%%", got)
+	}
+
+	// The JSON form stays a stable structure with costEnabled:false.
+	data, err := json.Marshal(report)
+	if err != nil {
+		t.Fatalf("Marshal() error = %v", err)
+	}
+	if !strings.Contains(string(data), `"costEnabled":false`) {
+		t.Errorf("json %s lacks costEnabled:false", data)
+	}
+	if !strings.Contains(string(data), `"currency":""`) {
+		t.Errorf("json %s lacks the empty currency", data)
+	}
+
+	// A nil toggle resolves against the (uninitialized) database and fails
+	// open to the priced default.
+	defaultReport, err := BuildFinOpsWithOptions(context.Background(), cs, clusterName, FinOpsOptions{})
+	if err != nil {
+		t.Fatalf("BuildFinOpsWithOptions() error = %v", err)
+	}
+	if !defaultReport.CostEnabled || defaultReport.Summary.Currency != CurrencyUSD {
+		t.Fatalf("default report costEnabled/currency = %v/%q, want true/USD",
+			defaultReport.CostEnabled, defaultReport.Summary.Currency)
+	}
+}
+
+// TestFinOpsCostDisplayDisabledZeroesWasteAndPlan drives the full DCGM path:
+// the idle card still becomes a candidate with a release plan, but no money
+// appears anywhere — the plan summary describes cards, utilization and memory.
+func TestFinOpsCostDisplayDisabledZeroesWasteAndPlan(t *testing.T) {
+	const clusterName = "finops-nocost-waste"
+	cs := finopsCluster(t, clusterName,
+		finopsGPUNode("gpu-a", "NVIDIA H100", 4),
+		labeledGPUPod("ml", "trainer-0", "gpu-a", 1, map[string]string{"team": "alpha"}),
+	)
+	cs.PromClient = newTestPromClient(t, map[string]string{
+		"UUID":      "GPU-22222222-2222-2222-2222-222222222222",
+		"Hostname":  "gpu-a",
+		"gpu":       "0",
+		"pod":       "trainer-0",
+		"namespace": "ml",
+		"modelName": "NVIDIA H100",
+	})
+
+	disabled := false
+	report, err := BuildFinOpsWithOptions(context.Background(), cs, clusterName, FinOpsOptions{
+		UtilThreshold:      50,
+		CostDisplayEnabled: &disabled,
+	})
+	if err != nil {
+		t.Fatalf("BuildFinOpsWithOptions() error = %v", err)
+	}
+	if !report.DCGMAvailable {
+		t.Fatalf("dcgmAvailable = false, notes = %v degraded = %q", report.Notes, report.DegradedReason)
+	}
+	assertMoneyFreeReport(t, report)
+
+	if len(report.WasteCandidates) != 1 {
+		t.Fatalf("candidates = %+v, want the single idle card", report.WasteCandidates)
+	}
+	item := report.WasteCandidates[0]
+	plan := item.SuggestedPlan
+	if plan == nil {
+		t.Fatal("cost-disabled candidate lost its release plan")
+	}
+	for _, banned := range []string{"Estimated saving", "/month", "USD", "CNY", "$"} {
+		if strings.Contains(plan.Summary, banned) {
+			t.Errorf("plan summary %q mentions %q, want a money-free description", plan.Summary, banned)
+		}
+	}
+	for _, want := range []string{
+		"Releases 1 idle card",
+		"NVIDIA H100 on gpu-a",
+		"avg SM utilization 42.0%",
+		"42 MiB memory used",
+	} {
+		if !strings.Contains(plan.Summary, want) {
+			t.Errorf("plan summary %q lacks %q", plan.Summary, want)
+		}
+	}
+
+	// Team attribution and idle counts survive the money strip.
+	if got := teamByName(t, report.Teams, "alpha"); got.WasteGPUs != 1 {
+		t.Errorf("alpha waste gpus = %d, want 1", got.WasteGPUs)
+	}
+	if report.Summary.IdleCandidateGPUs != 1 {
+		t.Errorf("idle candidates = %d, want 1", report.Summary.IdleCandidateGPUs)
+	}
+}
+
+func TestMergeSkewZeroesWasteWhenCostDisabled(t *testing.T) {
+	report := &FinOpsReport{}
+	pods := []corev1.Pod{*labeledGPUPod("ml", "skewed-0", "gpu-a", 2, nil)}
+	cards := []prometheus.GPUDCGMCardMetric{
+		{Node: "gpu-a", GPU: "0", Pod: "skewed-0", Namespace: "ml", Model: "NVIDIA H100", UtilAvg: 80, HasUtilAvg: true},
+		{Node: "gpu-a", GPU: "1", Pod: "skewed-0", Namespace: "ml", Model: "NVIDIA H100", UtilAvg: 3, HasUtilAvg: true},
+	}
+
+	report.mergeSkew(cards, pods, nil)
+
+	if len(report.SkewPods) != 1 {
+		t.Fatalf("skew pods = %+v, want 1", report.SkewPods)
+	}
+	skew := report.SkewPods[0]
+	if skew.EstimatedMonthlyWaste != 0 {
+		t.Errorf("skew monthly waste = %v, want 0 with cost display off", skew.EstimatedMonthlyWaste)
+	}
+	if skew.BusyCards != 1 || skew.IdleCards != 1 {
+		t.Errorf("skew busy/idle = %d/%d, want 1/1 (utilization facts stay)", skew.BusyCards, skew.IdleCards)
+	}
+}
+
+// TestBuildFinOpsCSVOmitsCostColumnsWhenDisabled pins the export contract: a
+// cost-disabled report drops the four pricing columns from header and rows
+// while topology, card counts, teams, utilization and recommendations stay.
+func TestBuildFinOpsCSVOmitsCostColumnsWhenDisabled(t *testing.T) {
+	// The fixture deliberately carries non-zero money values to prove the
+	// renderer drops them instead of relying on the build zeroing them.
+	report := &FinOpsReport{
+		Summary: FinOpsSummary{Currency: CurrencyUSD, EstimatedHourlyCost: 7},
+		Namespaces: []NamespaceGPUAllocation{{
+			Namespace: "ml", RequestedGPUs: 2, Pods: 1, Models: []string{"H100"},
+			EstimatedHourlyCost: 3.5, EstimatedMonthlyCost: 2555,
+		}},
+		Teams: []TeamGPUAllocation{{
+			Team: "alpha", RequestedGPUs: 2, Pods: 1, Namespaces: []string{"ml"},
+			EstimatedHourlyCost: 3.5, EstimatedMonthlyCost: 2555,
+		}},
+		WasteCandidates: []FinOpsWasteItem{{
+			GPUWasteCandidate: prometheus.GPUWasteCandidate{
+				Card:   prometheus.GPUDCGMCardMetric{Pod: "trainer-0", Namespace: "ml", Node: "gpu-a", GPU: "0", Model: "H100", UtilAvg: 1.2, MemUsedMiB: 8},
+				Reason: prometheus.GPUWasteReasonFullyIdle,
+			},
+			EstimatedMonthlyWaste: 2555,
+		}},
+	}
+
+	body := string(buildFinOpsCSV(report))
+	rows := strings.Split(strings.TrimSuffix(body, "\n"), "\n")
+	wantHeader := "section,name,namespaces,pod,node,gpu,model,reason,requested_gpus,pods,share_pct,waste_gpus,util_avg_pct,mem_used_mib"
+	if rows[0] != wantHeader {
+		t.Fatalf("header = %q, want %q", rows[0], wantHeader)
+	}
+	for _, banned := range []string{
+		"estimated_hourly_cost", "estimated_monthly_cost", "estimated_monthly_waste", "currency",
+		"3.50", "2555.00", "7.00", "USD",
+	} {
+		if strings.Contains(body, banned) {
+			t.Errorf("cost-disabled csv contains %q:\n%s", banned, body)
+		}
+	}
+	for _, want := range []string{"namespace,ml,", "team,alpha,", "waste,trainer-0,", "fully_idle"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("csv body missing %q:\n%s", want, body)
 		}
 	}
 }

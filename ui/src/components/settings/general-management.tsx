@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   IconApi,
+  IconCoin,
   IconDatabase,
   IconKey,
   IconLink,
@@ -69,6 +70,7 @@ interface GeneralSettingsFormData {
   mcpRateLimitPerMinute: number
   syncEngineEnabled: boolean
   syncEngineResources: string
+  finopsCostDisplayEnabled: boolean
   enableVersionCheck: boolean
   loginPrompt: string
   siteTitle: string
@@ -112,6 +114,7 @@ export function GeneralManagement() {
     mcpRateLimitPerMinute: 60,
     syncEngineEnabled: false,
     syncEngineResources: '',
+    finopsCostDisplayEnabled: true,
     enableVersionCheck: true,
     loginPrompt: '',
     siteTitle: '',
@@ -150,6 +153,7 @@ export function GeneralManagement() {
       mcpRateLimitPerMinute: data.mcpRateLimitPerMinute || 60,
       syncEngineEnabled: data.syncEngineEnabled ?? false,
       syncEngineResources: data.syncEngineResources || '',
+      finopsCostDisplayEnabled: data.finopsCostDisplayEnabled ?? true,
       enableVersionCheck: data.enableVersionCheck ?? true,
       loginPrompt: data.loginPrompt || '',
       siteTitle: data.siteTitle || '',
@@ -264,6 +268,7 @@ export function GeneralManagement() {
           : 60,
       syncEngineEnabled: formData.syncEngineEnabled,
       syncEngineResources: formData.syncEngineResources.trim(),
+      finopsCostDisplayEnabled: formData.finopsCostDisplayEnabled,
       enableVersionCheck: formData.enableVersionCheck,
       loginPrompt: formData.loginPrompt.trim(),
       siteTitle: formData.siteTitle.trim(),
@@ -978,6 +983,35 @@ export function GeneralManagement() {
                 setFormData((prev) => ({
                   ...prev,
                   enableVersionCheck: checked,
+                }))
+              }
+            />
+          </div>
+        </div>
+
+        <div className="rounded-lg border">
+          <div className="flex items-center justify-between gap-3 p-3">
+            <div className="space-y-1">
+              <Label className="flex items-center gap-2 text-sm font-medium">
+                <IconCoin className="h-4 w-4" />
+                {t(
+                  'generalManagement.finopsCost.title',
+                  'Show FinOps GPU Cost Estimates'
+                )}
+              </Label>
+              <p className="max-w-2xl text-xs text-muted-foreground">
+                {t(
+                  'generalManagement.finopsCost.description',
+                  'Turn off to hide hourly/monthly estimated costs, the currency switch, per-card rate settings and money columns in exports across the console. Best for self-hosted fleets that do not track cloud bills; card counts and compute efficiency stay visible.'
+                )}
+              </p>
+            </div>
+            <Switch
+              checked={formData.finopsCostDisplayEnabled}
+              onCheckedChange={(checked) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  finopsCostDisplayEnabled: checked,
                 }))
               }
             />

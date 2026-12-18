@@ -38,6 +38,11 @@ type FinOpsReport struct {
 	GeneratedAt      time.Time `json:"generatedAt"`
 	Window           string    `json:"window"`
 	UtilThresholdPct float64   `json:"utilThresholdPct"`
+	// CostEnabled reports whether the money estimates are part of this report.
+	// When false every cost field is zeroed with Currency empty, release plans
+	// describe cards and utilization only, and CSV exports drop the pricing
+	// columns. Card counts and utilization stay populated either way.
+	CostEnabled bool `json:"costEnabled"`
 
 	// Static allocation (always available).
 	Summary    FinOpsSummary            `json:"summary"`
@@ -157,6 +162,26 @@ func (r *FinOpsReport) markPromUnavailable(reason string) {
 	}
 }
 
+// stripCosts removes every money estimate from the report while keeping the
+// structure (and the card counts / utilization signals) intact. Waste and skew
+// sections merge afterwards and stay money-free because rateForCard respects
+// CostEnabled.
+func (r *FinOpsReport) stripCosts() {
+	r.Summary.Currency = ""
+	r.Summary.HourlyRate = 0
+	r.Summary.EstimatedHourlyCost = 0
+	r.Summary.EstimatedMonthlyCost = 0
+	r.Summary.EstimatedWastedMonthlyCost = 0
+	for i := range r.Namespaces {
+		r.Namespaces[i].EstimatedHourlyCost = 0
+		r.Namespaces[i].EstimatedMonthlyCost = 0
+	}
+	for i := range r.Teams {
+		r.Teams[i].EstimatedHourlyCost = 0
+		r.Teams[i].EstimatedMonthlyCost = 0
+	}
+}
+
 // mergeProm folds best-effort Prometheus results (and their errors) into the
 // report. Any failure degrades the DCGM section instead of failing the response.
 func (r *FinOpsReport) mergeProm(
@@ -231,13 +256,16 @@ func parseFinOpsParams(c *gin.Context) (window string, threshold float64, curren
 // buildFinOpsStatic aggregates namespace- and team-level GPU allocation from
 // Kubernetes state only: node allocatable, pod GPU limits, node placement,
 // card models and reference-rate cost estimates. currency must already be
-// normalized; hourlyRate <= 0 selects per-model reference rates.
+// normalized; hourlyRate <= 0 selects per-model reference rates. The report
+// comes out CostEnabled=true; BuildFinOpsWithOptions strips the estimates when
+// the cost display toggle is off.
 func buildFinOpsStatic(clusterName string, nodes []NodeGPU, pods []corev1.Pod, now time.Time, window string, threshold float64, currency string, hourlyRate float64) *FinOpsReport {
 	report := &FinOpsReport{
 		Cluster:           clusterName,
 		GeneratedAt:       now,
 		Window:            window,
 		UtilThresholdPct:  threshold,
+		CostEnabled:       true,
 		Namespaces:        []NamespaceGPUAllocation{},
 		Teams:             []TeamGPUAllocation{},
 		WasteCandidates:   []FinOpsWasteItem{},
@@ -396,7 +424,7 @@ func (r *FinOpsReport) mergeWaste(waste *prometheus.GPUWasteReport) {
 			GPUWasteCandidate:     candidate,
 			EstimatedMonthlyWaste: round2(r.rateForCard(candidate.Card.Model) * hoursPerMonth),
 		}
-		item.SuggestedPlan = wasteReleasePlan(candidate, item.EstimatedMonthlyWaste, r.Summary.Currency)
+		item.SuggestedPlan = wasteReleasePlan(candidate, item.EstimatedMonthlyWaste, r.Summary.Currency, r.CostEnabled)
 		r.WasteCandidates = append(r.WasteCandidates, item)
 		switch candidate.Reason {
 		case prometheus.GPUWasteReasonZombieAlloc:

@@ -484,6 +484,8 @@ export interface GeneralSetting {
   allowedImageRegistries: string[]
   mcpEnabled: boolean
   mcpRateLimitPerMinute: number
+  /** Admin switch for FinOps cost estimates; absent means enabled (true). */
+  finopsCostDisplayEnabled?: boolean
   syncEngineEnabled: boolean
   syncEngineResources: string
   enableVersionCheck: boolean
@@ -524,6 +526,7 @@ export interface GeneralSettingUpdateRequest {
   allowedImageRegistries?: string[]
   mcpEnabled?: boolean
   mcpRateLimitPerMinute?: number
+  finopsCostDisplayEnabled?: boolean
   syncEngineEnabled?: boolean
   syncEngineResources?: string
   enableVersionCheck?: boolean

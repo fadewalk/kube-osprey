@@ -116,7 +116,11 @@ type FinOpsOptions struct {
 	// HourlyRate overrides the per-card price for every card; <= 0 mixes the
 	// built-in per-model reference rates.
 	HourlyRate float64
-	Refresh    bool
+	// CostDisplayEnabled toggles the money estimates. nil resolves against the
+	// stored general setting (model.IsFinopsCostDisplayEnabled), which fails
+	// open to true without a database.
+	CostDisplayEnabled *bool
+	Refresh            bool
 }
 
 // BuildFinOps answers "where did the GPU budget go, and how much of it is
@@ -163,6 +167,18 @@ func BuildFinOpsWithOptions(ctx context.Context, cs *cluster.ClientSet, clusterN
 		return nil, snap.nodesErr
 	}
 	report := buildFinOpsStatic(clusterName, snap.nodes, snap.gpuPods, snap.generatedAt, opts.Window, opts.UtilThreshold, currency, opts.HourlyRate)
+
+	// The cost display toggle defaults to the stored general setting; an
+	// explicit option overrides it (tests, forced builds). Stripping before
+	// the DCGM merges keeps waste and skew money-free via rateForCard.
+	costEnabled := model.IsFinopsCostDisplayEnabled()
+	if opts.CostDisplayEnabled != nil {
+		costEnabled = *opts.CostDisplayEnabled
+	}
+	report.CostEnabled = costEnabled
+	if !costEnabled {
+		report.stripCosts()
+	}
 
 	if cs.PromClient == nil {
 		report.markPromUnavailable("prometheus is not configured for this cluster; showing static allocation only")

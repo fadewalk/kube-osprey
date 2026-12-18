@@ -1263,6 +1263,10 @@
         "enableVersionCheck": "Enable version check"
       }
     },
+    "finopsCost": {
+      "title": "Show FinOps GPU Cost Estimates",
+      "description": "Turn off to hide hourly/monthly estimated costs, the currency switch, per-card rate settings and money columns in exports across the console. Best for self-hosted fleets that do not track cloud bills; card counts and compute efficiency stay visible."
+    },
     "loginPrompt": {
       "title": "Login Prompt",
       "description": "Show a custom message on the login page.",
@@ -2335,6 +2339,14 @@
         "monthly": "Estimated monthly cost",
         "wastedMonthly": "Recoverable waste / month",
         "hint": "Reference-rate estimate, {{hours}}h/month"
+      },
+      "compute": {
+        "requested": "Requested GPUs",
+        "requestedHint": "of {{total}} allocatable",
+        "idleZombie": "Idle or zombie cards",
+        "idleZombieHint": "window SM util ≤ {{pct}}",
+        "skewPods": "Multi-GPU skewed pods",
+        "skewPodsHint": "cards requested but partly idle"
       },
       "namespaces": {
         "title": "Namespace allocation",

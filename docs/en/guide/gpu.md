@@ -223,6 +223,10 @@ Parameters: `?window=` accepts the whitelist `5m/15m/30m/1h/3h/6h/12h/24h/2d/7d`
 With Prometheus unconfigured, DCGM series missing, or the query failing, the report never errors: `dcgmAvailable=false` plus a `degradedReason`, waste counters zeroed, and the static allocation returned as usual. A cluster without monitoring sees "the baseline table first, the waste list once monitoring is wired up", not an empty page.
 :::
 
+::: tip Turning the cost estimates off
+Teams running a self-built datacenter that does not bill against cloud vendor rates can turn GPU cost estimates off in "Settings → General": the FinOps panel and the AI Ops overview hide hourly/monthly estimated costs, the currency switch and the per-card rate, and the CSV/JSON exports drop the money fields too — card counts and compute efficiency stay visible.
+:::
+
 ## Cross-layer causal diagnosis for training and inference
 
 ![Cross-layer causal diagnosis](/screenshots/gpu-diagnosis.png)
