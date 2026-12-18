@@ -1,4 +1,5 @@
 import {
+  type APIRequestContext,
   type Browser,
   type BrowserContext,
   type Page,
@@ -147,9 +148,37 @@ async function loginCurrentContext(
   ).toBeVisible()
 }
 
+// The kubectl-terminal header button renders only when the general setting
+// kubectlEnabled is on; a fresh database ships with it off, while a shared
+// database may have it left on by another spec. The request fixture keeps
+// its own admin session, unaffected by this spec's in-page logouts.
+async function readKubectlEnabled(request: APIRequestContext) {
+  const response = await request.get('/api/v1/admin/general-setting/')
+  const body = await response.text()
+  expect(response.status(), body).toBe(200)
+  const setting = JSON.parse(body) as { kubectlEnabled: boolean }
+  expect(typeof setting.kubectlEnabled).toBe('boolean')
+  return setting.kubectlEnabled
+}
+
+async function setKubectlEnabled(
+  request: APIRequestContext,
+  enabled: boolean
+) {
+  const response = await request.put('/api/v1/admin/general-setting/', {
+    data: { kubectlEnabled: enabled },
+  })
+  const body = await response.text()
+  expect(response.status(), body).toBe(200)
+  expect((JSON.parse(body) as { kubectlEnabled: boolean }).kubectlEnabled).toBe(
+    enabled
+  )
+}
+
 test('password user lifecycle and built-in roles', async ({
   page,
   browser,
+  request,
 }) => {
   const suffix = Date.now().toString(36)
   const noRoleUser = {
@@ -168,85 +197,96 @@ test('password user lifecycle and built-in roles', async ({
     password: 'E2Epass!2345',
   }
 
-  await openUsersPage(page)
-  const origin = new URL(page.url()).origin
-  await createPasswordUser(
-    page,
-    noRoleUser.username,
-    noRoleUser.name,
-    noRoleUser.password
-  )
+  const originalKubectlEnabled = await readKubectlEnabled(request)
+  if (!originalKubectlEnabled) {
+    await setKubectlEnabled(request, true)
+  }
 
-  await page.evaluate(async () => {
-    await fetch('/api/auth/logout', {
-      method: 'POST',
-      credentials: 'include',
+  try {
+    await openUsersPage(page)
+    const origin = new URL(page.url()).origin
+    await createPasswordUser(
+      page,
+      noRoleUser.username,
+      noRoleUser.name,
+      noRoleUser.password
+    )
+
+    await page.evaluate(async () => {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      })
     })
-  })
-  await page.goto(`${origin}/login`)
-  await loginWithPasswordUi(page, noRoleUser.username, noRoleUser.password)
-  await expect(page).toHaveURL(/\/login/)
-  await expect(page.getByRole('alert')).toContainText(
-    'insufficient permissions'
-  )
-  await loginCurrentContext(
-    page,
-    origin,
-    seededAdminUser.username,
-    seededAdminUser.password
-  )
+    await page.goto(`${origin}/login`)
+    await loginWithPasswordUi(page, noRoleUser.username, noRoleUser.password)
+    await expect(page).toHaveURL(/\/login/)
+    await expect(page.getByRole('alert')).toContainText(
+      'insufficient permissions'
+    )
+    await loginCurrentContext(
+      page,
+      origin,
+      seededAdminUser.username,
+      seededAdminUser.password
+    )
 
-  await openUsersPage(page)
-  await createPasswordUser(
-    page,
-    viewerUser.username,
-    viewerUser.name,
-    viewerUser.password
-  )
-  await createPasswordUser(
-    page,
-    managedAdminUser.username,
-    managedAdminUser.name,
-    managedAdminUser.password
-  )
+    await openUsersPage(page)
+    await createPasswordUser(
+      page,
+      viewerUser.username,
+      viewerUser.name,
+      viewerUser.password
+    )
+    await createPasswordUser(
+      page,
+      managedAdminUser.username,
+      managedAdminUser.name,
+      managedAdminUser.password
+    )
 
-  await assignBuiltInRole(page, viewerUser.username, 'viewer')
-  await assignBuiltInRole(page, managedAdminUser.username, 'admin')
+    await assignBuiltInRole(page, viewerUser.username, 'viewer')
+    await assignBuiltInRole(page, managedAdminUser.username, 'admin')
 
-  const viewerSession = await loginFreshContext(
-    browser,
-    origin,
-    viewerUser.username,
-    viewerUser.password
-  )
-  await viewerSession.page.goto(`${origin}/namespaces`)
-  await expect(
-    viewerSession.page.getByRole('link', { name: 'kube-system' })
-  ).toBeVisible()
-  await expect(
-    viewerSession.page.getByRole('button', { name: 'Settings', exact: true })
-  ).toHaveCount(0)
-  await expect(
-    viewerSession.page.getByRole('button', { name: 'Toggle Kubectl Terminal' })
-  ).toHaveCount(0)
-  await viewerSession.context.close()
+    const viewerSession = await loginFreshContext(
+      browser,
+      origin,
+      viewerUser.username,
+      viewerUser.password
+    )
+    await viewerSession.page.goto(`${origin}/namespaces`)
+    await expect(
+      viewerSession.page.getByRole('link', { name: 'kube-system' })
+    ).toBeVisible()
+    await expect(
+      viewerSession.page.getByRole('button', { name: 'Settings', exact: true })
+    ).toHaveCount(0)
+    await expect(
+      viewerSession.page.getByRole('button', { name: 'Toggle Kubectl Terminal' })
+    ).toHaveCount(0)
+    await viewerSession.context.close()
 
-  const adminSession = await loginFreshContext(
-    browser,
-    origin,
-    managedAdminUser.username,
-    managedAdminUser.password
-  )
-  await expect(
-    adminSession.page.getByRole('button', { name: 'Settings', exact: true })
-  ).toBeVisible()
-  await expect(
-    adminSession.page.getByRole('button', { name: 'Toggle Kubectl Terminal' })
-  ).toBeVisible()
-  await adminSession.context.close()
+    const adminSession = await loginFreshContext(
+      browser,
+      origin,
+      managedAdminUser.username,
+      managedAdminUser.password
+    )
+    await expect(
+      adminSession.page.getByRole('button', { name: 'Settings', exact: true })
+    ).toBeVisible()
+    await expect(
+      adminSession.page.getByRole('button', { name: 'Toggle Kubectl Terminal' })
+    ).toBeVisible()
+    await adminSession.context.close()
 
-  await openUsersPage(page)
-  await deleteUser(page, noRoleUser.username)
-  await deleteUser(page, viewerUser.username)
-  await deleteUser(page, managedAdminUser.username)
+    await openUsersPage(page)
+    await deleteUser(page, noRoleUser.username)
+    await deleteUser(page, viewerUser.username)
+    await deleteUser(page, managedAdminUser.username)
+  } finally {
+    if (!originalKubectlEnabled) {
+      await setKubectlEnabled(request, false)
+    }
+  }
 })
