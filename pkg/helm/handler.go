@@ -1,7 +1,9 @@
 package helm
 
 import (
+	"net/http"
 	"sync"
+	"time"
 
 	"github.com/fadewalk/kube-osprey/pkg/helmutil"
 	"github.com/gin-gonic/gin"
@@ -12,12 +14,14 @@ type HelmChartHandler struct {
 	indexCache     map[helmutil.RepositoryCacheKey]cachedRepositoryIndex
 	contentCacheMu sync.Mutex
 	contentCache   map[helmutil.RepositoryCacheKey]cachedChartContent
+	httpClient     *http.Client
 }
 
 func NewHelmChartHandler() *HelmChartHandler {
 	return &HelmChartHandler{
 		indexCache:   map[helmutil.RepositoryCacheKey]cachedRepositoryIndex{},
 		contentCache: map[helmutil.RepositoryCacheKey]cachedChartContent{},
+		httpClient:   &http.Client{Timeout: 10 * time.Second},
 	}
 }
 

@@ -5,7 +5,9 @@ test('admin can open global search and jump to the cluster settings tab', async 
 }) => {
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'AI SRE Operations' })
+  ).toBeVisible()
 
   await page.getByRole('button', { name: /Search resources/i }).click()
 

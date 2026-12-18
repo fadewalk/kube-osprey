@@ -27,7 +27,7 @@ KubeOsprey 不会重复实现 GPU Operator、HAMi、Kueue、Volcano、vLLM、Arg
 | **L4 推理服务** | 把权重变成可服务的在线服务 | 工作负载、服务与路由、Gateway API 资源统一查看；[Kube Proxy](./kube-proxy)直接访问 Pod/Service；[监控](./monitoring)、日志、事件定位服务异常；推理工作负载同样支持上层对象归属追踪（如 InferenceService） | [Kube Proxy](./kube-proxy) · [监控](./monitoring) · [日志](./logs) |
 | **L5 数据与存储** | 原料从哪里来、模型和 checkpoint 放哪里 | 存储卷声明、持久卷、存储类资源视图；[健康诊断](./health-diagnostics)的 storage 检查项覆盖 PVC 绑定与容量问题；事件与[资源历史](./resource-history)用于追查变更 | [健康诊断](./health-diagnostics) · [资源历史](./resource-history) |
 | **L6 高速网络** | 数据面如何把卡、节点与存储连起来 | 节点、Pod、Service、Ingress、NetworkPolicy 与 Gateway API 的统一资源视图，[相关资源](./related-resources)和拓扑视图串联依赖，日志/事件辅助定位；不替代 CNI、SR-IOV、RDMA 专项诊断工具 | [相关资源](./related-resources) · [日志中心](./log-center) |
-| **L7 平台与观测 + GitOps** | 监控、发布、多集群与治理 | [监控](./monitoring)与 PromQL 查询、[告警中心](./alert-center)、[日志中心](./log-center)、[健康诊断](./health-diagnostics)、[AI 助手](./ai-assistant)；[变更计划](./change-plans)与[资源历史](./resource-history)提供审批、回滚与审计；[Karmada 只读视图](./karmada)和多集群总览统一观察跨集群分发 | [监控](./monitoring) · [告警中心](./alert-center) · [Karmada 只读视图](./karmada) |
+| **L7 平台与观测 + GitOps** | 监控、发布、多集群与治理 | [监控](./monitoring)与 PromQL 查询、[告警中心](./alert-center)、[日志中心](./log-center)、[健康诊断](./health-diagnostics)、[AI 助手](./ai-assistant)；[变更计划](./change-plans)与[资源历史](./resource-history)提供审批、回滚与审计；多集群总览与[多集群算力](./gpu)统一观察跨集群状态与分发 | [监控](./monitoring) · [告警中心](./alert-center) · [GPU 与加速卡](./gpu) |
 
 ## KubeOsprey 是怎么把地图串起来的
 
@@ -59,7 +59,7 @@ KubeOsprey 不只是把资源按 Kind 平铺，而是尽量沿着真实关系往
 - 在线编辑 YAML、扩缩容、重启、批量改镜像、Web 终端、kubectl、Kube Proxy 访问，覆盖日常运维动作。
 - 敏感变更走**变更计划**：AI 或 CI 发起的写操作先挂起，人工批准后执行，并支持回滚。
 - **资源历史**记录资源版本变化，RBAC 与审计日志记录谁在什么时间改了什么。
-- **Karmada 只读视图**展示成员集群、资源分发与 Work 状态；GitOps 控制器（Argo CD、Flux）继续负责发布，KubeOsprey 负责观察结果、审批变更和追踪历史。
+- **多集群总览与多集群算力汇总**统一观察跨集群状态与分发结果；GitOps 控制器（Argo CD、Flux）与 Karmada 等编排控制面继续负责发布，KubeOsprey 负责观察结果、审批变更和追踪历史。
 
 ## 边界：不做什么
 

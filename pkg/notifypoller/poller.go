@@ -105,7 +105,7 @@ func (p *Poller) pollAlerts(ctx context.Context, clusterName string, cs *cluster
 			continue
 		}
 		fp := alertFingerprint(clusterName, alert)
-		if !p.markSeen(fp) {
+		if p.markSeen(fp) {
 			continue
 		}
 		if !primed {
@@ -139,7 +139,7 @@ func (p *Poller) pollEvents(ctx context.Context, clusterName string, cs *cluster
 			continue
 		}
 		fp := eventFingerprint(clusterName, event)
-		if !p.markSeen(fp) {
+		if p.markSeen(fp) {
 			continue
 		}
 		if !primed {

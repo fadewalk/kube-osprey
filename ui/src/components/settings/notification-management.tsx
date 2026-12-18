@@ -57,6 +57,16 @@ const EVENTS = [
     fallback: 'Plan awaiting approval',
   },
   {
+    key: 'plan_approved',
+    labelKey: 'notifications.events.planApproved',
+    fallback: 'Plan approved',
+  },
+  {
+    key: 'plan_rejected',
+    labelKey: 'notifications.events.planRejected',
+    fallback: 'Plan rejected',
+  },
+  {
     key: 'plan_applied',
     labelKey: 'notifications.events.planApplied',
     fallback: 'Plan applied',
@@ -404,6 +414,9 @@ export function NotificationManagement() {
                   </button>
                 </div>
               ))}
+              <p className="text-xs text-muted-foreground">
+                {t('notifications.eventsHint')}
+              </p>
             </div>
 
             <div className="flex items-center justify-between">

@@ -273,7 +273,11 @@ export function LoginPage() {
                   className="h-12 w-auto object-contain"
                 />
               ) : (
-                <img src={Logo} alt="KubeOsprey" className="h-12 w-auto object-contain" />
+                <img
+                  src={Logo}
+                  alt="KubeOsprey"
+                  className="h-12 w-auto object-contain"
+                />
               )}{' '}
               <h1 className="text-2xl font-bold">
                 {siteTitle || 'KubeOsprey'}

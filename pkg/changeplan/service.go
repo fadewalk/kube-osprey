@@ -10,6 +10,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -25,6 +26,15 @@ import (
 
 // DefaultServiceTTL matches the model default; overridable in tests.
 const DefaultServiceTTL = model.DefaultChangePlanTTL
+
+// Sentinel errors so REST callers can map step failures to precise status
+// codes; they wrap the underlying cause.
+var (
+	ErrPlanNotOpen    = errors.New("plan is not open for steps")
+	ErrToolNotAllowed = errors.New("tool not allowed in change plans")
+	ErrNotAuthorized  = errors.New("not authorized for this mutation")
+	ErrUnknownCluster = errors.New("unknown cluster")
+)
 
 type Service struct {
 	cm *cluster.ClusterManager
@@ -95,7 +105,7 @@ func (s *Service) CreatePlan(user model.User, clientName, agentSessionID, descri
 // plan. RBAC is checked against the plan creator here and again at apply time.
 func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, toolName, description string, args map[string]any) (*model.ChangePlanStep, error) {
 	if !ai.IsPlanMutationTool(toolName) {
-		return nil, fmt.Errorf("tool %q is not allowed in change plans", toolName)
+		return nil, fmt.Errorf("%w: %q", ErrToolNotAllowed, toolName)
 	}
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&model.ChangePlan{}).
@@ -105,7 +115,7 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return fmt.Errorf("plan %d is not open for steps (wrong state or owner)", planID)
+			return fmt.Errorf("%w: plan %d is not open (wrong state or owner)", ErrPlanNotOpen, planID)
 		}
 		return nil
 	}); err != nil {
@@ -114,10 +124,10 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 
 	cs, err := s.clientSet(mapString(args, "cluster"))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrUnknownCluster, err)
 	}
 	if err := s.authorize(ctx, cs, user, toolName, args); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrNotAuthorized, err)
 	}
 
 	step := &model.ChangePlanStep{
@@ -149,6 +159,16 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 		step.DryRunResponse = dryErr.Error()
 	}
 
+	// Blast radius: fill in the step's targets and quantify its impact.
+	snapshot := after
+	if snapshot == nil {
+		snapshot = before
+	}
+	impact := s.computeStepImpact(ctx, cs, toolName, args, snapshot)
+	step.Namespace = impact.Namespace
+	step.Resource = impact.Resource
+	step.AffectedJSON = marshalJSON(impact)
+
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		var count int64
 		if err := tx.Model(&model.ChangePlanStep{}).Where("plan_id = ?", planID).Count(&count).Error; err != nil {
@@ -156,6 +176,9 @@ func (s *Service) AppendStep(ctx context.Context, user model.User, planID uint, 
 		}
 		step.Seq = int(count) + 1
 		if err := tx.Create(step).Error; err != nil {
+			return err
+		}
+		if _, err := recomputeBlastRadius(tx, planID); err != nil {
 			return err
 		}
 		return tx.Model(&model.ChangePlan{}).Where("id = ?", planID).
@@ -197,14 +220,35 @@ func (s *Service) FinalizePlan(user model.User, planID uint) error {
 	klog.V(1).Infof("Change plan %d finalized by %s", planID, user.Username)
 	var plan model.ChangePlan
 	if err := model.DB.Preload("Steps").First(&plan, planID).Error; err == nil {
-		notify.DispatchPlanEvent(notify.EventPlanPending, notify.PlanEvent{
+		e := notify.PlanEvent{
 			PlanID:      plan.ID,
 			Description: plan.Description,
 			Creator:     user.Username,
 			Detail:      stepsSummary(plan.Steps),
-		})
+		}
+		fillBlastRadius(&plan, &e)
+		notify.DispatchPlanEvent(notify.EventPlanPending, e)
 	}
 	return nil
+}
+
+// fillBlastRadius decodes the plan's persisted blast-radius analysis into the
+// notification payload so approvers see the impact summary without opening
+// the console. Malformed JSON is silently skipped: notification is
+// best-effort.
+func fillBlastRadius(plan *model.ChangePlan, e *notify.PlanEvent) {
+	if plan.BlastRadiusJSON == "" {
+		return
+	}
+	br := &BlastRadius{}
+	if err := json.Unmarshal([]byte(plan.BlastRadiusJSON), br); err != nil {
+		return
+	}
+	e.RiskLevel = br.RiskLevel
+	e.AffectedGPUCount = int(br.AffectedGpuCount)
+	e.Namespaces = br.Namespaces
+	e.Nodes = br.Nodes
+	e.RiskReasons = br.RiskReasons
 }
 
 // stepsSummary renders a compact per-step list for notification bodies.
@@ -251,7 +295,17 @@ func (s *Service) ApprovePlan(approver model.User, planID uint) error {
 	klog.Infof("Change plan %d approved by %s", planID, approver.Username)
 	// Reload so the chat auto-apply sees the post-CAS APPROVED state.
 	var fresh model.ChangePlan
-	if err := model.DB.First(&fresh, planID).Error; err == nil {
+	if err := model.DB.Preload("Steps").First(&fresh, planID).Error; err == nil {
+		e := notify.PlanEvent{
+			PlanID:      fresh.ID,
+			Status:      model.ChangePlanApproved,
+			Description: fresh.Description,
+			Creator:     fresh.Username,
+			Approver:    approver.Username,
+			Detail:      stepsSummary(fresh.Steps),
+		}
+		fillBlastRadius(&fresh, &e)
+		notify.DispatchPlanEvent(notify.EventPlanApproved, e)
 		s.autoApplyChatPlan(fresh)
 	}
 	return nil
@@ -282,6 +336,19 @@ func (s *Service) RejectPlan(approver model.User, planID uint) error {
 		return fmt.Errorf("plan %d is not pending approval", planID)
 	}
 	klog.Infof("Change plan %d rejected by %s", planID, approver.Username)
+	var fresh model.ChangePlan
+	if err := model.DB.Preload("Steps").First(&fresh, planID).Error; err == nil {
+		e := notify.PlanEvent{
+			PlanID:      fresh.ID,
+			Status:      model.ChangePlanRejected,
+			Description: fresh.Description,
+			Creator:     fresh.Username,
+			Approver:    approver.Username,
+			Detail:      stepsSummary(fresh.Steps),
+		}
+		fillBlastRadius(&fresh, &e)
+		notify.DispatchPlanEvent(notify.EventPlanRejected, e)
+	}
 	return nil
 }
 
@@ -385,13 +452,16 @@ func (s *Service) applyPlanSteps(ctx context.Context, planID uint, creator model
 	if failed {
 		notifyEvent = notify.EventPlanFailed
 	}
-	notify.DispatchPlanEvent(notifyEvent, notify.PlanEvent{
+	e := notify.PlanEvent{
 		PlanID:      plan.ID,
 		Status:      finalStatus,
 		Description: plan.Description,
 		Creator:     plan.Username,
+		Approver:    plan.ApproverName,
 		Detail:      stepsSummary(plan.Steps),
-	})
+	}
+	fillBlastRadius(&plan, &e)
+	notify.DispatchPlanEvent(notifyEvent, e)
 	if failed {
 		return &plan, fmt.Errorf("%s", errMsg)
 	}
@@ -461,6 +531,14 @@ func marshalSnapshot(v map[string]any) string {
 	if v == nil {
 		return ""
 	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+
+func marshalJSON(v any) string {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return ""

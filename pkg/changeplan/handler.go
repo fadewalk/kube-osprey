@@ -1,6 +1,8 @@
 package changeplan
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +13,9 @@ import (
 	"github.com/fadewalk/kube-osprey/pkg/model"
 	"github.com/fadewalk/kube-osprey/pkg/rbac"
 )
+
+// MaxCreatePlanSteps caps how many steps a single REST-created plan may carry.
+const MaxCreatePlanSteps = 20
 
 // CanApproveChangePlans reports whether the user holds the change_plans
 // approve permission evaluated cluster-wide.
@@ -128,4 +133,107 @@ func (s *Service) RollbackChangePlan(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, plan)
+}
+
+type createChangePlanStepRequest struct {
+	ToolName    string         `json:"toolName"`
+	Description string         `json:"description"`
+	Args        map[string]any `json:"args"`
+}
+
+type createChangePlanRequest struct {
+	Description string                        `json:"description"`
+	ClientName  string                        `json:"clientName"`
+	Steps       []createChangePlanStepRequest `json:"steps"`
+}
+
+// CreateChangePlan implements the diagnostic "one-click change ticket" REST
+// endpoint: the caller submits a full plan, every step goes through RBAC
+// authorization plus a server-side dry-run, and the plan lands in PENDING for
+// human approval. The approval token never leaves the server (json:"-");
+// like chat plans, execution is triggered by the human approval itself and
+// re-checks the creator's RBAC per step. The request's clientName is ignored:
+// plans are always recorded as UIClientName so callers cannot spoof an
+// auto-apply client identity.
+func (s *Service) CreateChangePlan(c *gin.Context) {
+	user, ok := userFromGin(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
+		return
+	}
+	var req createChangePlanRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(req.Description) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "description is required"})
+		return
+	}
+	if len(req.Steps) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "at least one step is required"})
+		return
+	}
+	if len(req.Steps) > MaxCreatePlanSteps {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("too many steps: %d (max %d)", len(req.Steps), MaxCreatePlanSteps)})
+		return
+	}
+	for i, step := range req.Steps {
+		if strings.TrimSpace(step.ToolName) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("step %d: toolName is required", i+1)})
+			return
+		}
+		if step.Args == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("step %d: args is required", i+1)})
+			return
+		}
+	}
+
+	plan, _, err := s.CreatePlan(user, UIClientName, "", req.Description)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	for i, stepReq := range req.Steps {
+		if _, err := s.AppendStep(c.Request.Context(), user, plan.ID, stepReq.ToolName, stepReq.Description, stepReq.Args); err != nil {
+			// Bury the half-built plan as FAILED so no CREATED row lingers,
+			// mirroring the chat router's failure handling.
+			model.DB.Model(&model.ChangePlan{}).Where("id = ?", plan.ID).
+				Update("status", model.ChangePlanFailed)
+			c.JSON(stepErrorStatus(err), gin.H{
+				"error":     fmt.Sprintf("step %d failed: %v", i+1, err),
+				"planId":    plan.ID,
+				"planState": model.ChangePlanFailed,
+			})
+			return
+		}
+	}
+	if err := s.FinalizePlan(user, plan.ID); err != nil {
+		model.DB.Model(&model.ChangePlan{}).Where("id = ?", plan.ID).
+			Update("status", model.ChangePlanFailed)
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
+
+	fresh, err := s.GetPlanForUser(plan.ID, user, CanApproveChangePlans(user))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	// ApprovalToken carries json:"-" so the response cannot leak it.
+	c.JSON(http.StatusCreated, fresh)
+}
+
+// stepErrorStatus maps step-append failures to precise status codes.
+func stepErrorStatus(err error) int {
+	switch {
+	case errors.Is(err, ErrToolNotAllowed), errors.Is(err, ErrUnknownCluster):
+		return http.StatusBadRequest
+	case errors.Is(err, ErrNotAuthorized):
+		return http.StatusForbidden
+	case errors.Is(err, ErrPlanNotOpen):
+		return http.StatusConflict
+	default:
+		return http.StatusInternalServerError
+	}
 }

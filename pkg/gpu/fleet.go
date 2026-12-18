@@ -18,6 +18,10 @@ import (
 const (
 	fleetProbeTimeout   = 4 * time.Second
 	fleetClusterTimeout = 15 * time.Second
+
+	// fleetConcurrency bounds in-flight cluster collections, so a large fleet
+	// cannot explode into unbounded goroutines or overwhelm slow API servers.
+	fleetConcurrency = 6
 )
 
 // FleetHandler exposes a read-only roll-up across every cluster the signed-in
@@ -58,23 +62,30 @@ func (h *FleetHandler) GetFleet(c *gin.Context) {
 	}
 	sort.Strings(names)
 
-	clusters := make([]FleetOverview, len(names))
-	var wg sync.WaitGroup
-	for i, name := range names {
-		cs, hasClient := clients[name]
-		if !hasClient {
-			cs = nil
-		}
-		errMsg := clientErrors[name]
-		wg.Add(1)
-		go func(i int, name string, cs *cluster.ClientSet, errMsg string) {
-			defer wg.Done()
-			clusters[i] = collectFleetCluster(c.Request.Context(), name, cs, errMsg)
-		}(i, name, cs, errMsg)
-	}
-	wg.Wait()
+	clusters := collectFleetClusters(names, func(name string) FleetOverview {
+		return collectFleetCluster(c.Request.Context(), name, clients[name], clientErrors[name])
+	})
 
 	c.JSON(http.StatusOK, buildFleetReport(clusters))
+}
+
+// collectFleetClusters fills one overview per cluster, running at most
+// fleetConcurrency collections at a time. Results keep the input order.
+func collectFleetClusters(names []string, collect func(name string) FleetOverview) []FleetOverview {
+	clusters := make([]FleetOverview, len(names))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, fleetConcurrency)
+	for i, name := range names {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, name string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			clusters[i] = collect(name)
+		}(i, name)
+	}
+	wg.Wait()
+	return clusters
 }
 
 func collectFleetCluster(parent context.Context, name string, cs *cluster.ClientSet, clientErr string) FleetOverview {
@@ -102,15 +113,15 @@ func collectFleetCluster(parent context.Context, name string, cs *cluster.Client
 
 	ctx, cancel := context.WithTimeout(parent, fleetClusterTimeout)
 	defer cancel()
-	nodes, err := collectNodes(ctx, cs)
-	if err != nil {
-		entry.Error = err.Error()
+	snap := snapshotFor(ctx, cs, false)
+	if snap.nodesErr != nil {
+		entry.Error = snap.nodesErr.Error()
 		return entry
 	}
 
-	entry.Overview = Overview{Nodes: len(nodes)}
-	for i := range nodes {
-		n := nodes[i]
+	entry.Overview = Overview{Nodes: len(snap.nodes)}
+	for i := range snap.nodes {
+		n := &snap.nodes[i]
 		entry.Capacity += n.Allocatable
 		entry.Allocated += n.Allocated
 		entry.Free += n.Free
@@ -121,7 +132,7 @@ func collectFleetCluster(parent context.Context, name string, cs *cluster.Client
 		}
 	}
 
-	diagnosis := collectClusterDiagnosis(ctx, cs, nodes)
+	diagnosis := snap.diagnosisReport()
 	entry.PendingGPUJobs = diagnosis.Summary.PendingGPUJobs
 	entry.CriticalFindings = diagnosis.Summary.Critical
 	entry.WarningFindings = diagnosis.Summary.Warning

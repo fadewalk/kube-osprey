@@ -213,6 +213,56 @@ func toolDefinitions(cs *cluster.ClientSet) []agentToolDefinition {
 			Properties:  map[string]any{},
 		},
 		{
+			Name:        "get_gpu_overview",
+			Description: "Get a read-only overview of the cluster's GPU fleet: GPU node count, healthy vs quarantined nodes, card capacity/allocated/free, and pending GPU jobs. Use this first for GPU capacity and health questions.",
+			Properties:  map[string]any{},
+		},
+		{
+			Name:        "list_gpu_nodes",
+			Description: "List GPU-capable nodes with per-card detail: model, MIG profile, owners (including shared/vGPU cards), node health, and live DCGM telemetry (utilization, memory, temperature, power, Xid errors) when the cluster exposes it. Degrades gracefully without Prometheus. Prefer filtering by node, namespace, or pod on large clusters to keep the result compact.",
+			Properties: map[string]any{
+				"node": map[string]any{
+					"type":        "string",
+					"description": "Optional exact node name to inspect one node.",
+				},
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Optional namespace: keep only nodes whose cards are held by a workload in this namespace.",
+				},
+				"pod": map[string]any{
+					"type":        "string",
+					"description": "Optional exact pod name: keep only nodes holding a card for this pod.",
+				},
+			},
+		},
+		{
+			Name:        "get_gpu_queue",
+			Description: "Explain why GPU workloads are not scheduled yet: pending pods grouped by their top-level workload, with scheduler blocker reasons, requested GPUs, priority, and age. Read-only.",
+			Properties:  map[string]any{},
+		},
+		{
+			Name:        "get_gpu_diagnosis",
+			Description: "Get the read-only cross-layer causal GPU fault diagnosis: evidence-backed findings across node, hardware, scheduling and workload layers, including Xid errors, NCCL timeouts and vLLM/inference-engine signals. Pod log fingerprints are only included for namespaces where you hold pods/log permission. Findings may carry a suggestedPlan (a proposed remediation); never execute it directly - present it to the user and submit any fix through the change-plan approval flow.",
+			Properties:  map[string]any{},
+		},
+		{
+			Name:        "get_gpu_finops",
+			Description: "Get the read-only GPU FinOps report: static per-namespace GPU allocation and quota share, plus DCGM-backed waste candidates (idle/zombie cards), multi-GPU skew and inference service metrics. Degrades to static allocation with dcgmAvailable=false when Prometheus is absent.",
+			Properties: map[string]any{
+				"window": map[string]any{
+					"type":        "string",
+					"description": "Prometheus lookback window. Defaults to 1h.",
+					"enum":        []string{"5m", "15m", "30m", "1h", "3h", "6h", "12h", "24h", "2d", "7d"},
+				},
+				"util_threshold": map[string]any{
+					"type":        "number",
+					"description": "Idle-utilization cut-off in percent (0-100) for waste candidates. Defaults to 15.",
+					"minimum":     0,
+					"maximum":     100,
+				},
+			},
+		},
+		{
 			Name:        "apply_resource",
 			Description: "Create or update one Kubernetes resource with Server-Side Apply. Pass one complete YAML document. This is a mutation and requires user confirmation.",
 			Properties: map[string]any{

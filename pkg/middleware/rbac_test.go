@@ -591,6 +591,222 @@ func TestRBACMiddleware(t *testing.T) {
 	}
 }
 
+func TestRBACMiddlewareNonResourceRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	rolesMap := map[string]common.Role{
+		"prod-cluster-access": {
+			// Cluster access only: no resource grants of any kind.
+			Name:       "prod-cluster-access",
+			Clusters:   []string{"prod"},
+			Resources:  []string{"unrelated"},
+			Namespaces: []string{"unrelated"},
+			Verbs:      []string{"get"},
+		},
+		"dev-cluster-access": {
+			Name:       "dev-cluster-access",
+			Clusters:   []string{"dev"},
+			Resources:  []string{"*"},
+			Namespaces: []string{"*"},
+			Verbs:      []string{"*"},
+		},
+	}
+
+	tests := []struct {
+		name       string
+		method     string
+		url        string
+		route      string
+		cluster    string
+		role       string
+		wantStatus int
+	}{
+		{
+			name:       "overview allowed with cluster access",
+			method:     http.MethodGet,
+			url:        "/api/v1/overview",
+			route:      "/api/v1/overview",
+			cluster:    "prod",
+			role:       "prod-cluster-access",
+			wantStatus: http.StatusNoContent,
+		},
+		{
+			name:       "overview denied without cluster access",
+			method:     http.MethodGet,
+			url:        "/api/v1/overview",
+			route:      "/api/v1/overview",
+			cluster:    "prod",
+			role:       "dev-cluster-access",
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "health-report allowed with cluster access",
+			method:     http.MethodGet,
+			url:        "/api/v1/health-report",
+			route:      "/api/v1/health-report",
+			cluster:    "prod",
+			role:       "prod-cluster-access",
+			wantStatus: http.StatusNoContent,
+		},
+		{
+			name:       "gpu diagnosis allowed with cluster access",
+			method:     http.MethodGet,
+			url:        "/api/v1/gpu/diagnosis",
+			route:      "/api/v1/gpu/diagnosis",
+			cluster:    "prod",
+			role:       "prod-cluster-access",
+			wantStatus: http.StatusNoContent,
+		},
+		{
+			name:       "gpu diagnosis denied without cluster access",
+			method:     http.MethodGet,
+			url:        "/api/v1/gpu/diagnosis",
+			route:      "/api/v1/gpu/diagnosis",
+			cluster:    "prod",
+			role:       "dev-cluster-access",
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "cluster-prefixed overview allowed for matching cluster",
+			method:     http.MethodGet,
+			url:        "/api/v1/_clusters/prod/overview",
+			route:      "/api/v1/_clusters/:cluster/overview",
+			cluster:    "prod",
+			role:       "prod-cluster-access",
+			wantStatus: http.StatusNoContent,
+		},
+		{
+			name:       "cluster-prefixed gpu overview denied for other cluster",
+			method:     http.MethodGet,
+			url:        "/api/v1/_clusters/prod/gpu/overview",
+			route:      "/api/v1/_clusters/:cluster/gpu/overview",
+			cluster:    "prod",
+			role:       "dev-cluster-access",
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "handler-enforced route passes middleware regardless of cluster grant",
+			method:     http.MethodGet,
+			url:        "/api/v1/prometheus/query",
+			route:      "/api/v1/prometheus/query",
+			cluster:    "prod",
+			role:       "dev-cluster-access",
+			wantStatus: http.StatusNoContent,
+		},
+	}
+
+	originalConfig := rbac.RBACConfig
+	t.Cleanup(func() {
+		rbac.RBACConfig = originalConfig
+	})
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rbac.RBACConfig = &common.RolesConfig{
+				Roles:       []common.Role{rolesMap[tc.role]},
+				RoleMapping: []common.RoleMapping{{Name: tc.role, Users: []string{"alice"}}},
+			}
+
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				c.Set("user", model.User{Username: "alice"})
+				c.Set("cluster", &cluster.ClientSet{Name: tc.cluster})
+			})
+			router.Use(RBACMiddleware())
+			router.Any(tc.route, func(c *gin.Context) {
+				c.Status(http.StatusNoContent)
+			})
+
+			response := httptest.NewRecorder()
+			request := httptest.NewRequest(tc.method, tc.url, nil)
+			router.ServeHTTP(response, request)
+
+			if response.Code != tc.wantStatus {
+				t.Fatalf("%s %s returned %d, want %d; body=%s", tc.method, tc.url, response.Code, tc.wantStatus, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestMatchNonResourceRoute(t *testing.T) {
+	originalBase := common.Base
+	t.Cleanup(func() {
+		common.Base = originalBase
+	})
+
+	tests := []struct {
+		name         string
+		base         string
+		fullPath     string
+		wantMatch    bool
+		wantPolicy   nonResourceRoutePolicy
+		wantSamePath string
+	}{
+		{
+			name:      "resource routes are not matched",
+			fullPath:  "/api/v1/:group/:ver/:res/:namespace/:name",
+			wantMatch: false,
+		},
+		{
+			name:      "root api path is not matched",
+			fullPath:  "/api/v1",
+			wantMatch: false,
+		},
+		{
+			name:         "exact policy match",
+			fullPath:     "/api/v1/overview",
+			wantMatch:    true,
+			wantPolicy:   policyClusterAccess,
+			wantSamePath: "/overview",
+		},
+		{
+			name:         "cluster prefix is normalized away",
+			fullPath:     "/api/v1/_clusters/:cluster/gpu/diagnosis",
+			wantMatch:    true,
+			wantPolicy:   policyClusterAccess,
+			wantSamePath: "/gpu/",
+		},
+		{
+			name:         "base path is normalized away",
+			base:         "/kube-osprey",
+			fullPath:     "/kube-osprey/api/v1/_clusters/:cluster/overview",
+			wantMatch:    true,
+			wantPolicy:   policyClusterAccess,
+			wantSamePath: "/overview",
+		},
+		{
+			name:         "prefix policy match",
+			fullPath:     "/api/v1/_clusters/:cluster/alertmanager/silences/:silenceId",
+			wantMatch:    true,
+			wantPolicy:   policyHandlerEnforced,
+			wantSamePath: "/alertmanager/",
+		},
+		{
+			name:      "unregistered non-resource route is not matched",
+			fullPath:  "/api/v1/some-future-route",
+			wantMatch: false,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			common.Base = tc.base
+			route, ok := matchNonResourceRoute(tc.fullPath)
+			if ok != tc.wantMatch {
+				t.Fatalf("matchNonResourceRoute(%q) matched = %v, want %v", tc.fullPath, ok, tc.wantMatch)
+			}
+			if !tc.wantMatch {
+				return
+			}
+			if route.policy != tc.wantPolicy {
+				t.Fatalf("matchNonResourceRoute(%q) policy = %v, want %v", tc.fullPath, route.policy, tc.wantPolicy)
+			}
+			if route.path != tc.wantSamePath {
+				t.Fatalf("matchNonResourceRoute(%q) path = %q, want %q", tc.fullPath, route.path, tc.wantSamePath)
+			}
+		})
+	}
+}
+
 func TestIsCrossNamespaceList(t *testing.T) {
 	testCases := []struct {
 		name string

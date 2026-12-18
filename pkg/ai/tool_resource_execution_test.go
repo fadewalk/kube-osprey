@@ -5,10 +5,57 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
+
+func TestTruncateToolOutput(t *testing.T) {
+	t.Run("short output unchanged", func(t *testing.T) {
+		if got := truncateToolOutput("small"); got != "small" {
+			t.Fatalf("got %q", got)
+		}
+	})
+
+	t.Run("exactly at limit unchanged", func(t *testing.T) {
+		in := strings.Repeat("a", maxToolOutputBytes)
+		if got := truncateToolOutput(in); got != in {
+			t.Fatalf("output at the limit must not be truncated")
+		}
+	})
+
+	t.Run("ascii truncated with notice", func(t *testing.T) {
+		in := strings.Repeat("a", maxToolOutputBytes+512)
+		got := truncateToolOutput(in)
+		if !strings.HasSuffix(got, toolOutputTruncationNotice) {
+			t.Fatalf("output must end with the truncation notice, got tail %q", got[len(got)-80:])
+		}
+		if want := maxToolOutputBytes + len(toolOutputTruncationNotice); len(got) != want {
+			t.Fatalf("length = %d, want %d", len(got), want)
+		}
+		if !strings.Contains(got, "[Output truncated at 24KB") {
+			t.Fatal("notice must state the 24KB cap")
+		}
+	})
+
+	t.Run("multibyte runes stay intact", func(t *testing.T) {
+		// A one-byte prefix shifts rune boundaries so the raw byte cut at
+		// maxToolOutputBytes lands in the middle of a 3-byte rune.
+		in := "x" + strings.Repeat("世", (maxToolOutputBytes+100)/3)
+		got := truncateToolOutput(in)
+		if !utf8.ValidString(got) {
+			t.Fatal("truncated output must remain valid UTF-8")
+		}
+		if !strings.HasSuffix(got, toolOutputTruncationNotice) {
+			t.Fatal("truncated output must end with the notice")
+		}
+		body := got[:len(got)-len(toolOutputTruncationNotice)]
+		if len(body) > maxToolOutputBytes || !strings.HasSuffix(body, "世") {
+			t.Fatalf("body length = %d and must end on a rune boundary", len(body))
+		}
+	})
+}
 
 func TestObjectToYAML(t *testing.T) {
 	if got := objectToYAML(nil); got != "" {

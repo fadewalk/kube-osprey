@@ -44,9 +44,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { useAppearance } from '@/components/appearance-provider'
 import { SidebarItemIcon } from '@/components/sidebar-item-icon'
-import { Switch } from '@/components/ui/switch'
 
 interface SidebarSearchItem {
   id: string
@@ -165,15 +165,27 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
   }, [actualTheme, setTheme])
 
   const sidebarItems = useMemo<SidebarSearchItem[]>(() => {
-    const overviewTitle = t('nav.overview')
+    const aiSreHomeTitle = t('nav.aiSreHome')
+    const clusterOverviewTitle = t('nav.clusterOverview')
     const items: SidebarSearchItem[] = [
       {
-        id: 'sidebar-overview',
-        title: overviewTitle,
+        id: 'sidebar-ai-sre-home',
+        title: aiSreHomeTitle,
         url: '/',
         Icon: IconLayoutDashboard,
         groupLabel: undefined,
-        searchText: `${overviewTitle} overview dashboard /`.toLowerCase(),
+        searchText:
+          `${aiSreHomeTitle} ai sre ops overview dashboard /`.toLowerCase(),
+        isPinned: false,
+      },
+      {
+        id: 'sidebar-cluster-overview',
+        title: clusterOverviewTitle,
+        url: '/cluster-overview',
+        Icon: IconLayoutDashboard,
+        groupLabel: undefined,
+        searchText:
+          `${clusterOverviewTitle} overview dashboard cluster`.toLowerCase(),
         isPinned: false,
       },
       ...(user?.isAdmin()
@@ -676,7 +688,10 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                         resourceLabel
                       } ${result.cluster || ''}`}
                       onSelect={() => {
-                        if (result.cluster && result.cluster !== currentCluster) {
+                        if (
+                          result.cluster &&
+                          result.cluster !== currentCluster
+                        ) {
                           setCurrentCluster(result.cluster)
                         }
                         handleSelect(path)

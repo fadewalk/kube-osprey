@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { IconChartInfographic, IconRefresh } from '@tabler/icons-react'
+import { useAIChatContext } from '@/contexts/ai-chat-context'
+import {
+  IconAlertTriangle,
+  IconChartInfographic,
+  IconExternalLink,
+  IconRefresh,
+  IconSparkles,
+  IconTerminal2,
+  IconZoomIn,
+  IconZoomOut,
+} from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -18,6 +28,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import { Switch } from '@/components/ui/switch'
 
 interface TopologyObject {
   uid: string
@@ -28,6 +46,10 @@ interface TopologyObject {
   ownerUids: string[]
   createdAt: string
   placeholder?: boolean
+  status?: string
+  restarts?: number
+  ready?: string
+  health?: 'healthy' | 'warning' | 'error'
 }
 
 interface TopologyEdge {
@@ -40,9 +62,12 @@ interface TopologyResponse {
   objects: TopologyObject[]
   edges: TopologyEdge[]
   available: boolean
+  truncated?: boolean
+  limit?: number
 }
 
 type RelationFilter = 'all' | 'selector' | 'config' | 'storage'
+type RelationKind = 'owner' | TopologyEdge['type']
 
 const EDGE_STYLE: Record<
   TopologyEdge['type'],
@@ -66,6 +91,38 @@ const KIND_COLOR: Record<string, string> = {
   PersistentVolumeClaim: 'border-teal-500/50 bg-teal-500/10',
 }
 
+// Health overrides recolor the node border and add a status dot so problem
+// nodes stand out regardless of their kind tint.
+const HEALTH_BORDER: Record<NonNullable<TopologyObject['health']>, string> = {
+  healthy: 'border-green-500/60',
+  warning: 'border-amber-500/80',
+  error: 'border-red-500/90',
+}
+
+const HEALTH_DOT: Record<NonNullable<TopologyObject['health']>, string> = {
+  healthy: 'bg-green-500',
+  warning: 'bg-amber-500',
+  error: 'bg-red-500',
+}
+
+const HEALTH_BADGE: Record<NonNullable<TopologyObject['health']>, string> = {
+  healthy: 'bg-green-500/15 text-green-600',
+  warning: 'bg-amber-500/15 text-amber-600',
+  error: 'bg-red-500/15 text-red-600',
+}
+
+// Pods restarting heavily are the common crash-loop signal; 10 is the point
+// where it flips from "watch it" to "page someone".
+const RESTART_ALERT_THRESHOLD = 10
+
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 1.5
+const ZOOM_STEP = 0.1
+
+function clampZoom(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 10) / 10))
+}
+
 function resourceUrl(obj: TopologyObject): string | null {
   if (!obj.resource) {
     return null
@@ -76,6 +133,10 @@ function resourceUrl(obj: TopologyObject): string | null {
   return `/${obj.resource}/${obj.name}`
 }
 
+function isUnhealthy(obj: TopologyObject): boolean {
+  return obj.health === 'warning' || obj.health === 'error'
+}
+
 interface LayoutNode {
   obj: TopologyObject
   depth: number
@@ -84,7 +145,7 @@ interface LayoutNode {
 }
 
 const NODE_W = 180
-const NODE_H = 44
+const NODE_H = 56
 const COL_GAP = 70
 const ROW_GAP = 22
 
@@ -134,7 +195,6 @@ function buildLayout(objects: TopologyObject[]): LayoutNode[] {
     columns[Math.min(node.depth, refsDepth)].push(node)
   }
 
-  let width = 0
   columns.forEach((column, depth) => {
     column.sort((a, b) => a.obj.name.localeCompare(b.obj.name))
     const x = depth * (NODE_W + COL_GAP)
@@ -142,20 +202,82 @@ function buildLayout(objects: TopologyObject[]): LayoutNode[] {
       node.x = x
       node.y = row * (NODE_H + ROW_GAP)
     })
-    width = Math.max(width, x + NODE_W)
   })
 
   return nodes
+}
+
+function NodeCard({
+  obj,
+  selected,
+  onSelect,
+}: {
+  obj: TopologyObject
+  selected: boolean
+  onSelect: (obj: TopologyObject) => void
+}) {
+  const border = obj.health
+    ? HEALTH_BORDER[obj.health]
+    : (KIND_COLOR[obj.kind] ?? 'border-zinc-400/50 bg-zinc-400/10')
+  const bg = KIND_COLOR[obj.kind]?.split(' ')?.[1] ?? 'bg-zinc-400/10'
+  const restarts = obj.restarts ?? 0
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(obj)}
+      className={`flex h-full w-full flex-col justify-center gap-0.5 rounded-md border px-2 py-1 text-left transition-shadow hover:shadow-md ${border} ${bg} ${
+        selected ? 'ring-2 ring-primary' : ''
+      } ${obj.placeholder ? 'border-dashed' : ''}`}
+    >
+      <span className="flex items-center justify-between gap-1">
+        <span className="truncate text-xs font-medium leading-4">
+          {obj.name}
+        </span>
+        {restarts > 0 && (
+          <span
+            className={`shrink-0 rounded px-1 text-[10px] font-semibold leading-4 tabular-nums ${
+              restarts >= RESTART_ALERT_THRESHOLD
+                ? 'bg-red-500/20 text-red-600'
+                : 'bg-amber-500/20 text-amber-600'
+            }`}
+          >
+            ↻ {restarts}
+          </span>
+        )}
+      </span>
+      <span className="flex items-center gap-1 text-[10px] leading-3 text-muted-foreground">
+        {obj.health && (
+          <span
+            className={`inline-block size-1.5 shrink-0 rounded-full ${HEALTH_DOT[obj.health]}`}
+            aria-label={obj.health}
+          />
+        )}
+        <span className="shrink-0">{obj.kind}</span>
+        {obj.status && (
+          <span className="truncate" title={obj.status}>
+            · {obj.status}
+          </span>
+        )}
+      </span>
+    </button>
+  )
 }
 
 function TopologyGraph({
   objects,
   relations,
   relationFilter,
+  zoom,
+  selectedUid,
+  onSelectNode,
 }: {
   objects: TopologyObject[]
   relations: TopologyEdge[]
   relationFilter: RelationFilter
+  zoom: number
+  selectedUid: string | null
+  onSelectNode: (obj: TopologyObject) => void
 }) {
   const { t } = useTranslation()
   const nodes = useMemo(() => buildLayout(objects), [objects])
@@ -209,89 +331,310 @@ function TopologyGraph({
 
   return (
     <div className="overflow-auto rounded-lg border bg-muted/20 p-4">
-      <svg width={width} height={height} className="min-w-full">
-        {edges.map((edge, i) => {
-          const x1 = edge.from.x + NODE_W
-          const y1 = edge.from.y + NODE_H / 2
-          const x2 = edge.to.x
-          const y2 = edge.to.y + NODE_H / 2
-          const mid = (x1 + x2) / 2
-          return (
-            <path
-              key={i}
-              d={`M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`}
-              fill="none"
-              stroke="currentColor"
-              className="text-zinc-400/60"
-              strokeWidth={1.5}
-            />
-          )
-        })}
-        {relationEdges.map((edge, i) => {
-          const x1 = edge.from.x + NODE_W
-          const y1 = edge.from.y + NODE_H / 2
-          const x2 = edge.to.x
-          const y2 = edge.to.y + NODE_H / 2
-          const mid = (x1 + x2) / 2
-          const style = EDGE_STYLE[edge.type]
-          return (
-            <path
-              key={`rel-${i}`}
-              d={`M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`}
-              fill="none"
-              stroke={style.stroke}
-              strokeDasharray={style.dash}
-              strokeWidth={1.5}
-              opacity={0.75}
-            />
-          )
-        })}
-        {nodes.map((node) => {
-          const url = resourceUrl(node.obj)
-          return (
-            <g key={node.obj.uid}>
-              <foreignObject
-                x={node.x}
-                y={node.y}
-                width={NODE_W}
-                height={NODE_H}
-              >
-                {url ? (
-                  <Link
-                    to={url}
-                    className={`flex h-full flex-col justify-center rounded-md border px-2 py-1 transition-shadow hover:shadow-md ${
-                      KIND_COLOR[node.obj.kind] ??
-                      'border-zinc-400/50 bg-zinc-400/10'
-                    }`}
-                  >
-                    <span className="truncate text-xs font-medium leading-4">
-                      {node.obj.name}
-                    </span>
-                    <span className="text-[10px] leading-3 text-muted-foreground">
-                      {node.obj.kind}
-                    </span>
-                  </Link>
-                ) : (
-                  <div
-                    className={`flex h-full flex-col justify-center rounded-md border border-dashed px-2 py-1 ${
-                      KIND_COLOR[node.obj.kind] ??
-                      'border-zinc-400/50 bg-zinc-400/10'
-                    }`}
-                  >
-                    <span className="truncate text-xs font-medium leading-4">
-                      {node.obj.name}
-                    </span>
-                    <span className="text-[10px] leading-3 text-muted-foreground">
-                      {node.obj.kind}
-                    </span>
-                  </div>
-                )}
-              </foreignObject>
-            </g>
-          )
-        })}
-      </svg>
+      {/* Sized wrapper keeps the scrollbar in sync with the scaled canvas. */}
+      <div style={{ width: width * zoom, height: height * zoom }}>
+        <svg
+          width={width}
+          height={height}
+          style={{
+            transform: `scale(${zoom})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          {edges.map((edge, i) => {
+            const x1 = edge.from.x + NODE_W
+            const y1 = edge.from.y + NODE_H / 2
+            const x2 = edge.to.x
+            const y2 = edge.to.y + NODE_H / 2
+            const mid = (x1 + x2) / 2
+            return (
+              <path
+                key={i}
+                d={`M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`}
+                fill="none"
+                stroke="currentColor"
+                className="text-zinc-400/60"
+                strokeWidth={1.5}
+              />
+            )
+          })}
+          {relationEdges.map((edge, i) => {
+            const x1 = edge.from.x + NODE_W
+            const y1 = edge.from.y + NODE_H / 2
+            const x2 = edge.to.x
+            const y2 = edge.to.y + NODE_H / 2
+            const mid = (x1 + x2) / 2
+            const style = EDGE_STYLE[edge.type]
+            return (
+              <path
+                key={`rel-${i}`}
+                d={`M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`}
+                fill="none"
+                stroke={style.stroke}
+                strokeDasharray={style.dash}
+                strokeWidth={1.5}
+                opacity={0.75}
+              />
+            )
+          })}
+          {nodes.map((node) => (
+            <foreignObject
+              key={node.obj.uid}
+              x={node.x}
+              y={node.y}
+              width={NODE_W}
+              height={NODE_H}
+            >
+              <NodeCard
+                obj={node.obj}
+                selected={selectedUid === node.obj.uid}
+                onSelect={onSelectNode}
+              />
+            </foreignObject>
+          ))}
+        </svg>
+      </div>
     </div>
+  )
+}
+
+function relationLabelKey(rel: RelationKind): string {
+  switch (rel) {
+    case 'owner':
+      return 'topology.relations.owner'
+    case 'selector':
+      return 'topology.relations.selector'
+    case 'config':
+      return 'topology.relations.config'
+    case 'storage':
+      return 'topology.relations.storage'
+  }
+}
+
+function NodeTroubleshootingSheet({
+  obj,
+  objects,
+  relations,
+  onClose,
+  onSelectNode,
+}: {
+  obj: TopologyObject | null
+  objects: TopologyObject[]
+  relations: TopologyEdge[]
+  onClose: () => void
+  onSelectNode: (obj: TopologyObject) => void
+}) {
+  const { t } = useTranslation()
+  const { openChatWithPrompt } = useAIChatContext()
+
+  const neighbors = useMemo(() => {
+    const upstream: { obj: TopologyObject; rel: RelationKind }[] = []
+    const downstream: { obj: TopologyObject; rel: RelationKind }[] = []
+    if (!obj) {
+      return { upstream, downstream }
+    }
+    const byUid = new Map(objects.map((o) => [o.uid, o]))
+    const seen = new Set<string>()
+    const push = (
+      list: { obj: TopologyObject; rel: RelationKind }[],
+      target: TopologyObject | undefined,
+      rel: RelationKind
+    ) => {
+      if (!target || target.uid === obj.uid) {
+        return
+      }
+      const key = `${target.uid}|${rel}`
+      if (seen.has(key)) {
+        return
+      }
+      seen.add(key)
+      list.push({ obj: target, rel })
+    }
+    for (const uid of obj.ownerUids) {
+      push(upstream, byUid.get(uid), 'owner')
+    }
+    for (const other of objects) {
+      if (other.ownerUids.includes(obj.uid)) {
+        push(downstream, other, 'owner')
+      }
+    }
+    for (const edge of relations) {
+      if (edge.from === obj.uid) {
+        push(downstream, byUid.get(edge.to), edge.type)
+      } else if (edge.to === obj.uid) {
+        push(upstream, byUid.get(edge.from), edge.type)
+      }
+    }
+    return { upstream, downstream }
+  }, [obj, objects, relations])
+
+  if (!obj) {
+    return null
+  }
+
+  const url = resourceUrl(obj)
+  const isPod = obj.kind === 'Pod' || obj.resource === 'pods'
+
+  const diagnoseWithAI = () => {
+    const parts = [
+      `Diagnose the Kubernetes ${obj.kind} "${obj.namespace ? `${obj.namespace}/` : ''}${obj.name}".`,
+    ]
+    if (obj.status) {
+      parts.push(`Current status: ${obj.status}.`)
+    }
+    if (obj.ready) {
+      parts.push(`Ready: ${obj.ready}.`)
+    }
+    if (obj.restarts) {
+      parts.push(`Container restarts: ${obj.restarts}.`)
+    }
+    parts.push(
+      'Analyze the likely root cause and provide concrete troubleshooting steps.'
+    )
+    openChatWithPrompt(parts.join(' '), { autoSend: true })
+  }
+
+  const detailRows: { label: string; value: string }[] = [
+    { label: t('common.fields.kind', 'Kind'), value: obj.kind },
+    {
+      label: t('common.fields.namespace', 'Namespace'),
+      value: obj.namespace || '-',
+    },
+    { label: t('common.fields.name', 'Name'), value: obj.name },
+    { label: t('common.fields.status', 'Status'), value: obj.status || '-' },
+    { label: t('topology.ready', 'Ready'), value: obj.ready || '-' },
+    {
+      label: t('topology.restarts', 'Restarts'),
+      value: obj.restarts !== undefined ? String(obj.restarts) : '-',
+    },
+  ]
+
+  const renderNeighborList = (
+    title: string,
+    list: { obj: TopologyObject; rel: RelationKind }[]
+  ) => (
+    <div className="space-y-1.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {title}
+      </h3>
+      {list.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t('topology.sheet.noRelations', 'None')}
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {list.map((item) => (
+            <li key={`${item.obj.uid}-${item.rel}`}>
+              <button
+                type="button"
+                onClick={() => onSelectNode(item.obj)}
+                className="flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                    {item.obj.kind}
+                  </span>
+                  <span className="truncate font-medium">{item.obj.name}</span>
+                  {isUnhealthy(item.obj) && (
+                    <span
+                      className={`inline-block size-1.5 shrink-0 rounded-full ${HEALTH_DOT[item.obj.health!]}`}
+                    />
+                  )}
+                </span>
+                <span className="shrink-0 text-[10px] text-muted-foreground">
+                  {t(relationLabelKey(item.rel))}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+
+  return (
+    <Sheet open={!!obj} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md"
+      >
+        <SheetHeader>
+          <SheetTitle className="flex items-center gap-2 break-all pr-6">
+            {obj.health && (
+              <span
+                className={`inline-block size-2 shrink-0 rounded-full ${HEALTH_DOT[obj.health]}`}
+              />
+            )}
+            {obj.name}
+          </SheetTitle>
+          <SheetDescription>
+            {obj.kind}
+            {obj.namespace ? ` · ${obj.namespace}` : ''}
+            {obj.placeholder
+              ? ` · ${t('topology.sheet.placeholder', 'unsynced reference')}`
+              : ''}
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="space-y-5 px-4 pb-6">
+          {obj.health && (
+            <span
+              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${HEALTH_BADGE[obj.health]}`}
+            >
+              {t(`topology.health.${obj.health}`, obj.health)}
+            </span>
+          )}
+
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            {detailRows.map((row) => (
+              <div
+                key={row.label}
+                className="col-span-2 grid grid-cols-subgrid"
+              >
+                <dt className="text-muted-foreground">{row.label}</dt>
+                <dd className="break-all font-medium tabular-nums">
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="flex flex-wrap gap-2">
+            {url && (
+              <Button asChild size="sm">
+                <Link to={url}>
+                  <IconExternalLink className="size-4" />
+                  {t('topology.sheet.openResource', 'Open resource')}
+                </Link>
+              </Button>
+            )}
+            {isPod && (
+              <Button asChild size="sm" variant="outline">
+                <Link
+                  to={`/logs?namespace=${encodeURIComponent(obj.namespace)}&pod=${encodeURIComponent(obj.name)}`}
+                >
+                  <IconTerminal2 className="size-4" />
+                  {t('topology.sheet.viewLogs', 'View pod logs')}
+                </Link>
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={diagnoseWithAI}>
+              <IconSparkles className="size-4" />
+              {t('topology.sheet.aiDiagnose', 'AI diagnose')}
+            </Button>
+          </div>
+
+          {renderNeighborList(
+            t('topology.sheet.upstream', 'Upstream (dependencies)'),
+            neighbors.upstream
+          )}
+          {renderNeighborList(
+            t('topology.sheet.downstream', 'Downstream (dependents)'),
+            neighbors.downstream
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -299,6 +642,9 @@ export function TopologyPage() {
   const { t } = useTranslation()
   const [namespace, setNamespace] = useState<string>('default')
   const [relationFilter, setRelationFilter] = useState<RelationFilter>('all')
+  const [unhealthyOnly, setUnhealthyOnly] = useState(false)
+  const [zoom, setZoom] = useState(1)
+  const [selectedUid, setSelectedUid] = useState<string | null>(null)
   const cluster = getCurrentCluster()
 
   const { data: namespaces } = useQuery({
@@ -329,6 +675,21 @@ export function TopologyPage() {
     return () => clearInterval(timer)
   }, [])
 
+  const visibleObjects = useMemo(() => {
+    const objects = data?.objects ?? []
+    if (!unhealthyOnly) {
+      return objects
+    }
+    return objects.filter(isUnhealthy)
+  }, [data, unhealthyOnly])
+
+  const selected = useMemo(
+    () => (data?.objects ?? []).find((o) => o.uid === selectedUid) ?? null,
+    [data, selectedUid]
+  )
+
+  const selectNode = (obj: TopologyObject) => setSelectedUid(obj.uid)
+
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -354,6 +715,9 @@ export function TopologyPage() {
               />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="_all">
+                {t('topology.allNamespaces', 'All namespaces')}
+              </SelectItem>
               {(namespaces ?? ['default']).map((ns) => (
                 <SelectItem key={ns} value={ns}>
                   {ns}
@@ -373,6 +737,22 @@ export function TopologyPage() {
           'Ownership graph from the sync engine: workloads point to their ReplicaSets and pods. Click a node to open the resource.'
         )}
       </p>
+
+      {data?.truncated && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"
+        >
+          <IconAlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {t(
+              'topology.truncated',
+              'Result truncated at {{limit}} objects — pick a single namespace to see the complete graph.',
+              { limit: data.limit ?? 0 }
+            )}
+          </span>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
@@ -408,26 +788,67 @@ export function TopologyPage() {
             {t('topology.relations.storage', 'Volume claim')}
           </span>
         </div>
-        <Select
-          value={relationFilter}
-          onValueChange={(v) => setRelationFilter(v as RelationFilter)}
-        >
-          <SelectTrigger className="w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('topology.relations.all')}</SelectItem>
-            <SelectItem value="selector">
-              {t('topology.relations.selector')}
-            </SelectItem>
-            <SelectItem value="config">
-              {t('topology.relations.config')}
-            </SelectItem>
-            <SelectItem value="storage">
-              {t('topology.relations.storage')}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              checked={unhealthyOnly}
+              onCheckedChange={setUnhealthyOnly}
+              aria-label={t('topology.unhealthyOnly', 'Unhealthy only')}
+            />
+            {t('topology.unhealthyOnly', 'Unhealthy only')}
+          </label>
+          <Select
+            value={relationFilter}
+            onValueChange={(v) => setRelationFilter(v as RelationFilter)}
+          >
+            <SelectTrigger className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('topology.relations.all')}</SelectItem>
+              <SelectItem value="selector">
+                {t('topology.relations.selector')}
+              </SelectItem>
+              <SelectItem value="config">
+                {t('topology.relations.config')}
+              </SelectItem>
+              <SelectItem value="storage">
+                {t('topology.relations.storage')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setZoom((z) => clampZoom(z - ZOOM_STEP))}
+              disabled={zoom <= MIN_ZOOM}
+              aria-label={t('topology.zoomOut', 'Zoom out')}
+            >
+              <IconZoomOut className="size-4" />
+            </Button>
+            <span className="w-11 text-center text-xs tabular-nums">
+              {Math.round(zoom * 100)}%
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setZoom((z) => clampZoom(z + ZOOM_STEP))}
+              disabled={zoom >= MAX_ZOOM}
+              aria-label={t('topology.zoomIn', 'Zoom in')}
+            >
+              <IconZoomIn className="size-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setZoom(1)}
+              disabled={zoom === 1}
+            >
+              {t('topology.zoomReset', 'Reset')}
+            </Button>
+          </div>
+        </div>
       </div>
 
       {isLoading ? (
@@ -436,11 +857,29 @@ export function TopologyPage() {
         </div>
       ) : (
         data && (
-          <TopologyGraph
-            objects={data.objects}
-            relations={data.edges ?? []}
-            relationFilter={relationFilter}
-          />
+          <>
+            {visibleObjects.length === 0 && data.objects.length > 0 ? (
+              <div className="flex items-center justify-center rounded-lg border p-10 text-sm text-muted-foreground">
+                {t('topology.allHealthy', 'No unhealthy objects in this view.')}
+              </div>
+            ) : (
+              <TopologyGraph
+                objects={visibleObjects}
+                relations={data.edges ?? []}
+                relationFilter={relationFilter}
+                zoom={zoom}
+                selectedUid={selectedUid}
+                onSelectNode={selectNode}
+              />
+            )}
+            <NodeTroubleshootingSheet
+              obj={selected}
+              objects={data.objects ?? []}
+              relations={data.edges ?? []}
+              onClose={() => setSelectedUid(null)}
+              onSelectNode={selectNode}
+            />
+          </>
         )
       )}
     </div>

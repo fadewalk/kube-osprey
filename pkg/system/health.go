@@ -13,7 +13,9 @@ import (
 	"github.com/gin-gonic/gin"
 	prommodel "github.com/prometheus/common/model"
 	"golang.org/x/sync/errgroup"
+	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -68,23 +70,41 @@ func GetHealthReport(c *gin.Context) {
 		return
 	}
 
-	checks := []HealthCheck{}
-	controlPlane := []ControlPlaneComponent{}
-	topNodes := []NodeUsage{}
-	topPods := []PodUsage{}
+	// Every goroutine writes only its own result variable; results are merged
+	// single-threaded after g.Wait() so the report is race-free and its check
+	// order is deterministic.
+	var (
+		nodeResult     []HealthCheck
+		podResult      []HealthCheck
+		pvcResult      []HealthCheck
+		serviceResult  []HealthCheck
+		workloadResult []HealthCheck
+	)
+	var controlPlane []ControlPlaneComponent
+	var topNodes []NodeUsage
+	var topPods []PodUsage
+	promUnavailable := false
 
 	g, gctx := errgroup.WithContext(ctx)
 
 	g.Go(func() error {
-		checks = append(checks, nodeChecks(gctx, cs)...)
+		nodeResult = nodeChecks(gctx, cs)
 		return nil
 	})
 	g.Go(func() error {
-		checks = append(checks, podChecks(gctx, cs)...)
+		podResult = podChecks(gctx, cs)
 		return nil
 	})
 	g.Go(func() error {
-		checks = append(checks, pvcChecks(gctx, cs)...)
+		pvcResult = pvcChecks(gctx, cs)
+		return nil
+	})
+	g.Go(func() error {
+		serviceResult = serviceChecks(gctx, cs)
+		return nil
+	})
+	g.Go(func() error {
+		workloadResult = workloadChecks(gctx, cs)
 		return nil
 	})
 	g.Go(func() error {
@@ -97,15 +117,12 @@ func GetHealthReport(c *gin.Context) {
 		}
 		qctx, cancel := context.WithTimeout(gctx, healthQueryTimeout)
 		defer cancel()
-		var promErr error
-		topNodes, topPods, promErr = usageTopLists(qctx, cs)
-		if promErr != nil {
-			checks = append(checks, HealthCheck{
-				ID:       "prometheus_unavailable",
-				Category: "platform",
-				Severity: "warning",
-			})
+		nodes, pods, err := usageTopLists(qctx, cs)
+		if err != nil {
+			promUnavailable = true
+			return nil
 		}
+		topNodes, topPods = nodes, pods
 		return nil
 	})
 
@@ -114,6 +131,19 @@ func GetHealthReport(c *gin.Context) {
 		return
 	}
 
+	checks := []HealthCheck{}
+	checks = append(checks, nodeResult...)
+	checks = append(checks, podResult...)
+	checks = append(checks, pvcResult...)
+	checks = append(checks, serviceResult...)
+	checks = append(checks, workloadResult...)
+	if promUnavailable {
+		checks = append(checks, HealthCheck{
+			ID:       "prometheus_unavailable",
+			Category: "platform",
+			Severity: "warning",
+		})
+	}
 	if cs.PromClient == nil {
 		checks = append(checks, HealthCheck{
 			ID:       "prometheus_not_configured",
@@ -183,6 +213,8 @@ func nodeChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
 	return checks
 }
 
+const reasonOOMKilled = "OOMKilled"
+
 func podChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
 	var pods v1.PodList
 	if err := cs.K8sClient.List(ctx, &pods); err != nil {
@@ -195,11 +227,24 @@ func podChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
 		imageSample   string
 		stuckPending  int
 		pendingSample string
+		oomKilled     int
+		oomSample     string
 	)
 	now := time.Now()
 	for i := range pods.Items {
 		pod := &pods.Items[i]
-		if pod.Status.Phase == v1.PodSucceeded || pod.Status.Phase == v1.PodFailed {
+		if pod.Status.Phase == v1.PodSucceeded {
+			continue
+		}
+		if pod.Status.Phase == v1.PodFailed {
+			// Terminal pods carry no live container state, but an OOMKilled
+			// termination explains the failure and is still worth surfacing.
+			if count := podOOMKilledRestart(pod); count > 0 {
+				oomKilled += count
+				if oomSample == "" {
+					oomSample = pod.Namespace + "/" + pod.Name
+				}
+			}
 			continue
 		}
 		if pod.Status.Phase == v1.PodPending && pod.CreationTimestamp.Time.Before(now.Add(-10*time.Minute)) {
@@ -209,30 +254,76 @@ func podChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
 			}
 			continue
 		}
-		for _, status := range pod.Status.ContainerStatuses {
-			waiting := status.State.Waiting
-			if waiting == nil {
-				continue
-			}
-			switch waiting.Reason {
-			case "CrashLoopBackOff":
-				crashloops++
-				if crashSample == "" {
-					crashSample = pod.Namespace + "/" + pod.Name
+		for j := range pod.Status.ContainerStatuses {
+			status := &pod.Status.ContainerStatuses[j]
+			if waiting := status.State.Waiting; waiting != nil {
+				switch waiting.Reason {
+				case "CrashLoopBackOff":
+					// Already flagged as crashlooping; reporting its previous
+					// OOM termination too would double-count the container.
+					crashloops++
+					if crashSample == "" {
+						crashSample = pod.Namespace + "/" + pod.Name
+					}
+					continue
+				case "ImagePullBackOff", "ErrImagePull":
+					imagePulls++
+					if imageSample == "" {
+						imageSample = pod.Namespace + "/" + pod.Name
+					}
+					continue
 				}
-			case "ImagePullBackOff", "ErrImagePull":
-				imagePulls++
-				if imageSample == "" {
-					imageSample = pod.Namespace + "/" + pod.Name
+			}
+			if status.RestartCount > 0 && containerStatusOOMKilled(status) {
+				oomKilled++
+				if oomSample == "" {
+					oomSample = pod.Namespace + "/" + pod.Name
+				}
+			}
+		}
+		for j := range pod.Status.InitContainerStatuses {
+			status := &pod.Status.InitContainerStatuses[j]
+			if status.RestartCount > 0 && containerStatusOOMKilled(status) {
+				oomKilled++
+				if oomSample == "" {
+					oomSample = pod.Namespace + "/" + pod.Name
 				}
 			}
 		}
 	}
 	var checks []HealthCheck
 	checks = appendCheck(checks, "pod_crashloop", "workloads", "critical", crashloops, crashSample)
+	checks = appendCheck(checks, "pod_oom_killed", "workloads", "critical", oomKilled, oomSample)
 	checks = appendCheck(checks, "pod_image_pull", "workloads", "warning", imagePulls, imageSample)
 	checks = appendCheck(checks, "pod_stuck_pending", "workloads", "warning", stuckPending, pendingSample)
 	return checks
+}
+
+// podOOMKilledRestart counts OOM-killed terminations in a terminal pod, where
+// RestartCount may legitimately be zero.
+func podOOMKilledRestart(pod *v1.Pod) int {
+	count := 0
+	for i := range pod.Status.ContainerStatuses {
+		if containerStatusOOMKilled(&pod.Status.ContainerStatuses[i]) {
+			count++
+		}
+	}
+	for i := range pod.Status.InitContainerStatuses {
+		if containerStatusOOMKilled(&pod.Status.InitContainerStatuses[i]) {
+			count++
+		}
+	}
+	return count
+}
+
+// containerStatusOOMKilled reports whether the container's current or previous
+// termination was caused by the kernel OOM killer.
+func containerStatusOOMKilled(status *v1.ContainerStatus) bool {
+	return terminatedOOMKilled(status.State.Terminated) || terminatedOOMKilled(status.LastTerminationState.Terminated)
+}
+
+func terminatedOOMKilled(terminated *v1.ContainerStateTerminated) bool {
+	return terminated != nil && terminated.Reason == reasonOOMKilled
 }
 
 func pvcChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
@@ -254,6 +345,119 @@ func pvcChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
 		}
 	}
 	return appendCheck(nil, "pvc_pending", "storage", "warning", pending, sample)
+}
+
+// serviceChecks flags selector-based Services whose endpoints have no ready
+// address. ExternalName and selector-less Services (including headless ones
+// without a selector) are skipped because the control plane never manages
+// their endpoints.
+func serviceChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
+	var services v1.ServiceList
+	if err := cs.K8sClient.List(ctx, &services); err != nil {
+		return nil
+	}
+	var endpoints v1.EndpointsList
+	if err := cs.K8sClient.List(ctx, &endpoints); err != nil {
+		return nil
+	}
+	readyByService := map[string]bool{}
+	for i := range endpoints.Items {
+		ep := &endpoints.Items[i]
+		ready := false
+		for _, subset := range ep.Subsets {
+			if len(subset.Addresses) > 0 {
+				ready = true
+				break
+			}
+		}
+		readyByService[ep.Namespace+"/"+ep.Name] = ready
+	}
+	var (
+		noEndpoints int
+		sample      string
+	)
+	for i := range services.Items {
+		svc := &services.Items[i]
+		if svc.Spec.Type == v1.ServiceTypeExternalName || len(svc.Spec.Selector) == 0 {
+			continue
+		}
+		key := svc.Namespace + "/" + svc.Name
+		if ready, found := readyByService[key]; found {
+			if ready {
+				continue
+			}
+		} else if serviceHasReadyEndpointSlice(ctx, cs, svc) {
+			// No legacy Endpoints object: fall back to EndpointSlices, which
+			// is the only source of truth on newer clusters.
+			continue
+		}
+		noEndpoints++
+		if sample == "" {
+			sample = key
+		}
+	}
+	return appendCheck(nil, "service_no_endpoints", "workloads", "warning", noEndpoints, sample)
+}
+
+func serviceHasReadyEndpointSlice(ctx context.Context, cs *cluster.ClientSet, svc *v1.Service) bool {
+	var sliceList discoveryv1.EndpointSliceList
+	if err := cs.K8sClient.List(ctx, &sliceList,
+		client.InNamespace(svc.Namespace),
+		client.MatchingLabels{discoveryv1.LabelServiceName: svc.Name}); err != nil {
+		return false
+	}
+	for i := range sliceList.Items {
+		for _, endpoint := range sliceList.Items[i].Endpoints {
+			if endpoint.Conditions.Ready != nil && *endpoint.Conditions.Ready && len(endpoint.Addresses) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// workloadChecks flags workloads running below their desired replica count.
+// List failures are ignored per workload kind so partial RBAC scope or a
+// transient cache error never breaks the rest of the report.
+func workloadChecks(ctx context.Context, cs *cluster.ClientSet) []HealthCheck {
+	var (
+		degraded int
+		sample   string
+	)
+	flag := func(kind, namespace, name string) {
+		degraded++
+		if sample == "" {
+			sample = kind + "/" + namespace + "/" + name
+		}
+	}
+	var deployments appsv1.DeploymentList
+	if err := cs.K8sClient.List(ctx, &deployments); err == nil {
+		for i := range deployments.Items {
+			d := &deployments.Items[i]
+			if d.Spec.Replicas != nil && *d.Spec.Replicas > 0 && d.Status.ReadyReplicas < *d.Spec.Replicas {
+				flag("deployment", d.Namespace, d.Name)
+			}
+		}
+	}
+	var sets appsv1.StatefulSetList
+	if err := cs.K8sClient.List(ctx, &sets); err == nil {
+		for i := range sets.Items {
+			s := &sets.Items[i]
+			if s.Spec.Replicas != nil && *s.Spec.Replicas > 0 && s.Status.ReadyReplicas < *s.Spec.Replicas {
+				flag("statefulset", s.Namespace, s.Name)
+			}
+		}
+	}
+	var daemons appsv1.DaemonSetList
+	if err := cs.K8sClient.List(ctx, &daemons); err == nil {
+		for i := range daemons.Items {
+			d := &daemons.Items[i]
+			if d.Status.NumberUnavailable > 0 {
+				flag("daemonset", d.Namespace, d.Name)
+			}
+		}
+	}
+	return appendCheck(nil, "workload_degraded", "workloads", "warning", degraded, sample)
 }
 
 func controlPlaneChecks(ctx context.Context, cs *cluster.ClientSet) []ControlPlaneComponent {

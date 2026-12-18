@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '@/contexts/auth-context'
 import { IconBell, IconKey, IconShieldHalf } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { fetchAlerts } from '@/lib/api/alertmanager'
 import { usePendingChangePlanCount } from '@/lib/api/changeplans'
-import { useAuth } from '@/contexts/auth-context'
 import { useCluster } from '@/hooks/use-cluster'
 import { Button } from '@/components/ui/button'
 import {
@@ -83,10 +83,7 @@ export function NotificationMenu() {
     })
   }
 
-  const total = items.reduce(
-    (sum, item) => sum + (item.count ?? 1),
-    0
-  )
+  const total = items.reduce((sum, item) => sum + (item.count ?? 1), 0)
 
   return (
     <DropdownMenu>
@@ -112,7 +109,10 @@ export function NotificationMenu() {
         <DropdownMenuSeparator />
         {items.length === 0 ? (
           <p className="text-muted-foreground px-2 py-3 text-sm">
-            {t('notificationCenter.empty', 'Nothing needs your attention right now.')}
+            {t(
+              'notificationCenter.empty',
+              'Nothing needs your attention right now.'
+            )}
           </p>
         ) : (
           items.map((item) => (

@@ -57,6 +57,8 @@ const defaultCapabilities: BootstrapCapabilities = {
   aiEnabled: false,
   kubectlEnabled: false,
   nodeTerminalEnabled: false,
+  // True so cost views don't flash hidden while the bootstrap loads.
+  finopsCostDisplayEnabled: true,
 }
 
 export function useAuth() {

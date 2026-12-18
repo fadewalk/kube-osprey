@@ -14,6 +14,7 @@ vi.mock('./auth-context', () => ({
   useAuth: mockUseAuth,
 }))
 
+const aiOpsGroupId = 'sidebar-groups-aiops'
 const workloadsGroupId = 'sidebar-groups-workloads'
 const applicationGroupId = 'sidebar-groups-application'
 const trafficGroupId = 'sidebar-groups-traffic'
@@ -211,6 +212,7 @@ describe('SidebarConfigProvider', () => {
 
     expect(screen.getByTestId('group-order')).toHaveTextContent(
       [
+        aiOpsGroupId,
         applicationGroupId,
         workloadsGroupId,
         trafficGroupId,
@@ -225,6 +227,7 @@ describe('SidebarConfigProvider', () => {
     await waitFor(() =>
       expect(screen.getByTestId('group-order')).toHaveTextContent(
         [
+          aiOpsGroupId,
           workloadsGroupId,
           applicationGroupId,
           trafficGroupId,
@@ -240,6 +243,7 @@ describe('SidebarConfigProvider', () => {
     await waitFor(() =>
       expect(screen.getByTestId('group-order')).toHaveTextContent(
         [
+          aiOpsGroupId,
           applicationGroupId,
           workloadsGroupId,
           trafficGroupId,
@@ -255,6 +259,7 @@ describe('SidebarConfigProvider', () => {
     await waitFor(() =>
       expect(screen.getByTestId('group-order')).toHaveTextContent(
         [
+          aiOpsGroupId,
           applicationGroupId,
           trafficGroupId,
           workloadsGroupId,

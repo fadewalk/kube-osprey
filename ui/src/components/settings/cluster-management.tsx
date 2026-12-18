@@ -493,7 +493,10 @@ export function ClusterManagement() {
       return false
     }
     if (statusFilter === 'healthy' && !isHealthy(cluster)) return false
-    if (statusFilter === 'attention' && !(cluster.enabled && !isHealthy(cluster)))
+    if (
+      statusFilter === 'attention' &&
+      !(cluster.enabled && !isHealthy(cluster))
+    )
       return false
     if (statusFilter === 'disabled' && cluster.enabled) return false
     if (agentFilter === 'agent' && !cluster.clusterAgent) return false
@@ -629,12 +632,18 @@ export function ClusterManagement() {
               {(
                 [
                   ['all', t('clusterManagement.filter.all', 'All')],
-                  ['healthy', t('clusterManagement.health.connected', 'Healthy')],
+                  [
+                    'healthy',
+                    t('clusterManagement.health.connected', 'Healthy'),
+                  ],
                   [
                     'attention',
                     t('clusterManagement.summary.attention', 'Needs attention'),
                   ],
-                  ['disabled', t('clusterManagement.health.disabled', 'Disabled')],
+                  [
+                    'disabled',
+                    t('clusterManagement.health.disabled', 'Disabled'),
+                  ],
                 ] as const
               ).map(([value, label]) => (
                 <Button

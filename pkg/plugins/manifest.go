@@ -39,10 +39,8 @@ type Manifest struct {
 }
 
 type Requirements struct {
-	// KubeOsprey is the host version range. Kite is the legacy spelling kept
-	// for plugin manifests built against the original upstream SDK.
+	// KubeOsprey is the host version range required by the plugin.
 	KubeOsprey string `json:"kubeOsprey,omitempty"`
-	Kite       string `json:"kite,omitempty"`
 }
 
 type Theme struct {
@@ -128,9 +126,6 @@ func checkCompatibility(sdkVersion string, r Requirements) error {
 		return fmt.Errorf("plugin was built with SDK %s; this KubeOsprey supports SDK %s", sdkVersion, supportedSDKVersions)
 	}
 	hostRangeStr := r.KubeOsprey
-	if hostRangeStr == "" {
-		hostRangeStr = r.Kite
-	}
 	if hostRangeStr == "" {
 		return fmt.Errorf("requires.kubeOsprey is required")
 	}

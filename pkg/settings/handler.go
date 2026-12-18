@@ -64,6 +64,7 @@ func generalSettingResponse(setting *model.GeneralSetting) gin.H {
 		"passwordHistoryCount":          setting.PasswordHistoryCount,
 		"auditRetentionDays":            setting.AuditRetentionDays,
 		"auditSkippedModules":           setting.AuditSkippedModules,
+		"finopsCostDisplayEnabled":      setting.FinopsCostDisplayEnabled,
 	}
 }
 
@@ -107,6 +108,8 @@ type UpdateGeneralSettingRequest struct {
 
 	AuditRetentionDays  *int    `json:"auditRetentionDays"`
 	AuditSkippedModules *string `json:"auditSkippedModules"`
+
+	FinopsCostDisplayEnabled *bool `json:"finopsCostDisplayEnabled"`
 }
 
 func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
@@ -355,6 +358,9 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 	}
 	if req.AuditSkippedModules != nil {
 		updates["audit_skipped_modules"] = normalizeAuditSkippedModules(*req.AuditSkippedModules)
+	}
+	if req.FinopsCostDisplayEnabled != nil {
+		updates["finops_cost_display_enabled"] = *req.FinopsCostDisplayEnabled
 	}
 	if shouldUpdateAIAPIKey {
 		updates["ai_api_key"] = model.SecretString(aiAPIKey)

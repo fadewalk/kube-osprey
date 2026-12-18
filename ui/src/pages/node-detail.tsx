@@ -58,6 +58,7 @@ import {
   MetadataListCard,
 } from '@/components/pod-overview-sidebar'
 import { PodTable } from '@/components/pod-table'
+import { NodeGpuSection } from '@/components/resource-gpu-section'
 import { ResourceYaml } from '@/components/resource-yaml'
 import { Terminal } from '@/components/terminal'
 import {
@@ -817,6 +818,9 @@ function NodeOverview({
           ) : null}
         </div>
       </div>
+
+      {/* Renders nothing for CPU-only nodes. */}
+      <NodeGpuSection node={name} />
     </div>
   )
 }

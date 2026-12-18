@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/fadewalk/kube-osprey/pkg/cluster"
 	"github.com/fadewalk/kube-osprey/pkg/common"
@@ -62,6 +63,27 @@ func objectToYAML(obj *unstructured.Unstructured) string {
 	return string(yamlBytes)
 }
 
+// maxToolOutputBytes caps the final string returned by the read-oriented
+// resource tools so one huge ConfigMap or List cannot blow up the follow-up
+// conversation context. exec_in_pod keeps its own 1 MiB budget and the GPU
+// tools manage their own output size.
+const maxToolOutputBytes = 24 * 1024
+
+const toolOutputTruncationNotice = "\n\n[Output truncated at 24KB; narrow namespace/selector or fetch a specific resource.]"
+
+// truncateToolOutput enforces maxToolOutputBytes on a read tool's final
+// output, cutting at a UTF-8 rune boundary so multi-byte characters survive.
+func truncateToolOutput(output string) string {
+	if len(output) <= maxToolOutputBytes {
+		return output
+	}
+	cut := maxToolOutputBytes
+	for cut > 0 && !utf8.RuneStart(output[cut]) {
+		cut--
+	}
+	return output[:cut] + toolOutputTruncationNotice
+}
+
 func executeGetResource(ctx context.Context, cs *cluster.ClientSet, args map[string]interface{}) (string, bool) {
 	kind, err := getRequiredString(args, "kind")
 	if err != nil {
@@ -97,7 +119,7 @@ func executeGetResource(ctx context.Context, cs *cluster.ClientSet, args map[str
 		return fmt.Sprintf("Error marshaling resource: %v", err), true
 	}
 
-	return string(yamlBytes), false
+	return truncateToolOutput(string(yamlBytes)), false
 }
 
 func executeDescribeResource(ctx context.Context, cs *cluster.ClientSet, args map[string]interface{}) (string, bool) {
@@ -119,7 +141,7 @@ func executeDescribeResource(ctx context.Context, cs *cluster.ClientSet, args ma
 	if err != nil {
 		return fmt.Sprintf("Error describing %s/%s: %v", resource.Kind, name, err), true
 	}
-	return result, false
+	return truncateToolOutput(result), false
 }
 
 func redactSensitiveResourceData(resource resourceInfo, obj *unstructured.Unstructured) {
@@ -208,7 +230,7 @@ func executeListResources(ctx context.Context, cs *cluster.ClientSet, args map[s
 		sb.WriteString("\n")
 	}
 
-	return sb.String(), false
+	return truncateToolOutput(sb.String()), false
 }
 
 func resourceSummaryDetails(kindLower string, item unstructured.Unstructured) []string {
@@ -533,7 +555,7 @@ func executeGetPodLogs(ctx context.Context, cs *cluster.ClientSet, args map[stri
 		return fmt.Sprintf("No logs available for pod %s/%s", namespace, name), false
 	}
 
-	return fmt.Sprintf("Logs for pod %s/%s:\n\n```\n%s\n```", namespace, name, string(logBytes)), false
+	return truncateToolOutput(fmt.Sprintf("Logs for pod %s/%s:\n\n```\n%s\n```", namespace, name, string(logBytes))), false
 }
 
 type execInPodOptions struct {

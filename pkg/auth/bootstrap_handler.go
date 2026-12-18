@@ -32,9 +32,10 @@ type bootstrapBranding struct {
 }
 
 type bootstrapCapabilities struct {
-	AIEnabled           bool `json:"aiEnabled"`
-	KubectlEnabled      bool `json:"kubectlEnabled"`
-	NodeTerminalEnabled bool `json:"nodeTerminalEnabled"`
+	AIEnabled                bool `json:"aiEnabled"`
+	KubectlEnabled           bool `json:"kubectlEnabled"`
+	NodeTerminalEnabled      bool `json:"nodeTerminalEnabled"`
+	FinopsCostDisplayEnabled bool `json:"finopsCostDisplayEnabled"`
 }
 
 type bootstrapResponse struct {
@@ -73,9 +74,10 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 		Setup:      setup,
 		Auth:       h.bootstrapAuth(setting),
 		Capabilities: bootstrapCapabilities{
-			AIEnabled:           setting.AIAgentEnabled && strings.TrimSpace(string(setting.AIAPIKey)) != "",
-			KubectlEnabled:      setting.KubectlEnabled,
-			NodeTerminalEnabled: setting.NodeTerminalEnabled,
+			AIEnabled:                setting.AIAgentEnabled && strings.TrimSpace(string(setting.AIAPIKey)) != "",
+			KubectlEnabled:           setting.KubectlEnabled,
+			NodeTerminalEnabled:      setting.NodeTerminalEnabled,
+			FinopsCostDisplayEnabled: setting.FinopsCostDisplayEnabled,
 		},
 		Branding: bootstrapBranding{
 			SiteTitle: strings.TrimSpace(setting.SiteTitle),

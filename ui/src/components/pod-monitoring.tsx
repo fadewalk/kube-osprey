@@ -99,7 +99,7 @@ export function PodMonitoring({
   const [refreshInterval, setRefreshInterval] = useState(30 * 1000)
   const [perPodMode, setPerPodMode] = useState(false)
 
-const effectiveSelectedPod = useMemo(() => {
+  const effectiveSelectedPod = useMemo(() => {
     if (!selectedPod) return undefined
     if (podName || !pods) return selectedPod
     return pods.some((p) => p.metadata?.name === selectedPod)
@@ -128,7 +128,7 @@ const effectiveSelectedPod = useMemo(() => {
     {
       container: selectedContainer,
       refreshInterval: refreshInterval,
-labelSelector:
+      labelSelector:
         effectiveSelectedPod || podName ? undefined : labelSelector,
       perPod: effectivePerPod,
       customRange,
@@ -206,7 +206,7 @@ labelSelector:
         refreshIntervals={[0, 5 * 1000, 10 * 1000, 30 * 1000, 60 * 1000]}
       >
         {pods && pods.length > 1 && (
-<div className="w-full space-y-2 md:w-auto md:min-w-[220px]">
+          <div className="w-full space-y-2 md:w-auto md:min-w-[220px]">
             {/* Pod Selector */}
             <PodSelector
               pods={pods}

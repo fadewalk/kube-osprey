@@ -4,6 +4,9 @@ import (
 	"testing"
 
 	"github.com/fadewalk/kube-osprey/pkg/common"
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func TestDefaultGeneralNodeTerminalImageValue(t *testing.T) {
@@ -101,6 +104,67 @@ func TestApplyRuntimeGeneralSetting(t *testing.T) {
 	if common.EnableVersionCheck {
 		t.Fatalf("nil setting changed EnableVersionCheck")
 	}
+}
+
+// TestIsFinopsCostDisplayEnabled pins the fail-open contract of the FinOps
+// money switch: no database, missing table or missing row all read as enabled,
+// and once the row exists the stored value wins.
+func TestIsFinopsCostDisplayEnabled(t *testing.T) {
+	originalDB := DB
+	t.Cleanup(func() { DB = originalDB })
+
+	t.Run("fails open without a database", func(t *testing.T) {
+		DB = nil
+		if !IsFinopsCostDisplayEnabled() {
+			t.Fatal("IsFinopsCostDisplayEnabled() = false without a database, want true")
+		}
+	})
+
+	t.Run("fails open on read errors and follows the stored row", func(t *testing.T) {
+		db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		if err != nil {
+			t.Fatalf("opening test database: %v", err)
+		}
+		t.Cleanup(func() {
+			sqlDB, err := db.DB()
+			if err == nil {
+				_ = sqlDB.Close()
+			}
+		})
+		DB = db
+
+		if !IsFinopsCostDisplayEnabled() {
+			t.Fatal("IsFinopsCostDisplayEnabled() = false with no table, want true")
+		}
+		if err := db.AutoMigrate(&GeneralSetting{}); err != nil {
+			t.Fatalf("migrating test database: %v", err)
+		}
+		if !IsFinopsCostDisplayEnabled() {
+			t.Fatal("IsFinopsCostDisplayEnabled() = false with no row, want true")
+		}
+
+		if err := db.Create(&GeneralSetting{Model: Model{ID: 1}}).Error; err != nil {
+			t.Fatalf("creating general setting: %v", err)
+		}
+		// GORM applies the column default (true) to zero-value bools on create.
+		if !IsFinopsCostDisplayEnabled() {
+			t.Fatal("IsFinopsCostDisplayEnabled() = false on the default row, want true")
+		}
+
+		if err := db.Model(&GeneralSetting{}).Where("id = ?", 1).Update("finops_cost_display_enabled", false).Error; err != nil {
+			t.Fatalf("disabling cost display: %v", err)
+		}
+		if IsFinopsCostDisplayEnabled() {
+			t.Fatal("IsFinopsCostDisplayEnabled() = true after disabling, want false")
+		}
+
+		if err := db.Model(&GeneralSetting{}).Where("id = ?", 1).Update("finops_cost_display_enabled", true).Error; err != nil {
+			t.Fatalf("enabling cost display: %v", err)
+		}
+		if !IsFinopsCostDisplayEnabled() {
+			t.Fatal("IsFinopsCostDisplayEnabled() = false after enabling, want true")
+		}
+	})
 }
 
 func TestEnsureJWTSecret(t *testing.T) {

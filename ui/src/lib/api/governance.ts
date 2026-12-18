@@ -18,7 +18,8 @@ export interface TokenRotationResult {
   sessionsRevoked: boolean
 }
 
-export const fetchTokenStatus = () => apiClient.get<TokenStatus>('/admin/auth-token/')
+export const fetchTokenStatus = () =>
+  apiClient.get<TokenStatus>('/admin/auth-token/')
 
 export const rotateTokenSecret = (confirm: string) =>
   apiClient.post<TokenRotationResult>('/admin/auth-token/rotate', { confirm })

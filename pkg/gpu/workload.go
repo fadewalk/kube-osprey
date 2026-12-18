@@ -196,9 +196,11 @@ func (x *workloadIndex) walk(pod *corev1.Pod) *WorkloadRef {
 }
 
 // resolveGVR asks discovery which resource name holds a kind, because pluralising
-// "InferenceService" by hand gets it wrong often enough to matter.
+// "InferenceService" by hand gets it wrong often enough to matter. Discovery
+// answers are served through the short-TTL cache so repeated resolutions stay
+// local.
 func resolveGVR(cs *cluster.ClientSet, apiVersion, kind string) (schema.GroupVersionResource, error) {
-	list, err := cs.K8sClient.ClientSet.Discovery().ServerResourcesForGroupVersion(apiVersion)
+	list, err := cachedServerResources(cs, apiVersion)
 	if err != nil {
 		return schema.GroupVersionResource{}, err
 	}

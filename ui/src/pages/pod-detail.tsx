@@ -39,6 +39,7 @@ import { PodFileBrowser } from '@/components/pod-file-browser'
 import { PodMonitoring } from '@/components/pod-monitoring'
 import { PodOverview } from '@/components/pod-overview'
 import { RelatedResourcesTable } from '@/components/related-resource-table'
+import { PodGpuSection } from '@/components/resource-gpu-section'
 import { ResourceYaml } from '@/components/resource-yaml'
 import { ContainerSelector } from '@/components/selector/container-selector'
 import { Terminal } from '@/components/terminal'
@@ -74,8 +75,7 @@ export function PodDetail(props: { namespace: string; name: string }) {
     namespace
   )
   const attachContainerName =
-    pod?.metadata?.annotations?.['kube-osprey.io/debug-container'] ??
-    pod?.metadata?.annotations?.['kite.io/debug-container']
+    pod?.metadata?.annotations?.['kube-osprey.io/debug-container']
 
   useEffect(() => {
     if (!pod || !pod?.spec?.containers?.length) {
@@ -192,13 +192,18 @@ export function PodDetail(props: { namespace: string; name: string }) {
             value: 'overview',
             label: t('common.tabs.overview'),
             content: pod ? (
-              <PodOverview
-                pod={pod}
-                namespace={namespace}
-                name={name}
-                events={podEvents}
-                isEventsLoading={isEventsLoading}
-              />
+              <>
+                <PodOverview
+                  pod={pod}
+                  namespace={namespace}
+                  name={name}
+                  events={podEvents}
+                  isEventsLoading={isEventsLoading}
+                />
+                {/* Renders nothing for CPU-only pods; the tab spacing comes
+                    from the shell's TabsContent wrapper. */}
+                <PodGpuSection namespace={namespace} pod={name} />
+              </>
             ) : null,
           },
           {

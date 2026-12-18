@@ -332,14 +332,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip={t('nav.overview')}
+                tooltip={t('nav.aiSreHome')}
                 asChild
                 isActive={isActive('/')}
                 className="transition-all duration-200 hover:bg-accent/60 active:scale-95 data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:shadow-sm"
               >
                 <Link to="/" onClick={handleMenuItemClick}>
                   <IconLayoutDashboard className="text-sidebar-primary" />
-                  <span className="font-medium">{t('nav.overview')}</span>
+                  <span className="font-medium">{t('nav.aiSreHome')}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

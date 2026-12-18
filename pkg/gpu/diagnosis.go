@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fadewalk/kube-osprey/pkg/cluster"
+	"github.com/fadewalk/kube-osprey/pkg/model"
 	"github.com/gin-gonic/gin"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -55,7 +56,9 @@ type DiagnosisSummary struct {
 
 // Finding is one diagnosis item. Code is stable; Title/Summary are left to the
 // UI so the API stays language-neutral. Subject fields name the node, pod or
-// top-level workload the finding is about.
+// top-level workload the finding is about. The causal-engine fields after
+// Actions are additive and omitempty, so consumers written against the older
+// shape keep parsing every response.
 type Finding struct {
 	ID        string            `json:"id"`
 	Severity  string            `json:"severity"`
@@ -68,6 +71,25 @@ type Finding struct {
 	Reason    string            `json:"reason,omitempty"`
 	Evidence  []FindingEvidence `json:"evidence,omitempty"`
 	Actions   []string          `json:"actions,omitempty"`
+	// RootCauseCategory groups findings by what actually broke
+	// (hardware_fault, software_cuda_error, memory_exhaustion, ...).
+	RootCauseCategory string `json:"rootCauseCategory,omitempty"`
+	// Xids lists NVIDIA Xid error codes extracted from evidence.
+	Xids []int `json:"xids,omitempty"`
+	// Advice is one human-readable remediation sentence.
+	Advice string `json:"advice,omitempty"`
+	// Engine names the inference engine detected on the pod (vllm, sglang, tgi,
+	// ollama) when one was recognised.
+	Engine string `json:"engine,omitempty"`
+	// LogsChecked reports whether pod-log fingerprints were consulted: true
+	// when logs were pulled, false when the pull was skipped (e.g. the user has
+	// no pods/log permission). Absent means logs were not applicable.
+	LogsChecked *bool `json:"logsChecked,omitempty"`
+	// Startup breaks down where a slow GPU pod spent its startup time.
+	Startup *StartupBreakdown `json:"startup,omitempty"`
+	// SuggestedPlan is a pre-filled remediation whose tool name and args are
+	// directly submittable to POST /api/v1/change-plans.
+	SuggestedPlan *SuggestedChangePlan `json:"suggestedPlan,omitempty"`
 }
 
 // FindingEvidence keeps the raw evidence in front of the operator: scheduler
@@ -91,58 +113,48 @@ type diagnosisInput struct {
 }
 
 // GetDiagnosis returns the evidence-backed GPU fault triage for one cluster.
+// The shared snapshot contributes only public K8s state; per-user enrichments
+// (log fingerprints, inference/DCGM metrics) are merged into a fresh report per
+// request and never written back into the shared cache, so findings derived
+// from one user's log access cannot leak to another.
 func (h *Handler) GetDiagnosis(c *gin.Context) {
 	cs, ok := clusterFrom(c)
 	if !ok {
 		return
 	}
-	ctx := c.Request.Context()
-
-	nodes, err := collectNodes(ctx, cs)
+	user := c.MustGet("user").(model.User)
+	report, err := BuildDiagnosisForUser(c.Request.Context(), cs, cs.Name, user, wantsRefresh(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-
-	c.JSON(http.StatusOK, collectClusterDiagnosis(ctx, cs, nodes))
+	c.JSON(http.StatusOK, report)
 }
 
-// collectClusterDiagnosis builds a diagnosis from an already-collected node
-// list so callers such as the cross-cluster fleet do not list GPU nodes twice.
-func collectClusterDiagnosis(ctx context.Context, cs *cluster.ClientSet, nodes []NodeGPU) DiagnosisReport {
-	report := DiagnosisReport{Cluster: cs.Name}
-	var allNodes []corev1.Node
-	if nodeList, err := listAllNodes(ctx, cs); err != nil {
-		report.Notes = append(report.Notes, "nodes: "+err.Error())
-	} else {
-		allNodes = nodeList
+// diagnosisReport derives the fault triage from the shared cluster snapshot,
+// so a request — and the cross-cluster fleet — reads nodes, pods, events,
+// queue and scheduling state exactly once.
+func (s *clusterSnapshot) diagnosisReport() DiagnosisReport {
+	report := DiagnosisReport{Cluster: s.cluster}
+	if s.podsErr != nil {
+		report.Notes = append(report.Notes, "pods: "+s.podsErr.Error())
 	}
-
-	pods, podErr := listPods(ctx, cs)
-	if podErr != nil {
-		report.Notes = append(report.Notes, "pods: "+podErr.Error())
+	if s.eventsErr != nil {
+		report.Notes = append(report.Notes, "events: "+s.eventsErr.Error())
 	}
-	events, eventErr := listEvents(ctx, cs)
-	if eventErr != nil {
-		report.Notes = append(report.Notes, "events: "+eventErr.Error())
+	if s.queueErr != nil {
+		report.Notes = append(report.Notes, "queue: "+s.queueErr.Error())
 	}
-
-	gpuPods := filterGPUPods(pods)
-	queued, queueErr := collectQueue(ctx, cs, pods)
-	if queueErr != nil {
-		report.Notes = append(report.Notes, "queue: "+queueErr.Error())
-	}
-
 	built := buildDiagnosis(diagnosisInput{
-		nodes:      nodes,
-		allNodes:   allNodes,
-		pods:       gpuPods,
-		events:     events,
-		queued:     queued,
-		scheduling: collectScheduling(ctx, cs),
-		workloads:  resolveWorkloads(ctx, cs, gpuPods),
+		nodes:      s.nodes,
+		allNodes:   s.allNodes,
+		pods:       s.gpuPods,
+		events:     s.events,
+		queued:     s.queued,
+		scheduling: s.scheduling,
+		workloads:  s.workloads,
 	})
-	report.GeneratedAt = time.Now().UTC()
+	report.GeneratedAt = s.generatedAt
 	report.Summary = built.Summary
 	report.Findings = built.Findings
 	if len(built.Notes) > 0 {
@@ -177,25 +189,20 @@ func filterGPUPods(pods []corev1.Pod) []corev1.Pod {
 	return out
 }
 
+// podGPURequest sums a pod's accelerator limits across containers and init
+// containers, including nvidia.com/mig-* slices.
 func podGPURequest(pod *corev1.Pod) int {
 	total := 0
-	for _, resource := range resourceKeys {
-		key := corev1.ResourceName(resource)
-		for j := range pod.Spec.Containers {
-			if quantity, ok := pod.Spec.Containers[j].Resources.Limits[key]; ok {
-				total += int(quantity.Value())
-			}
-		}
-		for j := range pod.Spec.InitContainers {
-			if quantity, ok := pod.Spec.InitContainers[j].Resources.Limits[key]; ok {
-				total += int(quantity.Value())
-			}
-		}
+	for j := range pod.Spec.Containers {
+		total += acceleratorLimit(&pod.Spec.Containers[j])
+	}
+	for j := range pod.Spec.InitContainers {
+		total += acceleratorLimit(&pod.Spec.InitContainers[j])
 	}
 	return total
 }
 
-func buildDiagnosis(in diagnosisInput) DiagnosisReport {
+func buildDiagnosis(in diagnosisInput) DiagnosisReport { //nolint:gocyclo // rule-by-rule fault triage is intentionally one pass
 	report := DiagnosisReport{Findings: []Finding{}}
 	findings := make([]Finding, 0)
 	seenIDs := map[string]int{}
@@ -339,6 +346,12 @@ func buildDiagnosis(in diagnosisInput) DiagnosisReport {
 	addPodFailures(in.pods, in.workloads, add)
 	addHardwareEvents(in.nodes, in.pods, in.workloads, in.events, add)
 	addSchedulingFindings(in.scheduling, add)
+
+	// Causal engine: Xid fingerprints, CUDA OOM in termination messages and
+	// startup-phase breakdowns from the same public K8s data. The engine tag
+	// pass annotates existing findings with detected inference engines.
+	addCausalFindings(in, add)
+	tagInferenceEngines(findings, inferenceEngineMap(in.pods))
 
 	sort.SliceStable(findings, func(i, j int) bool {
 		if severityRank(findings[i].Severity) != severityRank(findings[j].Severity) {

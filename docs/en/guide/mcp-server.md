@@ -82,3 +82,17 @@ See [Change Plans](./change-plans) for the approval workflow, notifications, and
 - Every tool call is RBAC-checked against the API key's user and written to the audit log.
 - Rate limiting is per user and configurable.
 - The endpoint is disabled (and returns an error) until `MCP Server` is turned on in settings.
+
+## Audit Log Search
+
+Every tool call writes an MCP audit record. Admins can page through the full trail in the `Settings → Audit Logs → MCP Tool Calls` panel, filtering by username (fuzzy match), tool name, cluster, and outcome (success / failed); opening a record shows its request arguments and response summary.
+
+The panel is backed by the admin endpoint `GET /api/v1/admin/mcp-audit-logs` (admin-only), which supports:
+
+| Parameter | Description |
+| --------- | ----------- |
+| `page` / `pageSize` | Pagination (`pageSize` is capped so one request cannot pull the whole table) |
+| `username` | Fuzzy-match filter by username |
+| `toolName` | Exact filter by tool name |
+| `clusterName` | Exact filter by cluster name |
+| `success` | Filter by outcome (`true` / `false`) |

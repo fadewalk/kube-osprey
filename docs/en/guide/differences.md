@@ -17,7 +17,7 @@ Kite is a general-purpose, deliberately restrained Kubernetes console. KubeOspre
 | Version check | Upstream | This repository |
 | Telemetry | Present | Removed |
 
-The rename is complete: images, chart name, resource-name prefixes, UI copy, and npm plugin channel docs all follow it. When migrating from Kite, `KITE_*` variables must become `KUBE_OSPREY_*`.
+The rename is complete: images, chart name, resource-name prefixes, UI copy, and npm plugin channel docs all follow it. When migrating from Kite, `KITE_*` variables must become `KUBE_OSPREY_*`. Legacy leftovers — the `kite-favorites` localStorage migration and the `kite.io/debug-container` annotation fallback — are removed as well; the frontend only recognizes the new prefix.
 
 ## Identity and permissions
 
@@ -34,6 +34,14 @@ Upstream ships basic RBAC mapping; KubeOsprey adds a full layer:
 
 On the audit side: HTTP operation audit, request IDs threaded through, configurable retention, and per-module skip lists.
 
+## UI and information architecture
+
+KubeOsprey puts the AI operations surface front and center, with the Kubernetes base one level below:
+
+- **The default landing page is the AI SRE ops overview**: GPU compute health, an AI assistant entry point, pending change approvals, and common ops shortcuts on one screen; the original cluster overview lives at `/cluster-overview`
+- **The first sidebar group focuses on AI SRE & Ops**: GPU monitoring, multi-cluster GPU fleet, log center, alert center, health diagnostics, change approvals, and PromQL; the classic K8s resource groups (workloads, networking, storage, configuration, security, cluster platform) follow as base groups
+- **No Karmada read-only view and no bundled plugin projects**: cross-cluster orchestration and propagation stay with external control planes such as Karmada and GitOps; KubeOsprey only observes and gates changes. The GPU page is built-in, and the repository no longer ships plugin packages
+
 ## Cluster management
 
 - **Node pools**: group nodes with the `kite.io/node-pool` label and schedule workloads per pool
@@ -41,7 +49,6 @@ On the audit side: HTTP operation audit, request IDs threaded through, configura
 - **Agent token lifecycle**: rotate and revoke endpoints; revoked sessions disconnect immediately
 - **Fleet overview**: nodes, pods, and health scores for every cluster on one screen, with a Ready condition (reason, duration, unhealthy clusters first)
 - **Cross-cluster search and workload distribution**: search across clusters with source-cluster badges; ready/desired replicas of the same Deployment / StatefulSet / DaemonSet side by side per cluster
-- **Karmada read-only view**: when a cluster runs Karmada, inspect member clusters, ResourceBinding / ClusterResourceBinding and Work objects without touching scheduling or propagation (built-in page plus installable plugin)
 - **Health diagnostics**: a battery of checks producing a 0–100 score plus a findings list
 - **kubeconfig import wizard**: two steps, parse and preview before writing anything
 

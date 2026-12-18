@@ -17,7 +17,7 @@ import (
 // LabelKey is the node label that backs a pool. It is intentionally a plain
 // label rather than a CRD so workloads can consume it with nodeSelector without
 // installing anything extra.
-const LabelKey = "kite.io/node-pool"
+const LabelKey = "kube-osprey.io/node-pool"
 
 // UnassignedPool groups nodes that carry no pool label. It is computed, never
 // written back to the cluster.

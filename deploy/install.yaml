@@ -37,7 +37,7 @@ spec:
     spec:
       serviceAccountName: kube-osprey
       containers:
-        - image: ghcr.io/kite-org/kite:latest
+        - image: ghcr.io/fadewalk/kube-osprey:latest
           imagePullPolicy: IfNotPresent
           name: kube-osprey
           resources:

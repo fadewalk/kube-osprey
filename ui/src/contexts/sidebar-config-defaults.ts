@@ -8,8 +8,10 @@ import {
   IconCpu,
   IconFileText,
   IconGauge,
+  IconLayoutDashboard,
   IconLayoutGrid,
   IconLoadBalancer,
+  IconRobot,
   IconRoute,
   IconServer2,
   IconTopologyBus,
@@ -83,45 +85,53 @@ resourceCatalog
     })
   })
 
-defaultMenus['sidebar.groups.application'].push({
+// AI SRE & Ops stays at the top of the sidebar: the AI-native operations
+// surface (home, GPU compute, diagnostics, approvals) leads, while the
+// classic K8s resource groups follow as the underlying platform.
+defaultMenus['sidebar.groups.aiOps'].push({
+  titleKey: 'nav.aiSreHome',
+  url: '/',
+  icon: IconRobot,
+})
+defaultMenus['sidebar.groups.aiOps'].push({
+  titleKey: 'nav.gpu',
+  url: '/gpu',
+  icon: IconCpu,
+})
+defaultMenus['sidebar.groups.aiOps'].push({
+  titleKey: 'nav.gpuFleet',
+  url: '/gpu-fleet',
+  icon: IconServer2,
+})
+defaultMenus['sidebar.groups.aiOps'].push({
+  titleKey: 'nav.logCenter',
+  url: '/logs',
+  icon: IconFileText,
+})
+defaultMenus['sidebar.groups.aiOps'].push({
+  titleKey: 'nav.alertCenter',
+  url: '/alerts',
+  icon: IconBell,
+})
+defaultMenus['sidebar.groups.aiOps'].push({
+  titleKey: 'nav.diagnostics',
+  url: '/diagnostics',
+  icon: IconGauge,
+})
+defaultMenus['sidebar.groups.aiOps'].push({
+  titleKey: 'nav.changePlans',
+  url: '/change-plans',
+  icon: IconClipboardCheck,
+})
+defaultMenus['sidebar.groups.aiOps'].push({
   titleKey: 'nav.prometheusExplorer',
   url: '/prometheus',
   icon: IconChartLine,
 })
 defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.alertCenter',
-  url: '/alerts',
-  icon: IconBell,
-})
-defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.logCenter',
-  url: '/logs',
-  icon: IconFileText,
-})
-defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.diagnostics',
-  url: '/diagnostics',
-  icon: IconGauge,
-})
-defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.gpu',
-  url: '/gpu',
-  icon: IconCpu,
-})
-defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.gpuFleet',
-  url: '/gpu-fleet',
-  icon: IconServer2,
-})
-defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.karmada',
-  url: '/karmada',
-  icon: IconTopologyBus,
-})
-defaultMenus['sidebar.groups.application'].push({
-  titleKey: 'nav.changePlans',
-  url: '/change-plans',
-  icon: IconClipboardCheck,
+  titleKey: 'nav.clusterOverview',
+  url: '/cluster-overview',
+  icon: IconLayoutDashboard,
 })
 defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.topology',
@@ -195,7 +205,7 @@ const nestedSubgroups: Record<string, MenuItemData[]> = {}
   }
 }
 
-export const SIDEBAR_CONFIG_VERSION = 12
+export const SIDEBAR_CONFIG_VERSION = 13
 
 function getIconName(iconComponent: ComponentType<{ className?: string }>) {
   const entry = Object.entries(sidebarIconMap).find(
@@ -298,7 +308,9 @@ export function migrateSidebarConfig(
         .filter(
           (item) =>
             'url' in item &&
-            (item.url === '/gateways' || item.url === '/httproutes')
+            (item.url === '/gateways' ||
+              item.url === '/httproutes' ||
+              item.url === '/karmada')
         )
         .map((item) => item.id)
     )

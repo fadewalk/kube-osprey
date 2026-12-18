@@ -1,75 +1,44 @@
+import { useState } from 'react'
 import { IconCpu, IconRefresh, IconServer2 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { apiClient } from '@/lib/api-client'
+import {
+  cardOwners,
+  DEFAULT_FINOPS_CURRENCY,
+  DEFAULT_FINOPS_UTIL_THRESHOLD,
+  DEFAULT_FINOPS_WINDOW,
+  fetchGPUFinOps,
+  fetchGPUNodes,
+  gpuWorkloadLabel,
+  type FinOpsCurrency,
+  type FinOpsWindow,
+  type Card as GpuCard,
+  type NodeGPU,
+} from '@/lib/api/gpu'
 import { useCluster } from '@/hooks/use-cluster'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { GpuDiagnosis, type DiagnosisReport } from '@/components/gpu-diagnosis'
+import { GpuFinops } from '@/components/gpu-finops'
+import { GpuHistoryChart } from '@/components/gpu-history-chart'
 import { GpuQueue, type QueueReport } from '@/components/gpu-queue'
-
-interface WorkloadRef {
-  kind: string
-  name: string
-  namespace: string
-  group?: string
-  chain?: string[]
-}
-
-interface CardOwner {
-  namespace: string
-  pod: string
-  container?: string
-  phase?: string
-  vgpu?: boolean
-  workload?: WorkloadRef
-}
-
-interface AcceleratorCard {
-  index: number
-  uuid?: string
-  model?: string
-  vendor: string
-  owner?: CardOwner
-  attribution?: 'uuid' | 'inferred'
-}
-
-interface HealthCondition {
-  type: string
-  status: string
-  reason?: string
-  message?: string
-  lastTransitionTime?: string
-  problem?: boolean
-}
-
-interface NodeTaint {
-  key: string
-  value?: string
-  effect: string
-}
-
-interface NodeGPU {
-  name: string
-  ready: boolean
-  schedulable: boolean
-  vendor: string
-  model?: string
-  driverVersion?: string
-  cudaVersion?: string
-  migEnabled: boolean
-  capacity: number
-  allocatable: number
-  allocated: number
-  free: number
-  cards: AcceleratorCard[]
-  health?: HealthCondition[]
-  taints?: NodeTaint[]
-  quarantined: boolean
-}
+import {
+  GpuCardRow,
+  GpuMigProfiles,
+  GpuNodeTelemetrySummary,
+} from '@/components/resource-gpu-section'
 
 interface Overview {
   nodes: number
@@ -79,15 +48,6 @@ interface Overview {
   allocated: number
   free: number
   pendingGpuJobs: number
-}
-
-// workloadLabel prefers the orchestration object over the pod, because that is
-// the name people use when they talk about a run: "PyTorchJob/train-resnet"
-// beats one of its forty replicas.
-const workloadLabel = (owner?: CardOwner) => {
-  if (owner?.workload) return `${owner.workload.kind}/${owner.workload.name}`
-  if (owner) return `${owner.namespace}/${owner.pod}`
-  return ''
 }
 
 interface SchedulingReport {
@@ -263,28 +223,63 @@ const utilizationTone = (ratio: number) =>
       ? 'bg-amber-500'
       : 'bg-emerald-500'
 
-function CardTile({ card }: { card: AcceleratorCard }) {
+function CardTile({ card }: { card: GpuCard }) {
   const { t } = useTranslation()
-  const ownerLabel = card.owner
-    ? card.owner.workload
-      ? `${card.owner.workload.kind}/${card.owner.workload.name} · ${card.owner.namespace}/${card.owner.pod}`
-      : `${card.owner.namespace}/${card.owner.pod}`
-    : ''
-  const label = card.owner
-    ? `#${card.index} · ${ownerLabel}`
-    : `#${card.index} · ${t('gpu.card.idle')}`
+  const owners = cardOwners(card)
+  const label = [
+    `#${card.index}`,
+    card.migProfile
+      ? t('gpu.resource.mig', { profile: card.migProfile })
+      : null,
+    owners.length === 0
+      ? t('gpu.card.idle')
+      : owners.length === 1
+        ? gpuWorkloadLabel(owners[0])
+        : t('gpu.card.shared', { count: owners.length }),
+    card.telemetry?.live
+      ? t('gpu.card.telemetryTitle', {
+          util: Math.round(card.telemetry.utilPct),
+          temp: Math.round(card.telemetry.tempCelsius),
+          power: Math.round(card.telemetry.powerWatts),
+        })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  // Occupancy overlays stay legible on the solid exact-attribution fill; the
+  // lighter inferred fill keeps the muted tone.
+  const overlayTone =
+    owners.length > 0 && card.attribution === 'uuid'
+      ? 'text-primary-foreground'
+      : 'text-muted-foreground'
   return (
     <div
       title={label}
       aria-label={label}
-      className={`h-6 rounded-sm border transition-colors ${
-        card.owner
+      className={`relative flex h-6 items-center justify-center overflow-hidden rounded-sm border transition-colors ${
+        owners.length > 0
           ? card.attribution === 'uuid'
             ? 'border-primary bg-primary/85'
             : 'border-primary/60 bg-primary/25'
           : 'border-dashed border-muted-foreground/40 bg-transparent'
+      } ${
+        card.telemetry && card.telemetry.xidErrors > 0
+          ? 'ring-1 ring-destructive'
+          : ''
       }`}
-    />
+    >
+      {owners.length > 1 ? (
+        <span
+          className={`font-mono text-[9px] font-semibold leading-none ${overlayTone}`}
+        >
+          ×{owners.length}
+        </span>
+      ) : card.migProfile ? (
+        <span className={`font-mono text-[9px] leading-none ${overlayTone}`}>
+          MIG
+        </span>
+      ) : null}
+    </div>
   )
 }
 
@@ -292,7 +287,10 @@ function NodeCard({ node }: { node: NodeGPU }) {
   const { t } = useTranslation()
   const ratio = node.capacity > 0 ? node.allocated / node.capacity : 0
   const cards = node.cards ?? []
-  const owners = cards.filter((card) => card.owner)
+  // Cards worth a detail row: occupied, carrying live telemetry or a MIG slice.
+  const detailCards = cards.filter(
+    (card) => cardOwners(card).length > 0 || card.telemetry || card.migProfile
+  )
   const taintGroups = Object.entries(
     (node.taints ?? [])
       .filter(
@@ -356,6 +354,15 @@ function NodeCard({ node }: { node: NodeGPU }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {node.telemetrySummary || (node.migProfiles ?? []).length > 0 ? (
+          <div className="space-y-1.5">
+            {node.telemetrySummary ? (
+              <GpuNodeTelemetrySummary summary={node.telemetrySummary} />
+            ) : null}
+            <GpuMigProfiles profiles={node.migProfiles ?? []} />
+          </div>
+        ) : null}
+
         <div>
           <div className="mb-2 flex items-baseline justify-between text-xs text-muted-foreground">
             <span>
@@ -387,43 +394,12 @@ function NodeCard({ node }: { node: NodeGPU }) {
           ))}
         </div>
 
-        {owners.length > 0 ? (
-          <ul className="space-y-1.5">
-            {owners.map((card) => (
-              <li
-                key={card.index}
-                className="flex items-center justify-between gap-2 text-xs"
-              >
-                <span className="min-w-0 truncate">
-                  <span className="font-mono">
-                    <span className="text-muted-foreground">#{card.index}</span>{' '}
-                    {workloadLabel(card.owner)}
-                  </span>
-                  <span
-                    className="block truncate text-[10px] text-muted-foreground"
-                    title={(card.owner?.workload?.chain ?? []).join(' <- ')}
-                  >
-                    {card.owner?.namespace}/{card.owner?.pod}
-                  </span>
-                </span>
-                <Badge
-                  variant={
-                    card.attribution === 'uuid' ? 'secondary' : 'outline'
-                  }
-                  className="shrink-0 text-[10px]"
-                  title={
-                    card.attribution === 'uuid'
-                      ? t('gpu.attribution.uuidHint')
-                      : t('gpu.attribution.inferredHint')
-                  }
-                >
-                  {card.attribution === 'uuid'
-                    ? t('gpu.attribution.uuid')
-                    : t('gpu.attribution.inferred')}
-                </Badge>
-              </li>
+        {detailCards.length > 0 ? (
+          <div className="space-y-2">
+            {detailCards.map((card) => (
+              <GpuCardRow key={card.index} nodeName={node.name} card={card} />
             ))}
-          </ul>
+          </div>
         ) : (
           <p className="text-xs text-muted-foreground">
             {t('gpu.node.allIdle')}
@@ -485,6 +461,18 @@ export function GPUPage() {
   usePageTitle(t('nav.gpu'))
   const { currentCluster } = useCluster()
   const enabled = !!currentCluster
+  const [finopsWindow, setFinopsWindow] = useState<FinOpsWindow>(
+    DEFAULT_FINOPS_WINDOW
+  )
+  const [finopsThreshold, setFinopsThreshold] = useState<number>(
+    DEFAULT_FINOPS_UTIL_THRESHOLD
+  )
+  const [finopsCurrency, setFinopsCurrency] = useState<FinOpsCurrency>(
+    DEFAULT_FINOPS_CURRENCY
+  )
+  // 0 means "no override": costs mix per-model reference rates server-side.
+  const [finopsHourlyRate, setFinopsHourlyRate] = useState<number>(0)
+  const [trendsNode, setTrendsNode] = useState<string>('all')
 
   const overviewQuery = useQuery({
     queryKey: ['gpu', 'overview', currentCluster],
@@ -496,7 +484,7 @@ export function GPUPage() {
   const nodesQuery = useQuery({
     queryKey: ['gpu', 'nodes', currentCluster],
     queryFn: ({ signal }) =>
-      apiClient.get<{ nodes: NodeGPU[] }>('/gpu/nodes', { signal }),
+      fetchGPUNodes(currentCluster ?? '', undefined, signal),
     enabled,
     refetchInterval: 30000,
   })
@@ -515,9 +503,32 @@ export function GPUPage() {
     refetchInterval: 30000,
     retry: false,
   })
+  const finopsQuery = useQuery({
+    queryKey: [
+      'gpu',
+      'finops',
+      currentCluster,
+      finopsWindow,
+      finopsThreshold,
+      finopsCurrency,
+      finopsHourlyRate,
+    ],
+    queryFn: ({ signal }) =>
+      fetchGPUFinOps(
+        currentCluster ?? '',
+        finopsWindow,
+        finopsThreshold,
+        finopsCurrency,
+        finopsHourlyRate,
+        signal
+      ),
+    enabled,
+    refetchInterval: 60000,
+    retry: false,
+  })
 
   const overview = overviewQuery.data
-  const nodes = nodesQuery.data?.nodes ?? []
+  const nodes = nodesQuery.data ?? []
   const loading = overviewQuery.isLoading || nodesQuery.isLoading
   const usage =
     overview && overview.capacity > 0
@@ -529,12 +540,18 @@ export function GPUPage() {
     nodesQuery.refetch()
     queueQuery.refetch()
     diagnosisQuery.refetch()
+    finopsQuery.refetch()
   }
 
   const diagnosisError = diagnosisQuery.error
     ? diagnosisQuery.error instanceof Error
       ? diagnosisQuery.error.message
       : String(diagnosisQuery.error)
+    : undefined
+  const finopsError = finopsQuery.error
+    ? finopsQuery.error instanceof Error
+      ? finopsQuery.error.message
+      : String(finopsQuery.error)
     : undefined
 
   return (
@@ -622,41 +639,116 @@ export function GPUPage() {
         </Card>
       </div>
 
-      <GpuDiagnosis
-        key={currentCluster ?? 'none'}
-        report={diagnosisQuery.data}
-        loading={diagnosisQuery.isLoading || diagnosisQuery.isFetching}
-        error={diagnosisError}
-        onRetry={() => {
-          diagnosisQuery.refetch()
-        }}
-      />
+      <Tabs defaultValue="nodes">
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="nodes">{t('gpu.tabs.nodes')}</TabsTrigger>
+          <TabsTrigger value="queue">{t('gpu.tabs.queue')}</TabsTrigger>
+          <TabsTrigger value="diagnosis">{t('gpu.tabs.diagnosis')}</TabsTrigger>
+          <TabsTrigger value="scheduler">{t('gpu.tabs.scheduler')}</TabsTrigger>
+          <TabsTrigger value="finops">{t('gpu.tabs.finops')}</TabsTrigger>
+          <TabsTrigger value="trends">{t('gpu.tabs.trends')}</TabsTrigger>
+        </TabsList>
 
-      {!loading && nodes.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-            <IconServer2 className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm font-medium">{t('gpu.empty.title')}</p>
-            <p className="max-w-md text-xs text-muted-foreground">
-              {t('gpu.empty.description')}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-          {nodes.map((node) => (
-            <NodeCard key={node.name} node={node} />
-          ))}
-        </div>
-      )}
+        <TabsContent value="nodes" className="mt-2">
+          {!loading && nodes.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+                <IconServer2 className="h-8 w-8 text-muted-foreground" />
+                <p className="text-sm font-medium">{t('gpu.empty.title')}</p>
+                <p className="max-w-md text-xs text-muted-foreground">
+                  {t('gpu.empty.description')}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+              {nodes.map((node) => (
+                <NodeCard key={node.name} node={node} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
 
-      <GpuQueue
-        key={currentCluster ?? 'none'}
-        report={queueQuery.data}
-        loading={queueQuery.isLoading || queueQuery.isFetching}
-      />
+        <TabsContent value="queue" className="mt-2">
+          <GpuQueue
+            key={currentCluster ?? 'none'}
+            report={queueQuery.data}
+            loading={queueQuery.isLoading || queueQuery.isFetching}
+          />
+        </TabsContent>
 
-      <SchedulingCard />
+        <TabsContent value="diagnosis" className="mt-2">
+          <GpuDiagnosis
+            key={currentCluster ?? 'none'}
+            cluster={currentCluster ?? undefined}
+            report={diagnosisQuery.data}
+            loading={diagnosisQuery.isLoading || diagnosisQuery.isFetching}
+            error={diagnosisError}
+            onRetry={() => {
+              diagnosisQuery.refetch()
+            }}
+          />
+        </TabsContent>
+
+        <TabsContent value="scheduler" className="mt-2">
+          <SchedulingCard />
+        </TabsContent>
+
+        <TabsContent value="finops" className="mt-2">
+          <GpuFinops
+            key={currentCluster ?? 'none'}
+            report={finopsQuery.data}
+            loading={finopsQuery.isLoading || finopsQuery.isFetching}
+            error={finopsError}
+            onRetry={() => {
+              finopsQuery.refetch()
+            }}
+            cluster={currentCluster ?? ''}
+            window={finopsWindow}
+            onWindowChange={setFinopsWindow}
+            utilThreshold={finopsThreshold}
+            onUtilThresholdChange={setFinopsThreshold}
+            currency={finopsCurrency}
+            onCurrencyChange={setFinopsCurrency}
+            hourlyRate={finopsHourlyRate}
+            onHourlyRateChange={setFinopsHourlyRate}
+          />
+        </TabsContent>
+
+        <TabsContent value="trends" className="mt-2 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">
+              {t('gpu.trends.scopeLabel')}
+            </span>
+            <Select value={trendsNode} onValueChange={setTrendsNode}>
+              <SelectTrigger
+                className="h-8 w-64 text-xs"
+                aria-label={t('gpu.trends.scopeLabel')}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">
+                  {t('gpu.trends.allNodes')}
+                </SelectItem>
+                {nodes.map((node) => (
+                  <SelectItem
+                    key={node.name}
+                    value={node.name}
+                    className="font-mono text-xs"
+                  >
+                    {node.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <GpuHistoryChart
+            cluster={currentCluster ?? ''}
+            node={trendsNode === 'all' ? undefined : trendsNode}
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

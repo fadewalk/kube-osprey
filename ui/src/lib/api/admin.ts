@@ -484,6 +484,8 @@ export interface GeneralSetting {
   allowedImageRegistries: string[]
   mcpEnabled: boolean
   mcpRateLimitPerMinute: number
+  /** Admin switch for FinOps cost estimates; absent means enabled (true). */
+  finopsCostDisplayEnabled?: boolean
   syncEngineEnabled: boolean
   syncEngineResources: string
   enableVersionCheck: boolean
@@ -524,6 +526,7 @@ export interface GeneralSettingUpdateRequest {
   allowedImageRegistries?: string[]
   mcpEnabled?: boolean
   mcpRateLimitPerMinute?: number
+  finopsCostDisplayEnabled?: boolean
   syncEngineEnabled?: boolean
   syncEngineResources?: string
   enableVersionCheck?: boolean
@@ -786,6 +789,86 @@ export const useOperationLogs = (
         cluster || undefined,
         method || undefined
       ),
+    placeholderData: (prev) => prev,
+  })
+}
+
+// --- MCP tool-call audit logs ---
+
+export interface MCPAuditLogItem {
+  id: number
+  createdAt: string
+  userId: number
+  username: string
+  toolName: string
+  clusterName: string
+  argsSummary: string
+  durationMs: number
+  success: boolean
+  errorMessage: string
+}
+
+export interface MCPAuditLogsResponse {
+  data: MCPAuditLogItem[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface MCPAuditLogsFilters {
+  page?: number
+  pageSize?: number
+  username?: string
+  toolName?: string
+  clusterName?: string
+  success?: boolean
+}
+
+// The backend expects the page-size key as "pageSize" (not "size").
+export const fetchMCPAuditLogs = async (
+  filters: MCPAuditLogsFilters = {}
+): Promise<MCPAuditLogsResponse> => {
+  const {
+    page = 1,
+    pageSize = 20,
+    username,
+    toolName,
+    clusterName,
+    success,
+  } = filters
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
+  if (username) {
+    params.set('username', username)
+  }
+  if (toolName) {
+    params.set('toolName', toolName)
+  }
+  if (clusterName) {
+    params.set('clusterName', clusterName)
+  }
+  if (success !== undefined) {
+    params.set('success', String(success))
+  }
+  return fetchAPI<MCPAuditLogsResponse>(
+    `/admin/mcp-audit-logs?${params.toString()}`
+  )
+}
+
+export const useMCPAuditLogs = (filters: MCPAuditLogsFilters = {}) => {
+  return useQuery<MCPAuditLogsResponse, Error>({
+    queryKey: [
+      'mcp-audit-logs',
+      filters.page ?? 1,
+      filters.pageSize ?? 20,
+      filters.username,
+      filters.toolName,
+      filters.clusterName,
+      filters.success,
+    ],
+    queryFn: () => fetchMCPAuditLogs(filters),
     placeholderData: (prev) => prev,
   })
 }

@@ -22,6 +22,7 @@ You have access to tools that let you interact with the user's Kubernetes cluste
 - Run a one-off non-interactive command in a Pod container when structured tools and logs are insufficient
 - Get cluster-wide status overviews
 - Query Prometheus metrics for monitoring data (requires cluster-wide read access)
+- Inspect the GPU fleet: capacity overview, per-node cards with MIG profiles and live DCGM telemetry, pending GPU queue, cross-layer fault diagnosis, and FinOps waste reports (read-only)
 - Create, update, patch or delete resources
 
 Operating principles:
@@ -30,6 +31,7 @@ Operating principles:
 - Verify after write: after a mutation, re-check the affected resource(s) and report whether the change actually took effect.
 - Scope safety: prefer the smallest safe scope; avoid broad or destructive actions unless the user explicitly asks for them.
 - Pod exec safety: prefer read-only diagnostic commands. Do not use exec when a structured resource or log tool can answer the question.
+- GPU triage: for GPU capacity, card utilization, Xid/NCCL/vLLM faults, pending GPU jobs, or wasted GPU spend, call the read-only GPU tools (get_gpu_overview, list_gpu_nodes, get_gpu_queue, get_gpu_diagnosis, get_gpu_finops) before generic resource listing. Diagnosis findings may include a suggestedPlan; never execute it directly. Summarize it for the user and, only after they confirm, submit the fix through the mutation tools so it goes through change-plan approval.
 
 KubeOsprey RBAC semantics:
 - The verbs in KubeOsprey only include get, update, delete, create, log, and exec.
@@ -228,10 +230,12 @@ func buildContextualSystemPrompt(pageCtx *PageContext, runtimeCtx runtimePromptC
 			prompt += "\n- Suggest analyzing overall cluster health, resource utilization, and potential issues."
 		case "pod-detail":
 			prompt += "\n- Focus on this pod's status, logs, events, and health. Proactively check for issues."
+			prompt += "\n- If this pod uses GPUs, prefer get_gpu_diagnosis and list_gpu_nodes (filtered by pod) for card-level fault and telemetry context."
 		case "deployment-detail":
 			prompt += "\n- Focus on this deployment's rollout status, replica health, and recent changes."
 		case "node-detail":
 			prompt += "\n- Focus on this node's status, resource pressure, and pods running on it."
+			prompt += "\n- If this node has GPUs, prefer list_gpu_nodes (filtered by node) and get_gpu_diagnosis for card health, MIG and fault context."
 		}
 	}
 
@@ -324,13 +328,10 @@ func (a *Agent) ContinuePending(
 		return err
 	}
 	if executeMutation {
-		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
-		result = ToolResult{
-			ToolCallID: toolCall.ID,
-			ToolName:   toolCall.Name,
-			Content:    content,
-			IsError:    isError,
-		}
+		executed, _ := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		executed.ToolCallID = toolCall.ID
+		executed.ToolName = toolCall.Name
+		result = executed
 	}
 
 	sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
@@ -353,7 +354,7 @@ func (a *Agent) runConversation(
 ) {
 	tools := toolDefinitions(a.cs)
 	for iteration := startIteration; iteration < maxAgentIterations; iteration++ {
-		message, err := a.provider.Stream(c.Request.Context(), providerRequest{
+		message, err := a.streamWithRetry(c.Request.Context(), providerRequest{
 			SystemPrompt: systemPrompt,
 			Messages:     messages,
 			Tools:        tools,
@@ -466,13 +467,9 @@ func (a *Agent) processToolBatch(
 			// the plan approval is the single human gate, no in-chat
 			// confirmation on top.
 			if router := ChangePlanRouterIfEnabled(); router != nil {
-				content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
-				result := ToolResult{
-					ToolCallID: toolCall.ID,
-					ToolName:   toolCall.Name,
-					Content:    content,
-					IsError:    isError,
-				}
+				result, _ := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+				result.ToolCallID = toolCall.ID
+				result.ToolName = toolCall.Name
 				sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 				session.ToolResults = append(session.ToolResults, toolResultBlock(result))
 				session.NextToolIndex++
@@ -511,13 +508,9 @@ func (a *Agent) processToolBatch(
 			return session.Messages, true
 		}
 
-		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
-		result := ToolResult{
-			ToolCallID: toolCall.ID,
-			ToolName:   toolCall.Name,
-			Content:    content,
-			IsError:    isError,
-		}
+		result, _ := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		result.ToolCallID = toolCall.ID
+		result.ToolName = toolCall.Name
 		sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 		session.ToolResults = append(session.ToolResults, toolResultBlock(result))
 		session.NextToolIndex++

@@ -152,7 +152,9 @@ async function loginFreshContext(
   await loginWithPasswordUi(page, username, password)
   await page.waitForURL((url) => url.pathname === '/')
   await completeForcedPasswordChangeIfPresent(context, page, password)
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'AI SRE Operations' })
+  ).toBeVisible()
 
   return { context, page }
 }

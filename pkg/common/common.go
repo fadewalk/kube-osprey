@@ -20,8 +20,10 @@ const (
 	NodeTerminalPodName    = "kube-osprey-node-terminal-agent"
 	KubectlTerminalPodName = "kube-osprey-kubectl-agent"
 
-	// DefaultPluginCatalogURL is used when no catalog URL is configured in settings.
-	DefaultPluginCatalogURL = "https://plugins.kitehq.dev/catalog.json"
+	// DefaultPluginCatalogURL is the fallback when no catalog URL is configured
+	// in settings; empty by default so no upstream server is contacted unless
+	// an admin configures one.
+	DefaultPluginCatalogURL = ""
 
 	KubectlAnnotation = "kubectl.kubernetes.io/last-applied-configuration"
 
@@ -46,6 +48,12 @@ var (
 	DBDSN                = "dev.db"
 	PluginDir            = "data/plugins"
 	PluginDevURL         = ""
+
+	// ExternalURL is the externally reachable base URL of this console
+	// (KUBE_OSPREY_EXTERNAL_URL, e.g. https://osprey.example.com). It is used
+	// to build absolute deep links for outbound notifications; empty disables
+	// them and receivers only get the relative UI path.
+	ExternalURL = ""
 
 	EncryptKey = "kube-osprey-default-encryption-key-change-in-production"
 
@@ -159,21 +167,22 @@ func SetManagedSections(sections map[string]bool) {
 	}
 }
 
-var legacyEnvWarned sync.Map
-
-// Getenv reads KUBE_OSPREY_<name>. The pre-rename KITE_<name> is still honored
-// so existing deployments keep working, with a one-time warning per variable.
+// Getenv reads KUBE_OSPREY_<name>.
 func Getenv(name string) string {
-	if v := os.Getenv("KUBE_OSPREY_" + name); v != "" {
-		return v
+	return os.Getenv("KUBE_OSPREY_" + name)
+}
+
+func loadExternalURLEnv() {
+	v := strings.TrimSpace(Getenv("EXTERNAL_URL"))
+	if v == "" {
+		return
 	}
-	v := os.Getenv("KITE_" + name)
-	if v != "" {
-		if _, warned := legacyEnvWarned.LoadOrStore(name, true); !warned {
-			klog.Warningf("KITE_%s is deprecated, set KUBE_OSPREY_%s instead", name, name)
-		}
+	parsed, err := url.Parse(v)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		klog.Warningf("Invalid KUBE_OSPREY_EXTERNAL_URL %q (want http:// or https://), ignoring", v)
+		return
 	}
-	return v
+	ExternalURL = strings.TrimRight(v, "/")
 }
 
 func loadMCPEnvs() {
@@ -265,6 +274,8 @@ func LoadEnvs() {
 		Base = strings.TrimRight(v, "/")
 		klog.Infof("Using base path: %s", Base)
 	}
+
+	loadExternalURLEnv()
 
 	if v := Getenv("CONFIG_FILE"); v != "" {
 		ConfigFilePath = v

@@ -1,12 +1,14 @@
 # GPU 与加速卡
 
-GPU 页回答三个问题，而且只回答这三个：
+GPU 页回答五个问题，而且只回答这五个：
 
 1. **哪张卡现在归哪个 Pod** —— 不是「这个节点有几张卡」，而是具体到卡号与容器。
 2. **这台机器为什么不能用** —— 把 NVIDIA NVSentinel、node-problem-detector 写进 Node Conditions 的结论原样呈现，不重新发明健康判定。
 3. **排队的 GPU 任务卡在哪一步** —— 直接取调度器给出的原因，归类成四种可操作的结论。
+4. **算力预算花在哪、有多少在被浪费** —— Namespace 维度的静态分配，加上基于 Prometheus/DCGM 的僵尸占卡与多卡单用识别。
+5. **训练/推理故障的根因是什么、怎么修** —— 跨层因果诊断把 Xid、日志指纹、NCCL、启动耗时串成一条证据链，并可一键生成修复变更计划。
 
-它是一层**只读观察面**：不分配卡、不切分卡、不驱逐 Pod、不重置 GPU。这些事已经有专门的组件在做，重复造一遍只会比它们做得差。
+它是一层**只读观察面**：不分配卡、不切分卡、不驱逐 Pod、不重置 GPU。这些事已经有专门的组件在做，重复造一遍只会比它们做得差。修复动作走[变更计划](./change-plans)的人工审批，而不是在诊断页里直接动手。
 
 ## 快速开始
 
@@ -87,7 +89,7 @@ UUID 与槽位的映射同样如此：拿到 UUID 后，页面用稳定哈希把
 
 ## HTTP API
 
-三个接口都在集群维度，鉴权与其它集群接口一致（登录态 + 当前集群请求头 `X-Cluster-Name`）。
+基础三个接口在下面；`/gpu/scheduling`、`/gpu/diagnosis`、`/gpu/finops` 在各自章节里说明。全部在集群维度，鉴权与其它集群接口一致（登录态 + 当前集群请求头 `X-Cluster-Name`）。
 
 ```bash
 # 汇总
@@ -161,21 +163,6 @@ curl -s -b cookie.txt -H "x-cluster-name: prod" \
 
 大概率是 HAMi 切片或显存共享，属预期。若两者都没有装，检查是否有人用 `NVIDIA_VISIBLE_DEVICES=all` 绕过 device plugin——这种用法不受调度约束，本页只能如实显示冲突。
 
-## 以插件方式安装
-
-这一页同时以**插件包**的形式提供，位于仓库 `plugins/gpu/`。适合"不想升级主仓、只想加一页"的场景：
-
-```bash
-cd plugins/gpu
-pnpm install
-pnpm run build   # 类型检查 + 构建
-pnpm run pack    # 产出 kube-osprey-gpu-<version>.tar.gz
-```
-
-在 KubeOsprey 的 **插件管理 → 从文件安装** 上传该包，启用后侧边栏「应用」分组出现「GPU 与加速卡」。插件是纯前端，读的仍是上面三个 `/api/v1/gpu/*` 接口，所以**后端必须是本仓库的版本**；宿主没有这些接口时页面会直接报错，不会伪造数据。
-
-装了插件后，侧边栏会同时存在内置的「算力资源」与插件的「GPU 与加速卡」，两者数据完全一致。只想留一个的话，在侧边栏设置里把另一项设为隐藏即可。
-
 ## 卡属于哪个训练任务
 
 卡归属只到 Pod 名，在真实集群里等于没说：`train-resnet-worker-0` 只是四十个副本里的一个，值班时要的是 `PyTorchJob/train-resnet`。
@@ -214,18 +201,72 @@ pnpm run pack    # 产出 kube-osprey-gpu-<version>.tar.gz
 
 集群没装这两个组件是最常见的情况，此时返回空结果加一条说明，不会 500。
 
+## GPU FinOps 与算力浪费洞察
+
+![GPU FinOps 与算力浪费洞察](/screenshots/gpu-finops.png)
+
+`GET /api/v1/gpu/finops` 回答「算力预算花在了哪、有多少卡在被浪费」。报告分两层：
+
+**第一层：Namespace 静态分配（永远有）。** 只依赖 Kubernetes 自身状态：每个 Namespace 的 Pod 一共申请了多少张卡、分布在哪些节点与哪些卡型、占集群可分配卡量的百分比。汇总给出全集群的容量、已申请数与申请率。这一层不需要任何监控组件，装好 KubeOsprey 就能看——它是与租户/团队对账的基准表。
+
+**第二层：浪费识别（需要 Prometheus + DCGM，尽力而为）。** 接上 Prometheus 后，按窗口平均值识别三类浪费：
+
+| 类型 | 判定 | 含义 |
+| --- | --- | --- |
+| `fully_idle` | 整窗 SM 利用率 ≤ 阈值，且显存几乎未占用 | 卡闲着：把它排给排队任务，或缩容节点 |
+| `zombie_alloc` | 整窗 SM 利用率 ≤ 阈值，但显存被 workload 占着 | 僵尸占卡：进程挂着显存不干活，重启或缩掉它 |
+| 多卡单用（skew） | 一个 Pod 申请多张卡，窗口内有的卡忙（≥50%）、有的卡闲（≤10%） | 申请了 8 卡只用了 2 卡：改申请量，把省下的卡还给池子 |
+
+参数：`?window=` 支持白名单 `5m/15m/30m/1h/3h/6h/12h/24h/2d/7d`（默认 `1h`），`?utilThreshold=` 取 0–100（默认 15）。白名单之外的窗口直接返回 400，不会被拼进 PromQL。
+
+::: tip 没有 DCGM 时优雅降级
+Prometheus 未配置、DCGM 序列缺失或查询失败，报告都不会报错：`dcgmAvailable=false` 并给出 `degradedReason`，浪费相关的计数归零，静态分配部分照常返回。缺监控的集群看到的是「先有基准表，监控接上后再出浪费清单」，而不是一个空页面。
+:::
+
+::: tip 关闭金额显示
+对于无需按云厂商单价核算成本的自建机房团队，管理员可在「系统设置 → 通用设置」关闭 GPU 成本估算显示：前端面板与 AI 运维总览会隐藏小时/月度估算成本、币种切换与单卡单价设置，CSV/JSON 导出也会同步去掉金额字段，仅保留卡数与算力效率。
+:::
+
+## 训练/推理跨层因果诊断
+
+![训练/推理跨层因果诊断](/screenshots/gpu-diagnosis.png)
+
+`GET /api/v1/gpu/diagnosis` 把节点 Condition、Pod 状态、事件、排队与调度状态、Pod 日志、DCGM 指标汇成一份诊断报告：若干条 **Finding**，每条带严重级（critical/warning/info）、稳定 `code`、主体（节点/Pod/上层 workload）和**原样保留的证据**——与排队归因一样，证据不转述。
+
+因果引擎在证据之上做四件事：
+
+1. **NVIDIA Xid 硬件/软件分级。** Xid 码从五处提取：Node Condition、事件、容器终止状态、Pod 日志、DCGM。已知码按字典分级——硬件类（48/63/64/74/79/95，如 ECC 双比特错误、掉卡、NVLink 故障）结论是隔离节点 + 报硬件工单；软件类（13/31/43/45，如越界访问、内核挂起被抢占）结论是修任务代码，硬件无恙不必报修。字典之外的码不猜，标记为「未知 Xid」并建议查 NVIDIA 官方手册后再决定。
+2. **受 RBAC 门控的只读日志指纹。** 诊断会对抽样的 GPU Pod 拉取日志尾部做指纹匹配（NCCL 关键字、Xid、OOM 等），拉取前逐命名空间校验当前用户的 `pods/log` 权限，无权限就跳过并在报告里注明跳过数量。指纹只做只读匹配，且逐用户的富化结果不回写共享缓存——A 的日志可见性不会影响 B 看到的报告。
+3. **NCCL 慢节点关联。** 按上层 workload 聚合各 rank 的信号：多个 rank 出现强 NCCL 指纹、rank 之间重启次数明显分歧、或 NCCL 报错而所有卡利用率低于 5%，都会归因为「集体通信卡死」，并点名嫌疑 rank（重启最多、利用率最低的那个）——慢节点/坏 rank 会拖着全班健康 rank 一起等。
+4. **推理识别与启动阶段拆解。** 自动识别 vLLM、SGLang、TGI、Ollama 引擎并提取模型名；启动慢的 GPU Pod 按阶段拆解耗时：`scheduling_wait → image_pull → init_container → model_load → container_start`（推理 Pod 的「容器启动到 Ready」标为模型加载）。超过 3 分钟记 info，超过 5 分钟记 warning——先看清是拉镜像慢还是权重加载慢，再决定优化哪一段。
+
+每条 Finding 还带 `rootCauseCategory`（`hardware_fault`、`software_cuda_error`、`memory_exhaustion`、`collective_timeout` 等），把「哪里坏了」和「该怎么修」分开展示。
+
+## 从诊断到修复：一键生成变更计划
+
+带修复建议的 Finding 会附带一个预填好的 `suggestedPlan`，目前两类：
+
+- **隔离故障节点**：`patch_resource` 把 Node 的 `spec.unschedulable` 置 true（等价 `kubectl cordon`），后续 drain 与报修由人决定。
+- **重启卡死的 Pod**：`delete_resource` 删除 Pod，交给控制器重建一个干净的 GPU 上下文。
+
+计划步骤的 `toolName`/`args` 与 `POST /api/v1/change-plans` 的校验规则完全一致，可原样提交（单个计划最多 20 步）。提交后跳转[变更计划](./change-plans)页，`?planId=` 参数直达审批详情。
+
+::: warning 零侵入原则不变
+诊断页本身依然不修改任何集群状态。「一键生成」产出的是一份**待审批的变更计划**：计划的创建者不能审批自己的计划，人工批准之前什么都不会发生，批准执行后还支持回滚。KubeOsprey 在这条闭环里只负责诊断与记账，动手的授权永远在人。
+:::
+
 
 ## 与上游 Kite 的差异
 
 - Kite 上游没有 GPU 相关代码，也没有对应页面；社区曾有卡级视图的 PR 提案，最终以「建议做成插件」关闭，未合并。
 - KubeOsprey 把它做成**内置模块**而非可安装插件，原因很直接：卡级归属需要后端聚合 Node、Pod、Condition、Taint 四类数据，而 Kite 的插件机制只允许纯前端代码、不能注册后端 API。
-- 差异能力集中在这四点：**卡级归属（含精确/推断分级）**、**NVSentinel 健康条件直接呈现**、**排队归因**、**多集群视角下的同一套口径**。
+- 差异能力集中在这六点：**卡级归属（含精确/推断分级）**、**NVSentinel 健康条件直接呈现**、**排队归因**、**多集群视角下的同一套口径**、**FinOps 浪费洞察（僵尸占卡与多卡单用）**、**跨层因果诊断与修复计划闭环**。
 
 ## 不做什么
 
 明确列出，避免期待错位：
 
-- 不提供 GPU 历史利用率曲线（交给 Prometheus/DCGM 与监控页）。
+- 不提供 GPU 历史利用率曲线（交给 Prometheus/DCGM 与监控页；FinOps 只给窗口结论，不给曲线）。
 - 不做 MIG 分区管理、不做 vGPU 切分（交给 GPU Operator、HAMi）。
-- 不执行驱逐、cordon、GPU reset（交给 NVSentinel）。
-- 不在页面上修改任何集群状态：这一页的所有按钮只有「刷新」。
+- 不执行驱逐、cordon、GPU reset（交给 NVSentinel；诊断建议的 cordon 也只是生成待审批的变更计划）。
+- 不直接修改任何集群状态：页面上能触发的写路径只有「生成修复计划」，执行永远发生在[变更计划](./change-plans)审批通过之后。

@@ -10,13 +10,14 @@ KubeOsprey 是面向平台团队的轻量、云原生、AI 原生开源 Kubernet
 使用 Helm 安装 KubeOsprey，首次访问时通过端口转发打开界面，然后连接集群内的 Kubernetes API。整个初始设置不需要提前准备 kubeconfig。
 :::
 
-1. [安装 KubeOsprey](./installation) 并打开仪表盘。
+1. [安装 KubeOsprey](./installation)，打开仪表盘后默认进入 AI SRE 运维总览。
 2. 邀请团队前，先配置[用户](/config/user-management)和 [RBAC](/config/rbac-config)。
 3. 需要集群指标时，再[连接 Prometheus](/config/prometheus-setup)。
 
 ## 找到对应指南
 
 - **了解各组件如何协作：** [架构](./architecture)
+- **查看 GPU 算力健康与排障入口：** [GPU 与加速卡](./gpu)
 - **快速找到任意资源：** [全局搜索](./global-search)
 - **了解工作负载及其依赖关系：** [相关资源](./related-resources)
 - **排查正在运行的 Pod：** [日志](./logs)与 [Web 终端](./web-terminal)
@@ -24,7 +25,6 @@ KubeOsprey 是面向平台团队的轻量、云原生、AI 原生开源 Kubernet
 - **查看集群健康状态和用量：** [监控](./monitoring)
 - **处理告警与静默：** [告警中心](./alert-center)
 - **一眼评估集群健康度：** [健康诊断](./health-diagnostics)
-- **只读查看 Karmada 控制面：** [Karmada 只读视图](./karmada)
 - **理解 AI Infra Atlas 与产品的对应关系：** [AI Infra 地图与 KubeOsprey](./ai-infra-atlas)
 - **批量编辑多个工作负载：** [批量运维](./batch-operations)
 - **安装和管理应用：** [Helm 管理](./helm-management)
@@ -51,7 +51,9 @@ KubeOsprey 是面向平台团队的轻量、云原生、AI 原生开源 Kubernet
 
 KubeOsprey 的定位是**轻量、云原生、AI 原生的多集群运维工作台**：单二进制部署，不接管集群调度与工作负载分发，不需要为它维护额外的控制面；并附带 [AI Infra 地图与 KubeOsprey](./ai-infra-atlas) 说明，把 Atlas 的 GPU、调度、训练、推理、存储、网络与观测/GitOps 七层对应到 KubeOsprey 的实际功能。
 
+界面默认把 AI 运维放在台前：首屏是 AI SRE 运维总览，侧边栏第一组聚焦 AI SRE & Ops（算力监控、日志、告警、健康诊断、变更审批、PromQL），传统 K8s 资源管理组织在随后的底座分组中；原集群概览保留在 `/cluster-overview`。
+
 - 相比 Headlamp、Kubernetes Dashboard 这类单集群工具，KubeOsprey 增加了共享的多集群工作空间、团队治理、可观测性和 AI 辅助工作流。
-- 相比 Karmada 这类多集群编排控制面，KubeOsprey 不抢占写路径与调度权，只提供跨集群的统一观察与运维入口，两者可以配合使用。
+- 相比 Karmada 这类多集群编排控制面，KubeOsprey 不抢占写路径与调度权，也不内置 Karmada 视图或插件工程，只提供跨集群的统一观察与运维入口，两者可以配合使用。
 
 如果你正在评估 KubeOsprey，请继续阅读[安装指南](./installation)。

@@ -89,7 +89,7 @@ type GeneralSetting struct {
 	EnableMFA             bool   `json:"enableMFA" gorm:"column:enable_mfa;type:boolean;not null;default:true"`
 	EnablePasskeyLogin    bool   `json:"enablePasskeyLogin" gorm:"column:enable_passkey_login;type:boolean;not null;default:true"`
 	LoginPrompt           string `json:"loginPrompt" gorm:"column:login_prompt;type:text"`
-	// Branding overrides: empty values keep the built-in Kite logo and title.
+	// Branding overrides: empty values keep the built-in KubeOsprey logo and title.
 	SiteTitle               string       `json:"siteTitle" gorm:"column:site_title;type:varchar(100)"`
 	SiteLogo                string       `json:"siteLogo" gorm:"column:site_logo;type:varchar(2048)"`
 	JWTSecret               SecretString `json:"-" gorm:"column:jwt_secret;type:text"`
@@ -108,6 +108,11 @@ type GeneralSetting struct {
 	// not audited (comma-separated). Retention clamps to 1..3650 days.
 	AuditRetentionDays  int    `json:"auditRetentionDays" gorm:"column:audit_retention_days;type:integer;not null;default:30"`
 	AuditSkippedModules string `json:"auditSkippedModules" gorm:"column:audit_skipped_modules;type:varchar(500)"`
+
+	// FinopsCostDisplayEnabled globally toggles the money estimates in FinOps
+	// reports and exports; self-hosted teams that only track card counts and
+	// utilization switch it off.
+	FinopsCostDisplayEnabled bool `json:"finopsCostDisplayEnabled" gorm:"column:finops_cost_display_enabled;type:boolean;not null;default:true"`
 }
 
 func NormalizeGeneralAIProvider(provider string) string {
@@ -221,6 +226,8 @@ func GetGeneralSetting() (*GeneralSetting, error) {
 		EnableVersionCheck:    common.EnableVersionCheck,
 		EnableMFA:             true,
 		EnablePasskeyLogin:    true,
+
+		FinopsCostDisplayEnabled: true,
 	}
 	if err := ensureJWTSecret(&setting, nil); err != nil {
 		return nil, err
@@ -230,6 +237,23 @@ func GetGeneralSetting() (*GeneralSetting, error) {
 	}
 	applyRuntimeGeneralSetting(&setting)
 	return &setting, nil
+}
+
+// IsFinopsCostDisplayEnabled reports whether FinOps money estimates should be
+// shown. It fails open to true when the database is not initialized or the
+// setting row cannot be read yet (fresh install, missing table, test context),
+// so report builds stay priced by default instead of erroring. It deliberately
+// reads the row directly and never triggers the GetGeneralSetting
+// auto-creation path.
+func IsFinopsCostDisplayEnabled() bool {
+	if DB == nil {
+		return true
+	}
+	var setting GeneralSetting
+	if err := DB.First(&setting, 1).Error; err != nil {
+		return true
+	}
+	return setting.FinopsCostDisplayEnabled
 }
 
 func UpdateGeneralSetting(updates map[string]interface{}) (*GeneralSetting, error) {

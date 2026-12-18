@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,7 +27,19 @@ var validChannelTypes = map[string]struct{}{
 	"webhook":  {},
 }
 
-func sanitizeEvents(events string) string {
+// validEvents is the closed set of subscribable event kinds; unknown values
+// are rejected so typos cannot silently disable a channel.
+var validEvents = map[string]struct{}{
+	model.NotifyEventPlanPending:  {},
+	model.NotifyEventPlanApproved: {},
+	model.NotifyEventPlanRejected: {},
+	model.NotifyEventPlanApplied:  {},
+	model.NotifyEventPlanFailed:   {},
+	model.NotifyEventAlertFiring:  {},
+	model.NotifyEventEventWarning: {},
+}
+
+func sanitizeEvents(events string) (string, error) {
 	cleaned := strings.Map(func(r rune) rune {
 		switch r {
 		case ' ', '\t', '\n':
@@ -35,9 +48,27 @@ func sanitizeEvents(events string) string {
 		return r
 	}, events)
 	if cleaned == "" {
-		return model.NotifyEventPlanPending
+		return model.NotifyEventPlanPending, nil
 	}
-	return cleaned
+	seen := map[string]bool{}
+	kept := make([]string, 0, 4)
+	for _, part := range strings.Split(cleaned, ",") {
+		if part == "" {
+			continue
+		}
+		if _, ok := validEvents[part]; !ok {
+			return "", fmt.Errorf("unknown event %q", part)
+		}
+		if seen[part] {
+			continue
+		}
+		seen[part] = true
+		kept = append(kept, part)
+	}
+	if len(kept) == 0 {
+		return model.NotifyEventPlanPending, nil
+	}
+	return strings.Join(kept, ","), nil
 }
 
 // RegisterAdminRoutes wires the notification channel admin API onto the
@@ -68,6 +99,10 @@ func (r channelRequest) normalize() (model.NotificationChannel, string) {
 	if strings.TrimSpace(r.Endpoint) == "" {
 		return model.NotificationChannel{}, "endpoint is required"
 	}
+	events, err := sanitizeEvents(r.Events)
+	if err != nil {
+		return model.NotificationChannel{}, err.Error()
+	}
 	enabled := true
 	if r.Enabled != nil {
 		enabled = *r.Enabled
@@ -76,7 +111,7 @@ func (r channelRequest) normalize() (model.NotificationChannel, string) {
 		Name:     strings.TrimSpace(r.Name),
 		Type:     channelType,
 		Endpoint: strings.TrimSpace(r.Endpoint),
-		Events:   sanitizeEvents(r.Events),
+		Events:   events,
 		Enabled:  enabled,
 	}, ""
 }

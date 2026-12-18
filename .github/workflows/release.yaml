@@ -12,15 +12,12 @@ env:
 
 jobs:
   # Push image to GitHub Packages.
-  # See also https://docs.docker.com/docker-hub/builds/
   push:
     runs-on: ubuntu-latest
     if: ${{ github.repository_owner == 'fadewalk' }}
     permissions:
       packages: write
       contents: write
-    outputs:
-      tag_name: ${{ steps.check_version.outputs.tag_name }}
 
     steps:
       - name: Checkout code
@@ -87,7 +84,7 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       # Chart version is stamped from the release tag so charts/kube-osprey/Chart.yaml
-      # stays as upstream ships it and keeps merging cleanly.
+      # needs no manual bump.
       - name: Package Helm chart
         run: |
           TAG_NAME=${{ steps.check_version.outputs.tag_name }}
@@ -109,58 +106,5 @@ jobs:
           files: |
             bin/kube-osprey-*-${{ steps.check_version.outputs.tag_name }}.tar.gz
             kube-osprey-*.tgz
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  update-helm-index:
-    runs-on: ubuntu-latest
-    needs: push
-    if: ${{ github.repository_owner == 'kite-org' && startsWith(github.ref, 'refs/tags/v') }}
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout gh-pages
-        uses: actions/checkout@v5
-        with:
-          ref: gh-pages
-          fetch-depth: 0
-
-      - name: Download release assets
-        run: |
-          TAG_NAME=${{ needs.push.outputs.tag_name }}
-          VERSION=$(echo $TAG_NAME | sed 's/^v//')
-
-          # Download the helm chart from the release
-          gh release download $TAG_NAME --pattern "kube-osprey-$VERSION.tgz"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Update Helm index
-        run: |
-          TAG_NAME=${{ needs.push.outputs.tag_name }}
-          VERSION=$(echo $TAG_NAME | sed 's/^v//')
-
-          # Set the repository URL for the helm chart
-          REPO_URL="https://github.com/${{ github.repository }}/releases/download/$TAG_NAME"
-
-          # Update index.yaml
-          if [ -f index.yaml ]; then
-            helm repo index . --url $REPO_URL --merge index.yaml
-          else
-            helm repo index . --url $REPO_URL
-          fi
-
-      - name: Commit and push index.yaml
-        run: |
-          git config user.name "$GITHUB_ACTOR"
-          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
-
-          git add index.yaml
-          if ! git diff --cached --quiet; then
-            git commit -m "Update Helm index for ${{ needs.push.outputs.tag_name }}"
-            git push
-          else
-            echo "No changes to commit"
-          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { useAuth } from '@/contexts/auth-context'
+import { useQueryClient } from '@tanstack/react-query'
 
 import {
   appendCurrentClusterHeader,
@@ -14,7 +15,10 @@ import {
   saveHistoryToStorage,
   upsertChatSession,
 } from '@/components/ai-chat/ai-chat-state'
-import { readAIChatSSEStream } from '@/components/ai-chat/ai-chat-stream'
+import {
+  parseToolChangePlanMeta,
+  readAIChatSSEStream,
+} from '@/components/ai-chat/ai-chat-stream'
 import {
   APIAgentMessage,
   ChatMessage,
@@ -35,6 +39,7 @@ function generateId() {
 export function useAIChat() {
   const { user } = useAuth()
   const username = user?.Key() || 'anonymous'
+  const queryClient = useQueryClient()
 
   const [state, dispatch] = useReducer(aiChatReducer, initialAIChatState)
   const messagesRef = useRef<ChatMessage[]>(state.messages)
@@ -253,7 +258,13 @@ export function useAIChat() {
               tool_name: string
               content: string
               is_error?: boolean
+              changePlan?: unknown
             }
+          }
+          const changePlan = parseToolChangePlanMeta(tool_result.changePlan)
+          if (changePlan) {
+            // A new change plan exists: refresh pending-approval badges.
+            void queryClient.invalidateQueries({ queryKey: ['change-plans'] })
           }
           const denied = /^User denied\b/i.test(tool_result.content.trim())
           updateToolMessage(
@@ -263,6 +274,7 @@ export function useAIChat() {
               ...message,
               content: `${tool_result.tool_name} ${denied ? 'cancelled' : tool_result.is_error ? 'failed' : 'completed'}`,
               toolResult: tool_result.content,
+              changePlan: changePlan ?? message.changePlan,
               actionStatus: denied
                 ? 'denied'
                 : tool_result.is_error
@@ -464,6 +476,7 @@ export function useAIChat() {
       appendAssistantError,
       appendToAssistantStream,
       commitMessages,
+      queryClient,
       updateToolMessage,
     ]
   )

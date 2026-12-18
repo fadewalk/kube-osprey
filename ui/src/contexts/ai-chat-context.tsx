@@ -8,7 +8,10 @@ import {
 } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
-import { PageContext } from '@/components/ai-chat/ai-chat-types'
+import {
+  PageContext,
+  QueuedAIChatPrompt,
+} from '@/components/ai-chat/ai-chat-types'
 import { toSingularResource } from '@/components/ai-chat/ai-chat-utils'
 
 interface AIChatContextType {
@@ -16,6 +19,9 @@ interface AIChatContextType {
   openChat: () => void
   closeChat: () => void
   toggleChat: () => void
+  openChatWithPrompt: (prompt: string, options?: { autoSend?: boolean }) => void
+  queuedPrompt: QueuedAIChatPrompt | null
+  consumeQueuedPrompt: () => void
   pageContext: PageContext
 }
 
@@ -23,6 +29,9 @@ const AIChatContext = createContext<AIChatContextType | undefined>(undefined)
 
 export function AIChatProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
+  const [queuedPrompt, setQueuedPrompt] = useState<QueuedAIChatPrompt | null>(
+    null
+  )
   const location = useLocation()
   const params = useParams()
 
@@ -36,6 +45,27 @@ export function AIChatProvider({ children }: { children: ReactNode }) {
 
   const toggleChat = useCallback(() => {
     setIsOpen((prev) => !prev)
+  }, [])
+
+  // Opens the chat with a pre-filled prompt. The chat panel consumes the
+  // queued prompt once it is mounted and idle; `id` is a nonce so repeated
+  // prompts with identical text still trigger consumption.
+  const openChatWithPrompt = useCallback(
+    (prompt: string, options?: { autoSend?: boolean }) => {
+      const text = prompt.trim()
+      if (!text) return
+      setIsOpen(true)
+      setQueuedPrompt({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        text,
+        autoSend: options?.autoSend ?? true,
+      })
+    },
+    []
+  )
+
+  const consumeQueuedPrompt = useCallback(() => {
+    setQueuedPrompt(null)
   }, [])
 
   const pageContext = useMemo<PageContext>(() => {
@@ -88,6 +118,9 @@ export function AIChatProvider({ children }: { children: ReactNode }) {
         openChat,
         closeChat,
         toggleChat,
+        openChatWithPrompt,
+        queuedPrompt,
+        consumeQueuedPrompt,
         pageContext,
       }}
     >

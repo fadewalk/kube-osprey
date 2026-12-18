@@ -2,7 +2,10 @@ package gpu
 
 import (
 	"context"
+	"strconv"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestClusterFleetStatus(t *testing.T) {
@@ -92,5 +95,38 @@ func TestBuildFleetReportEmptyIsJSONFriendly(t *testing.T) {
 	}
 	if report.Summary.Clusters != 0 {
 		t.Fatalf("summary = %+v", report.Summary)
+	}
+}
+
+func TestCollectFleetClustersBoundsConcurrency(t *testing.T) {
+	names := make([]string, 40)
+	for i := range names {
+		names[i] = "cluster-" + strconv.Itoa(i)
+	}
+
+	var current, peak atomic.Int64
+	clusters := collectFleetClusters(names, func(name string) FleetOverview {
+		inFlight := current.Add(1)
+		for {
+			old := peak.Load()
+			if inFlight <= old || peak.CompareAndSwap(old, inFlight) {
+				break
+			}
+		}
+		time.Sleep(2 * time.Millisecond)
+		current.Add(-1)
+		return FleetOverview{Cluster: name}
+	})
+
+	if got := peak.Load(); got > fleetConcurrency {
+		t.Fatalf("peak concurrency = %d, want <= %d", got, fleetConcurrency)
+	}
+	if len(clusters) != len(names) {
+		t.Fatalf("results = %d, want %d", len(clusters), len(names))
+	}
+	for i, entry := range clusters {
+		if entry.Cluster != names[i] {
+			t.Fatalf("slot %d = %q, want %q", i, entry.Cluster, names[i])
+		}
 	}
 }
