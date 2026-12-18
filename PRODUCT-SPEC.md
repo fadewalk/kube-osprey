@@ -51,6 +51,24 @@ KubeOsprey 是一个**轻量、单二进制的 AI 原生运维工作台（AI-Nat
 - **变更影响面分析（Blast-radius Analysis）**：ChangePlan 附带受影响工作负载/节点/GPU 卡/依赖服务的评估结果。
 - **审计日志（Audit Log）**：AI 触发、人工审批、实际执行全量落审计。
 
+### 2.4 当前落地状态（2026-12，已按源码核对）
+
+以下能力已在社区版代码中实现并有测试覆盖，可在文档与对外材料中表述为现状：
+
+- **RBAC 统一收口**：`pkg/middleware/rbac.go` 的 `RBACMiddleware` 承担声明式策略校验；AI 助手与 MCP 工具调用复用同一套 `rbac.CanAccess` 权限语义（`pkg/ai/tool_authorization.go`），聊天与 MCP 两个入口不存在权限分叉。
+- **MCP 只读工具 + GPU 工具**：`/api/v1/mcp` Streamable HTTP 端点，六组只读工具（核心资源、工作负载、Pod、访问性、指标、GPU 五件套）外加 ChangePlan 计划工具族；每用户每分钟限速（默认 60，设置可调），每次调用落 `MCPAuditLog`（`pkg/mcpserver`）。
+- **ChangePlan 审批状态机**：CREATED → PENDING → APPROVED → APPLYING → APPLIED / FAILED（另有 REJECTED / EXPIRED）；一次性审批 token 常时比对 + CAS 原子消费（重放必败）、创建者不得自批、每步服务端 dry-run 前后快照、TTL 过期、审批与执行事件推送通知渠道（`pkg/changeplan/service.go`）。
+- **BlastRadius 影响面分析**：步骤级与计划级量化（命名空间 / 工作负载 / 节点 / 受影响 GPU 请求数），low→critical 四级风险分级，破坏性步骤横跨多命名空间自动升一级（`pkg/changeplan/blast_radius.go`）。
+- **GPU FinOps 报告闭环（发现→建议→审批处置）**：Namespace 维度静态归属（含 MIG 切片与共享卡多 Owner）+ DCGM 浪费识别（`fully_idle` / `zombie_alloc`）+ 多卡单用（skew）+ vLLM/SGLang 推理指标；无 Prometheus/DCGM 时优雅降级为静态归属并明示原因（`pkg/gpu/finops.go`、`pkg/prometheus/gpu_metrics.go`）。浪费与诊断 Finding 附带 schema 合法的 `SuggestedChangePlan`，一键提交 ChangePlan 审批后释放——处置闭环即此，而非页内直改。
+- **因果诊断引擎**：Xid 指纹分级（硬件/软件双向防误判）、NCCL 多 rank 聚合与头号嫌疑定位、推理引擎零侵入识别（镜像/命令/环境变量）、启动耗时五阶段分解（`pkg/gpu/causal.go`、`pkg/gpu/diagnosis.go`）；日志指纹按 Namespace 逐个校验 `pods/log`，无权限则零调用。
+- **离线 Snapshot Eval**：`pkg/gpu/eval_test.go` 13 场景（含健康集群零误报守门、RBAC 拒绝路径零日志调用断言、SuggestedPlan schema 全量校验），未全过即测试失败。
+
+以下能力**尚未实现**，属于后续商业化深度扩展，禁止表述为现状：
+
+- GPU 计价（单价/时薪）、团队标签成本分摊、账单导出（CSV / 跨集群汇总报表）与闲置 GPU 自动回收策略引擎；
+- IM 内交互式审批卡片与多级审批 SLA（当前通知为单向事件推送：钉钉 / 飞书 / Slack / webhook 接收 PENDING / APPLIED / FAILED 事件，消息体由 `pkg/notify` 渲染，审批动作仍在 UI 完成）；
+- SIEM 审计外推、企业身份源（多 IdP / 组映射 / 账号生命周期）等（详见 3.2）。
+
 ## 3. Open-Core 商业化切分边界
 
 切分原则：底座与核心诊断/网关能力开源，企业治理深度与规模化能力付费。
@@ -64,7 +82,11 @@ KubeOsprey 是一个**轻量、单二进制的 AI 原生运维工作台（AI-Nat
 - OIDC / LDAP 登录（单 IdP），以及 OAuth、本地账户、MFA、Passkey。
 - 单集群 Prometheus/DCGM 接入与优雅降级。
 
+以上社区版条目均已实现（落地细节与证据文件见 2.4）。
+
 ### 3.2 企业商业版（Enterprise）
+
+以下均为后续商业化深度扩展，当前未实现（2026-12 状态核对），不得在文档或宣传中表述为已有能力：
 
 - **高级 RBAC 矩阵**：多维度策略即代码、审批联动、自定义维度与策略继承。
 - **审计增强**：长期留存、导出、外部 SIEM 推送。
@@ -88,7 +110,7 @@ KubeOsprey 是一个**轻量、单二进制的 AI 原生运维工作台（AI-Nat
 | 减法项 | 说明 |
 | --- | --- |
 | 下线 Karmada 只读视图 | 移除 Karmada 视图及其代码路径；多集群能力收敛为本集群直连 + 可选 Cluster Agent 反向隧道，不维护联邦控制面逻辑 |
-| 停止"内置页面 + 独立插件包"双轨前端 | 同一能力不再维护两套 UI；插件体系仅保留既有 SDK 外部契约兼容（`requires.kite` 等），不再新增双轨投入 |
+| 停止"内置页面 + 独立插件包"双轨前端 | 同一能力不再维护两套 UI；插件体系仅保留 SDK 固定的前端联邦契约（`@kite-dev/plugin-sdk`、`kite_plugin_*`、`kite-plugin-*` i18n 命名空间、宿主名 `kite`），历史 `requires.kite` 等垫片已移除，不再新增双轨投入 |
 | 不新增重型联邦/异构调度控制面 | 不引入或维护 Karmada / Volcano / HAMi 控制面逻辑 |
 | 不新增泛化 CRUD 页面 | 新资源面仅在服务三大支柱时按需呈现于 Cluster Explorer |
 

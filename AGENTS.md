@@ -10,14 +10,15 @@ packages" dual-track burden. Do not consult or track upstream code to justify ch
 here. The Go module path is `github.com/fadewalk/kube-osprey`, environment variables
 use the `KUBE_OSPREY_*` prefix, and the chart lives at `charts/kube-osprey` (published
 as `oci://ghcr.io/fadewalk/charts/kube-osprey`). Do not reintroduce `kite`
-identifiers. Only the Apache-2.0 compliance notice (`NOTICE`) plus the following
-already-existing compatibility shims and external contracts are kept: `KITE_*` env
-vars and the `kite<ID>-` API key prefix are still accepted (deprecation warning),
-`requires.kite` in plugin manifests and the SDK-pinned federation names
-(`@kite-dev/plugin-sdk`, `kite_plugin_*`, `kite-plugin-*` i18n namespace, host name
-`kite`) are read as-is, and `charts.kitehq.dev` / `plugins.kitehq.dev` are external
-upstream services. Unless there is an explicit external compatibility requirement,
-adding any new compatibility shim for legacy `kite` identifiers is forbidden.
+identifiers. Only the Apache-2.0 compliance notice (`NOTICE`) plus the SDK-pinned
+frontend plugin federation contracts are kept: `@kite-dev/plugin-sdk`,
+`kite_plugin_*`, the `kite-plugin-*` i18n namespace and the host name `kite` are
+read as-is because plugins built against the SDK depend on them. The legacy
+`KITE_*` env-var fallback, the `kite<ID>-` API key prefix, `requires.kite` in
+plugin manifests and the default `plugins.kitehq.dev` catalog request were removed
+during the rebranding refactor and must not be reintroduced. Unless there is an
+explicit external compatibility requirement, adding any new compatibility shim for
+legacy `kite` identifiers is forbidden.
 
 All AI coding agents and developers MUST read and follow `PRODUCT-SPEC.md` before
 starting a new feature; it is the source of truth for product direction and

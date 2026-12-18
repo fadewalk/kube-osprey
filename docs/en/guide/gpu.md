@@ -203,6 +203,8 @@ A cluster running neither component is the common case: the response is empty wi
 
 ## GPU FinOps and waste insights
 
+![GPU FinOps and waste insights](/screenshots/gpu-finops.png)
+
 `GET /api/v1/gpu/finops` answers "where did the GPU budget go, and how many cards are being wasted". The report has two layers:
 
 **Layer one: namespace static allocation (always present).** Derived from Kubernetes state alone: how many cards each namespace's pods request, on which nodes and card models, and what share of the cluster's allocatable cards that is. The summary gives cluster-wide capacity, requested count and request ratio. This layer needs no monitoring stack — it is the baseline table for reconciling with tenants and teams the moment KubeOsprey is installed.
@@ -222,6 +224,8 @@ With Prometheus unconfigured, DCGM series missing, or the query failing, the rep
 :::
 
 ## Cross-layer causal diagnosis for training and inference
+
+![Cross-layer causal diagnosis](/screenshots/gpu-diagnosis.png)
 
 `GET /api/v1/gpu/diagnosis` folds node Conditions, pod status, events, queue and scheduling state, pod logs, and DCGM metrics into one report: a list of **findings**, each with a severity (critical/warning/info), a stable `code`, the subject (node/pod/top-level workload), and **evidence kept verbatim** — like queue attribution, evidence is never paraphrased.
 

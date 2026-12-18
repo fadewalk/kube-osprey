@@ -203,6 +203,8 @@ curl -s -b cookie.txt -H "x-cluster-name: prod" \
 
 ## GPU FinOps 与算力浪费洞察
 
+![GPU FinOps 与算力浪费洞察](/screenshots/gpu-finops.png)
+
 `GET /api/v1/gpu/finops` 回答「算力预算花在了哪、有多少卡在被浪费」。报告分两层：
 
 **第一层：Namespace 静态分配（永远有）。** 只依赖 Kubernetes 自身状态：每个 Namespace 的 Pod 一共申请了多少张卡、分布在哪些节点与哪些卡型、占集群可分配卡量的百分比。汇总给出全集群的容量、已申请数与申请率。这一层不需要任何监控组件，装好 KubeOsprey 就能看——它是与租户/团队对账的基准表。
@@ -222,6 +224,8 @@ Prometheus 未配置、DCGM 序列缺失或查询失败，报告都不会报错�
 :::
 
 ## 训练/推理跨层因果诊断
+
+![训练/推理跨层因果诊断](/screenshots/gpu-diagnosis.png)
 
 `GET /api/v1/gpu/diagnosis` 把节点 Condition、Pod 状态、事件、排队与调度状态、Pod 日志、DCGM 指标汇成一份诊断报告：若干条 **Finding**，每条带严重级（critical/warning/info）、稳定 `code`、主体（节点/Pod/上层 workload）和**原样保留的证据**——与排队归因一样，证据不转述。
 
