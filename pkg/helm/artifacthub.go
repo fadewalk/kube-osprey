@@ -14,7 +14,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const (
+// Vars (instead of consts) so tests can point ArtifactHub requests at a
+// local httptest server; production values never change at runtime.
+var (
 	artifactHubSearchURL     = "https://artifacthub.io/api/v1/packages/search"
 	artifactHubPackageAPIURL = "https://artifacthub.io/api/v1/packages/helm/"
 	artifactHubValuesAPIURL  = "https://artifacthub.io/api/v1/packages/"
@@ -59,7 +61,7 @@ func (h *HelmChartHandler) ListArtifactHubCharts(c *gin.Context) {
 	}
 	searchURL.RawQuery = params.Encode()
 
-	data, headers, err := fetchArtifactHubWithHeaders(c, searchURL.String())
+	data, headers, err := h.fetchArtifactHubWithHeaders(c, searchURL.String())
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
@@ -92,7 +94,7 @@ func (h *HelmChartHandler) GetArtifactHubChart(c *gin.Context) {
 	chartName := c.Param("name")
 	version := c.Query("version")
 
-	pkg, err := fetchArtifactHubChartDetail(c, repositoryName, chartName, version)
+	pkg, err := h.fetchArtifactHubChartDetail(c, repositoryName, chartName, version)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
@@ -112,7 +114,7 @@ func (h *HelmChartHandler) GetArtifactHubChartContent(c *gin.Context) {
 		return
 	}
 
-	pkg, err := fetchArtifactHubChartDetail(c, repositoryName, chartName, version)
+	pkg, err := h.fetchArtifactHubChartDetail(c, repositoryName, chartName, version)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
@@ -124,7 +126,7 @@ func (h *HelmChartHandler) GetArtifactHubChartContent(c *gin.Context) {
 	}
 
 	contentURL := artifactHubValuesAPIURL + url.PathEscape(pkg.PackageID) + "/" + url.PathEscape(pkg.Version) + "/" + contentName
-	contentData, err := fetchArtifactHub(c, contentURL)
+	contentData, err := h.fetchArtifactHub(c, contentURL)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
@@ -209,12 +211,12 @@ func artifactHubUpdatedAt(ts int64) *time.Time {
 	return &v
 }
 
-func fetchArtifactHubChartDetail(c *gin.Context, repositoryName, chartName, version string) (artifactHubPackageDetail, error) {
+func (h *HelmChartHandler) fetchArtifactHubChartDetail(c *gin.Context, repositoryName, chartName, version string) (artifactHubPackageDetail, error) {
 	packageURL := artifactHubPackageAPIURL + url.PathEscape(repositoryName) + "/" + url.PathEscape(chartName)
 	if version != "" {
 		packageURL += "/" + url.PathEscape(version)
 	}
-	data, err := fetchArtifactHub(c, packageURL)
+	data, err := h.fetchArtifactHub(c, packageURL)
 	if err != nil {
 		return artifactHubPackageDetail{}, err
 	}
@@ -226,12 +228,12 @@ func fetchArtifactHubChartDetail(c *gin.Context, repositoryName, chartName, vers
 	return pkg, nil
 }
 
-func fetchArtifactHub(c *gin.Context, targetURL string) ([]byte, error) {
-	data, _, err := fetchArtifactHubWithHeaders(c, targetURL)
+func (h *HelmChartHandler) fetchArtifactHub(c *gin.Context, targetURL string) ([]byte, error) {
+	data, _, err := h.fetchArtifactHubWithHeaders(c, targetURL)
 	return data, err
 }
 
-func fetchArtifactHubWithHeaders(c *gin.Context, targetURL string) ([]byte, http.Header, error) {
+func (h *HelmChartHandler) fetchArtifactHubWithHeaders(c *gin.Context, targetURL string) ([]byte, http.Header, error) {
 	now := time.Now()
 	artifactHubCacheMu.Lock()
 	cached, ok := artifactHubCache[targetURL]
@@ -252,8 +254,7 @@ func fetchArtifactHubWithHeaders(c *gin.Context, targetURL string) ([]byte, http
 	}
 	req.Header.Set("User-Agent", "kube-osprey")
 
-	client := http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := h.httpClient.Do(req)
 	if err != nil {
 		return nil, nil, err
 	}
