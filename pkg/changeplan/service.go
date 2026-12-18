@@ -220,14 +220,35 @@ func (s *Service) FinalizePlan(user model.User, planID uint) error {
 	klog.V(1).Infof("Change plan %d finalized by %s", planID, user.Username)
 	var plan model.ChangePlan
 	if err := model.DB.Preload("Steps").First(&plan, planID).Error; err == nil {
-		notify.DispatchPlanEvent(notify.EventPlanPending, notify.PlanEvent{
+		e := notify.PlanEvent{
 			PlanID:      plan.ID,
 			Description: plan.Description,
 			Creator:     user.Username,
 			Detail:      stepsSummary(plan.Steps),
-		})
+		}
+		fillBlastRadius(&plan, &e)
+		notify.DispatchPlanEvent(notify.EventPlanPending, e)
 	}
 	return nil
+}
+
+// fillBlastRadius decodes the plan's persisted blast-radius analysis into the
+// notification payload so approvers see the impact summary without opening
+// the console. Malformed JSON is silently skipped: notification is
+// best-effort.
+func fillBlastRadius(plan *model.ChangePlan, e *notify.PlanEvent) {
+	if plan.BlastRadiusJSON == "" {
+		return
+	}
+	br := &BlastRadius{}
+	if err := json.Unmarshal([]byte(plan.BlastRadiusJSON), br); err != nil {
+		return
+	}
+	e.RiskLevel = br.RiskLevel
+	e.AffectedGPUCount = int(br.AffectedGpuCount)
+	e.Namespaces = br.Namespaces
+	e.Nodes = br.Nodes
+	e.RiskReasons = br.RiskReasons
 }
 
 // stepsSummary renders a compact per-step list for notification bodies.
@@ -274,7 +295,17 @@ func (s *Service) ApprovePlan(approver model.User, planID uint) error {
 	klog.Infof("Change plan %d approved by %s", planID, approver.Username)
 	// Reload so the chat auto-apply sees the post-CAS APPROVED state.
 	var fresh model.ChangePlan
-	if err := model.DB.First(&fresh, planID).Error; err == nil {
+	if err := model.DB.Preload("Steps").First(&fresh, planID).Error; err == nil {
+		e := notify.PlanEvent{
+			PlanID:      fresh.ID,
+			Status:      model.ChangePlanApproved,
+			Description: fresh.Description,
+			Creator:     fresh.Username,
+			Approver:    approver.Username,
+			Detail:      stepsSummary(fresh.Steps),
+		}
+		fillBlastRadius(&fresh, &e)
+		notify.DispatchPlanEvent(notify.EventPlanApproved, e)
 		s.autoApplyChatPlan(fresh)
 	}
 	return nil
@@ -305,6 +336,19 @@ func (s *Service) RejectPlan(approver model.User, planID uint) error {
 		return fmt.Errorf("plan %d is not pending approval", planID)
 	}
 	klog.Infof("Change plan %d rejected by %s", planID, approver.Username)
+	var fresh model.ChangePlan
+	if err := model.DB.Preload("Steps").First(&fresh, planID).Error; err == nil {
+		e := notify.PlanEvent{
+			PlanID:      fresh.ID,
+			Status:      model.ChangePlanRejected,
+			Description: fresh.Description,
+			Creator:     fresh.Username,
+			Approver:    approver.Username,
+			Detail:      stepsSummary(fresh.Steps),
+		}
+		fillBlastRadius(&fresh, &e)
+		notify.DispatchPlanEvent(notify.EventPlanRejected, e)
+	}
 	return nil
 }
 
@@ -408,13 +452,16 @@ func (s *Service) applyPlanSteps(ctx context.Context, planID uint, creator model
 	if failed {
 		notifyEvent = notify.EventPlanFailed
 	}
-	notify.DispatchPlanEvent(notifyEvent, notify.PlanEvent{
+	e := notify.PlanEvent{
 		PlanID:      plan.ID,
 		Status:      finalStatus,
 		Description: plan.Description,
 		Creator:     plan.Username,
+		Approver:    plan.ApproverName,
 		Detail:      stepsSummary(plan.Steps),
-	})
+	}
+	fillBlastRadius(&plan, &e)
+	notify.DispatchPlanEvent(notifyEvent, e)
 	if failed {
 		return &plan, fmt.Errorf("%s", errMsg)
 	}

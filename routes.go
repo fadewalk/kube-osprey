@@ -268,6 +268,7 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	api.GET("/gpu/diagnosis", gpuHandler.GetDiagnosis)
 	api.GET("/gpu/scheduling", gpuHandler.GetScheduling)
 	api.GET("/gpu/finops", gpuHandler.GetFinOps)
+	api.GET("/gpu/finops/export", gpuHandler.ExportFinOps)
 	api.GET("/gpu/history", gpuHandler.GetHistory)
 
 	metricsHandler := metrics.NewHandler()

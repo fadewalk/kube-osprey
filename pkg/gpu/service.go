@@ -106,29 +106,63 @@ func BuildDiagnosisForUser(ctx context.Context, cs *cluster.ClientSet, clusterNa
 	return report, nil
 }
 
+// FinOpsOptions steers the FinOps report build. Zero values select the
+// defaults: 1h window, 15% idle threshold, USD, per-model reference rates.
+type FinOpsOptions struct {
+	Window        string
+	UtilThreshold float64
+	// Currency is USD (default) or CNY; anything else is rejected.
+	Currency string
+	// HourlyRate overrides the per-card price for every card; <= 0 mixes the
+	// built-in per-model reference rates.
+	HourlyRate float64
+	Refresh    bool
+}
+
 // BuildFinOps answers "where did the GPU budget go, and how much of it is
-// being wasted?" window reuses the shared whitelist and utilThreshold is
-// validated against [0,100] for direct (non-HTTP) callers. Prometheus absence
-// or empty DCGM series degrade the report, never fail it.
+// being wasted?" with default pricing (USD, per-model reference rates). The
+// signature is frozen for the existing pkg/ai and pkg/mcpserver callers; new
+// pricing-aware callers use BuildFinOpsWithOptions.
 func BuildFinOps(ctx context.Context, cs *cluster.ClientSet, clusterName string, window string, utilThreshold float64, refresh bool) (*FinOpsReport, error) {
+	return BuildFinOpsWithOptions(ctx, cs, clusterName, FinOpsOptions{
+		Window:        window,
+		UtilThreshold: utilThreshold,
+		Refresh:       refresh,
+	})
+}
+
+// BuildFinOpsWithOptions is the pricing-aware FinOps build: reference hourly
+// rates (or an explicit override) estimate namespace/team cost and monthly
+// waste, and waste candidates bound to a pod carry a one-click release plan.
+// window reuses the shared whitelist and utilThreshold is validated against
+// [0,100] for direct (non-HTTP) callers. Prometheus absence or empty DCGM
+// series degrade the DCGM sections, never the static cost estimate.
+func BuildFinOpsWithOptions(ctx context.Context, cs *cluster.ClientSet, clusterName string, opts FinOpsOptions) (*FinOpsReport, error) {
 	if cs == nil {
 		return nil, fmt.Errorf("cluster %q has no client set", clusterName)
 	}
-	if window == "" {
-		window = defaultFinOpsWindow
+	if opts.Window == "" {
+		opts.Window = defaultFinOpsWindow
 	}
-	if !finOpsWindows[window] {
-		return nil, fmt.Errorf("unsupported window %q: must be one of 5m, 15m, 30m, 1h, 3h, 6h, 12h, 24h, 2d, 7d", window)
+	if !finOpsWindows[opts.Window] {
+		return nil, fmt.Errorf("unsupported window %q: must be one of 5m, 15m, 30m, 1h, 3h, 6h, 12h, 24h, 2d, 7d", opts.Window)
 	}
-	if utilThreshold < 0 || utilThreshold > 100 {
+	if opts.UtilThreshold < 0 || opts.UtilThreshold > 100 {
 		return nil, fmt.Errorf("utilThreshold must be a number between 0 and 100")
 	}
+	currency, ok := normalizeFinOpsCurrency(opts.Currency)
+	if !ok {
+		return nil, fmt.Errorf("currency must be %s or %s", CurrencyUSD, CurrencyCNY)
+	}
+	if !validHourlyRate(opts.HourlyRate) {
+		return nil, fmt.Errorf("hourlyRate must be a non-negative number")
+	}
 
-	snap := snapshotFor(ctx, cs, refresh)
+	snap := snapshotFor(ctx, cs, opts.Refresh)
 	if snap.nodesErr != nil {
 		return nil, snap.nodesErr
 	}
-	report := buildFinOpsStatic(clusterName, snap.nodes, snap.gpuPods, snap.generatedAt, window, utilThreshold)
+	report := buildFinOpsStatic(clusterName, snap.nodes, snap.gpuPods, snap.generatedAt, opts.Window, opts.UtilThreshold, currency, opts.HourlyRate)
 
 	if cs.PromClient == nil {
 		report.markPromUnavailable("prometheus is not configured for this cluster; showing static allocation only")
@@ -137,9 +171,9 @@ func BuildFinOps(ctx context.Context, cs *cluster.ClientSet, clusterName string,
 
 	promCtx, cancel := context.WithTimeout(ctx, finOpsPromTimeout)
 	defer cancel()
-	fleet, fleetErr := cs.PromClient.GetDCGMCardMetrics(promCtx, window)
-	waste, wasteErr := cs.PromClient.GetIdleGPUCandidates(promCtx, window, utilThreshold)
-	inference, inferenceErr := cs.PromClient.GetInferenceMetrics(promCtx, window)
+	fleet, fleetErr := cs.PromClient.GetDCGMCardMetrics(promCtx, opts.Window)
+	waste, wasteErr := cs.PromClient.GetIdleGPUCandidates(promCtx, opts.Window, opts.UtilThreshold)
+	inference, inferenceErr := cs.PromClient.GetInferenceMetrics(promCtx, opts.Window)
 	report.mergeProm(fleet, fleetErr, waste, wasteErr, inference, inferenceErr)
 	if report.DCGMAvailable && fleet != nil {
 		report.mergeSkew(fleet.Cards, snap.gpuPods, snap.workloads)

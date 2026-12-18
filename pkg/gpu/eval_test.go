@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -230,6 +231,7 @@ func TestDiagnosisEvalSuite(t *testing.T) {
 	}{
 		{"xid79_hardware_drop_cordons_node", evalXid79Hardware},
 		{"xid31_software_cuda_not_hardware", evalXid31Software},
+		{"xid_pci_kernel_format_extraction", evalXidPCIKernelFormat},
 		{"nccl_multirank_training_stall", evalNCCLStall},
 		{"vllm_kv_cache_saturated", evalVLLMKVSaturated},
 		{"vllm_cuda_oom_param_advice", evalVLLMOOM},
@@ -334,6 +336,71 @@ func evalXid31Software(t *testing.T) {
 		t.Errorf("warning-class software xid should not auto-generate a mutation plan: %+v", f.SuggestedPlan)
 	}
 	validateSuggestedPlans(t, &report)
+}
+
+// S2b: the real NVIDIA kernel driver logs Xid with a PCI slot between the
+// keyword and the code — "NVRM: Xid (PCI:0000:18:00.0): 79, pid=12345, ...".
+// Both the node-event surface and the raw pod-log fingerprint must extract
+// exactly [79]; the PCI address digits (0000, 18) and the pid (12345) must
+// never be mistaken for Xid codes.
+func evalXidPCIKernelFormat(t *testing.T) {
+	line := "NVRM: Xid (PCI:0000:18:00.0): 79, pid=12345, name=python3, GPU has fallen off the bus."
+	nodes := []NodeGPU{{
+		Name: "gpu-a", Ready: true, Schedulable: true, Vendor: VendorNVIDIA, Model: "A100-SXM4",
+		Capacity: 8, Allocatable: 8, Free: 8,
+		Health: []HealthCondition{{
+			Type: "GpuXidError", Status: "True", Reason: "GPU fallen off bus",
+			Message: line, Problem: true,
+		}},
+	}}
+	report := buildDiagnosis(diagnosisInput{nodes: nodes})
+	f := expectOneFinding(t, &report, "xid_hardware_fault")
+	if len(f.Xids) != 1 || f.Xids[0] != 79 {
+		t.Errorf("event xids = %v, want exactly [79] (no 0000/18/12345 leakage)", f.Xids)
+	}
+	validateSuggestedPlans(t, &report)
+
+	pods := []corev1.Pod{crashLoopPod("trainer-pci-0", 4, "", 3)}
+	logReport := buildDiagnosis(diagnosisInput{
+		nodes: []NodeGPU{gpuNode("gpu-a", "A100")},
+		pods:  pods,
+	})
+	skipped, calls := enrichOffline(&logReport, pods, nil, nil, nil,
+		map[string]string{"trainer-pci-0": line}, evalUser("sre", logAllNamespacesRole))
+	if skipped != 0 || calls == 0 {
+		t.Fatalf("expected the raw kernel log to be fetched, skipped=%d calls=%d", skipped, calls)
+	}
+	lf := expectOneFinding(t, &logReport, "xid_hardware_fault")
+	if len(lf.Xids) != 1 || lf.Xids[0] != 79 {
+		t.Errorf("log xids = %v, want exactly [79] (no 0000/18/12345 leakage)", lf.Xids)
+	}
+	validateSuggestedPlans(t, &logReport)
+}
+
+// TestExtractXids pins the Xid regex against every supported surface format,
+// including the NVIDIA kernel PCI-slot forms whose address digits must never
+// be captured as codes.
+func TestExtractXids(t *testing.T) {
+	cases := []struct {
+		name string
+		text string
+		want []int
+	}{
+		{"legacy_space", "NVRM: Xid 79: GPU has fallen off the bus", []int{79}},
+		{"legacy_colon", "Xid: 79", []int{79}},
+		{"legacy_paren", "Xid(79)", []int{79}},
+		{"kernel_pci_slot", "NVRM: Xid (PCI:0000:18:00.0): 79, pid=12345, name=python3, GPU has fallen off the bus.", []int{79}},
+		{"kernel_bare_slot", "NVRM: Xid (0000:18:00.0): 79, pid=12345, GPU has fallen off the bus.", []int{79}},
+		{"kernel_pci_slot_lowercase", "xid (pci:0000:18:00.0): 13", []int{13}},
+		{"mmu_fault_channels", "NVRM: Xid 31: Ch 00000000 Eng 00000000: MMU Fault, restarting the GPU", []int{31}},
+		{"multiple_dedup", "Xid 31 and Xid(31)", []int{31}},
+		{"no_xid_keyword", "error 79, address 0000:18:00.0, pid 12345", []int{}},
+	}
+	for _, tc := range cases {
+		if got := extractXids(tc.text); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: extractXids(%q) = %v, want %v", tc.name, tc.text, got, tc.want)
+		}
+	}
 }
 
 // S3: several ranks of one PyTorchJob show NCCL watchdog / connection-reset
@@ -465,7 +532,7 @@ func evalVLLMOOM(t *testing.T) {
 func evalZombieVsBusy(t *testing.T) {
 	pod := readyPod("zombie-pod", 1)
 	nodes := []NodeGPU{gpuNode("gpu-a", "A100-SXM4"), gpuNode("gpu-b", "A100-SXM4")}
-	report := buildFinOpsStatic("eval-cluster", nodes, []corev1.Pod{pod}, time.Now(), "1h", 15)
+	report := buildFinOpsStatic("eval-cluster", nodes, []corev1.Pod{pod}, time.Now(), "1h", 15, CurrencyUSD, 0)
 	if report.Summary.TotalAllocatable != 16 || report.Summary.TotalRequested != 1 {
 		t.Fatalf("summary = %+v", report.Summary)
 	}
@@ -510,7 +577,7 @@ func evalZombieVsBusy(t *testing.T) {
 // a pod driving all four is not.
 func evalMultiGPUSkew(t *testing.T) {
 	pods := []corev1.Pod{readyPod("skewed-train", 4), readyPod("balanced-train", 4)}
-	report := buildFinOpsStatic("eval-cluster", []NodeGPU{gpuNode("gpu-a", "H100")}, pods, time.Now(), "1h", 15)
+	report := buildFinOpsStatic("eval-cluster", []NodeGPU{gpuNode("gpu-a", "H100")}, pods, time.Now(), "1h", 15, CurrencyUSD, 0)
 	report.mergeProm(evalFleet(
 		dcgmCard("gpu-a", "0", "skewed-train", "ml", 95, 30000),
 		dcgmCard("gpu-a", "1", "skewed-train", "ml", 3, 8000),
@@ -610,7 +677,7 @@ func evalStartupImagePull(t *testing.T) {
 func evalNoPrometheusDegrade(t *testing.T) {
 	pod := readyPod("trainer", 2)
 	nodes := []NodeGPU{gpuNode("gpu-a", "A100")}
-	report := buildFinOpsStatic("eval-cluster", nodes, []corev1.Pod{pod}, time.Now(), "1h", 15)
+	report := buildFinOpsStatic("eval-cluster", nodes, []corev1.Pod{pod}, time.Now(), "1h", 15, CurrencyUSD, 0)
 	report.markPromUnavailable("prometheus is not configured for this cluster; showing static allocation only")
 	if report.DCGMAvailable {
 		t.Errorf("dcgmAvailable must be false without Prometheus")
@@ -629,7 +696,7 @@ func evalNoPrometheusDegrade(t *testing.T) {
 	}
 
 	// DCGM endpoint reachable but exporter empty: same degradation, reason from warnings.
-	degraded := buildFinOpsStatic("eval-cluster", nodes, []corev1.Pod{pod}, time.Now(), "1h", 15)
+	degraded := buildFinOpsStatic("eval-cluster", nodes, []corev1.Pod{pod}, time.Now(), "1h", 15, CurrencyUSD, 0)
 	degraded.mergeProm(&prometheus.GPUFleetMetrics{Available: false, Window: "1h", Cards: []prometheus.GPUDCGMCardMetric{}, Warnings: []string{"prometheus unreachable for \"DCGM_FI_DEV_GPU_UTIL\": timeout"}}, nil,
 		&prometheus.GPUWasteReport{Available: false, Candidates: []prometheus.GPUWasteCandidate{}}, nil,
 		&prometheus.InferenceMetrics{Available: false, Services: []prometheus.InferenceServiceMetric{}}, nil)
@@ -736,7 +803,7 @@ func evalHealthyZeroFalsePositives(t *testing.T) {
 		t.Errorf("summary = %+v", report.Summary)
 	}
 
-	finops := buildFinOpsStatic("eval-cluster", []NodeGPU{gpuNode("gpu-a", "A100")}, pods, time.Now(), "1h", 15)
+	finops := buildFinOpsStatic("eval-cluster", []NodeGPU{gpuNode("gpu-a", "A100")}, pods, time.Now(), "1h", 15, CurrencyUSD, 0)
 	finops.mergeProm(fleet, nil,
 		&prometheus.GPUWasteReport{Available: true, Window: "1h", UtilThresholdPct: 15, Candidates: []prometheus.GPUWasteCandidate{}}, nil,
 		inference, nil)

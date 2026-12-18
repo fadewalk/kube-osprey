@@ -141,7 +141,10 @@ var xidFingerprints = map[int]xidEntry{
 		"A kernel hung and the driver preempted it. Hardware is fine: check the model code for deadlock/hang and restart the job."},
 }
 
-var xidPattern = regexp.MustCompile(`(?i)\bXid\b[\s:]*\(?(\d+)\)?`)
+// The optional parenthesized segment swallows the NVIDIA kernel PCI-slot
+// context ("Xid (PCI:0000:18:00.0): 79") so the capture lands on the error
+// code, never on the address digits inside the parentheses.
+var xidPattern = regexp.MustCompile(`(?i)\bXid\b[\s:]*(?:\([^)]*\)\s*:?\s*)?\(?(\d+)\)?`)
 
 // extractXids pulls every Xid number mentioned in a text, deduplicated and
 // ascending.

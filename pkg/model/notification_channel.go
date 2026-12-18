@@ -6,9 +6,11 @@ import (
 
 // Notification event kinds (stored csv on the channel).
 const (
-	NotifyEventPlanPending = "plan_pending" // a change plan awaits approval
-	NotifyEventPlanApplied = "plan_applied" // a plan finished successfully
-	NotifyEventPlanFailed  = "plan_failed"  // a plan finished with failures
+	NotifyEventPlanPending  = "plan_pending"  // a change plan awaits approval
+	NotifyEventPlanApproved = "plan_approved" // a change plan was approved
+	NotifyEventPlanRejected = "plan_rejected" // a change plan was rejected
+	NotifyEventPlanApplied  = "plan_applied"  // a plan finished successfully
+	NotifyEventPlanFailed   = "plan_failed"   // a plan finished with failures
 
 	NotifyEventAlertFiring  = "alert_firing"  // a cluster alert started firing
 	NotifyEventEventWarning = "event_warning" // a new kubernetes warning event appeared

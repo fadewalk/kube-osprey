@@ -49,6 +49,12 @@ var (
 	PluginDir            = "data/plugins"
 	PluginDevURL         = ""
 
+	// ExternalURL is the externally reachable base URL of this console
+	// (KUBE_OSPREY_EXTERNAL_URL, e.g. https://osprey.example.com). It is used
+	// to build absolute deep links for outbound notifications; empty disables
+	// them and receivers only get the relative UI path.
+	ExternalURL = ""
+
 	EncryptKey = "kube-osprey-default-encryption-key-change-in-production"
 
 	AllNamespaces = "_all"
@@ -166,6 +172,19 @@ func Getenv(name string) string {
 	return os.Getenv("KUBE_OSPREY_" + name)
 }
 
+func loadExternalURLEnv() {
+	v := strings.TrimSpace(Getenv("EXTERNAL_URL"))
+	if v == "" {
+		return
+	}
+	parsed, err := url.Parse(v)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		klog.Warningf("Invalid KUBE_OSPREY_EXTERNAL_URL %q (want http:// or https://), ignoring", v)
+		return
+	}
+	ExternalURL = strings.TrimRight(v, "/")
+}
+
 func loadMCPEnvs() {
 	if v := Getenv("MCP_ENABLED"); v != "" {
 		MCPEnabled = v == "true"
@@ -255,6 +274,8 @@ func LoadEnvs() {
 		Base = strings.TrimRight(v, "/")
 		klog.Infof("Using base path: %s", Base)
 	}
+
+	loadExternalURLEnv()
 
 	if v := Getenv("CONFIG_FILE"); v != "" {
 		ConfigFilePath = v
