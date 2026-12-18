@@ -6,11 +6,13 @@ import { useTranslation } from 'react-i18next'
 import { apiClient } from '@/lib/api-client'
 import {
   cardOwners,
+  DEFAULT_FINOPS_CURRENCY,
   DEFAULT_FINOPS_UTIL_THRESHOLD,
   DEFAULT_FINOPS_WINDOW,
   fetchGPUFinOps,
   fetchGPUNodes,
   gpuWorkloadLabel,
+  type FinOpsCurrency,
   type FinOpsWindow,
   type Card as GpuCard,
   type NodeGPU,
@@ -465,6 +467,11 @@ export function GPUPage() {
   const [finopsThreshold, setFinopsThreshold] = useState<number>(
     DEFAULT_FINOPS_UTIL_THRESHOLD
   )
+  const [finopsCurrency, setFinopsCurrency] = useState<FinOpsCurrency>(
+    DEFAULT_FINOPS_CURRENCY
+  )
+  // 0 means "no override": costs mix per-model reference rates server-side.
+  const [finopsHourlyRate, setFinopsHourlyRate] = useState<number>(0)
   const [trendsNode, setTrendsNode] = useState<string>('all')
 
   const overviewQuery = useQuery({
@@ -497,12 +504,22 @@ export function GPUPage() {
     retry: false,
   })
   const finopsQuery = useQuery({
-    queryKey: ['gpu', 'finops', currentCluster, finopsWindow, finopsThreshold],
+    queryKey: [
+      'gpu',
+      'finops',
+      currentCluster,
+      finopsWindow,
+      finopsThreshold,
+      finopsCurrency,
+      finopsHourlyRate,
+    ],
     queryFn: ({ signal }) =>
       fetchGPUFinOps(
         currentCluster ?? '',
         finopsWindow,
         finopsThreshold,
+        finopsCurrency,
+        finopsHourlyRate,
         signal
       ),
     enabled,
@@ -686,10 +703,15 @@ export function GPUPage() {
             onRetry={() => {
               finopsQuery.refetch()
             }}
+            cluster={currentCluster ?? ''}
             window={finopsWindow}
             onWindowChange={setFinopsWindow}
             utilThreshold={finopsThreshold}
             onUtilThresholdChange={setFinopsThreshold}
+            currency={finopsCurrency}
+            onCurrencyChange={setFinopsCurrency}
+            hourlyRate={finopsHourlyRate}
+            onHourlyRateChange={setFinopsHourlyRate}
           />
         </TabsContent>
 

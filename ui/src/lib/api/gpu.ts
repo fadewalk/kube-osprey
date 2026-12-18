@@ -26,12 +26,19 @@ export interface GPUDCGMCardMetric {
   xidErrors: number
 }
 
-/** Mirrors pkg/prometheus.GPUWasteCandidate. */
+/**
+ * Mirrors pkg/gpu.FinOpsWasteItem, which flattens
+ * pkg/prometheus.GPUWasteCandidate (card/reason/detail/recommendation) plus
+ * the commercial add-ons: the reference-rate cost of holding the card idle
+ * for one month and the optional one-click release plan.
+ */
 export interface GPUWasteCandidate {
   card: GPUDCGMCardMetric
   reason: 'fully_idle' | 'zombie_alloc' | string
   detail: string
   recommendation: string
+  estimatedMonthlyWaste: number
+  suggestedPlan?: SuggestedChangePlan
 }
 
 /** Mirrors pkg/gpu.WorkloadRef. */
@@ -54,6 +61,8 @@ export interface GPUSkewPod {
   idleCards: number
   detail?: string
   workload?: FinOpsWorkloadRef
+  /** Prices the idle cards of this pod for one month (0 without DCGM). */
+  estimatedMonthlyWaste: number
 }
 
 /** Mirrors pkg/prometheus.InferenceServiceMetric (vLLM/SGLang serving). */
@@ -81,6 +90,26 @@ export interface NamespaceGPUAllocation {
   sharePct: number
   nodes?: string[]
   models?: string[]
+  /** Estimated costs from reference (or overridden) hourly rates. */
+  estimatedHourlyCost: number
+  estimatedMonthlyCost: number
+}
+
+/**
+ * Mirrors pkg/gpu.TeamGPUAllocation: one team's GPU footprint aggregated
+ * from pod labels (kube-osprey.io/team > team > owner > cost-center >
+ * app.kubernetes.io/part-of; "unassigned" collects unlabeled pods).
+ */
+export interface TeamGPUAllocation {
+  team: string
+  requestedGpus: number
+  pods: number
+  sharePct: number
+  /** Idle/zombie candidate cards held by the team's pods (0 without DCGM). */
+  wasteGpus: number
+  namespaces: string[]
+  estimatedHourlyCost: number
+  estimatedMonthlyCost: number
 }
 
 /** Mirrors pkg/gpu.FinOpsSummary; idle/zombie/skew are 0 without DCGM. */
@@ -91,6 +120,13 @@ export interface FinOpsSummary {
   idleCandidateGpus: number
   zombieAllocGpus: number
   skewPods: number
+  /** Currency of every cost field below (USD or CNY). */
+  currency: string
+  /** User-supplied single-card hourly rate; 0 mixes per-model reference rates. */
+  hourlyRate: number
+  estimatedHourlyCost: number
+  estimatedMonthlyCost: number
+  estimatedWastedMonthlyCost: number
 }
 
 /** Mirrors pkg/gpu.FinOpsReport (GET /gpu/finops). */
@@ -101,6 +137,7 @@ export interface FinOpsReport {
   utilThresholdPct: number
   summary: FinOpsSummary
   namespaces: NamespaceGPUAllocation[]
+  teams: TeamGPUAllocation[]
   dcgmAvailable: boolean
   degradedReason?: string
   wasteCandidates: GPUWasteCandidate[]
@@ -146,6 +183,11 @@ export interface SuggestedChangePlan {
 // Windows the FinOps tab offers; the backend whitelist is wider (5m..7d).
 export const FINOPS_WINDOWS = ['15m', '1h', '6h', '24h'] as const
 export type FinOpsWindow = (typeof FINOPS_WINDOWS)[number]
+
+// Currencies the cost estimates support (pkg/gpu normalizeFinOpsCurrency).
+export const FINOPS_CURRENCIES = ['USD', 'CNY'] as const
+export type FinOpsCurrency = (typeof FINOPS_CURRENCIES)[number]
+export const DEFAULT_FINOPS_CURRENCY: FinOpsCurrency = 'USD'
 
 /** Mirrors pkg/gpu.CardTelemetry: one card's live DCGM snapshot. Zero values
  * mean the underlying series was absent; live distinguishes a matched card
@@ -266,10 +308,22 @@ export const gpuWorkloadLabel = (owner?: CardOwner): string => {
 export const DEFAULT_FINOPS_WINDOW: FinOpsWindow = '1h'
 export const DEFAULT_FINOPS_UTIL_THRESHOLD = 15
 
-/** Builds the query string for /gpu/finops, skipping absent parameters. */
+/** Canonicalizes ?currency= the same way the backend does (USD default). */
+const normalizeFinOpsCurrency = (
+  currency?: string
+): FinOpsCurrency | undefined => {
+  const upper = (currency ?? '').trim().toUpperCase()
+  return upper === 'CNY' || upper === 'USD' ? upper : undefined
+}
+
+/** Builds the query string for /gpu/finops, skipping absent parameters.
+ * hourlyRate 0 (or empty) means "mix per-model reference rates", matching the
+ * backend default, so it is never serialized. */
 export const finOpsQueryParams = (
   window?: string,
-  utilThreshold?: number
+  utilThreshold?: number,
+  currency?: string,
+  hourlyRate?: number
 ): string => {
   const params = new URLSearchParams()
   if (window) params.set('window', window)
@@ -280,6 +334,15 @@ export const finOpsQueryParams = (
     utilThreshold <= 100
   ) {
     params.set('utilThreshold', String(utilThreshold))
+  }
+  const normalizedCurrency = normalizeFinOpsCurrency(currency)
+  if (normalizedCurrency) params.set('currency', normalizedCurrency)
+  if (
+    typeof hourlyRate === 'number' &&
+    Number.isFinite(hourlyRate) &&
+    hourlyRate > 0
+  ) {
+    params.set('hourlyRate', String(hourlyRate))
   }
   const query = params.toString()
   return query ? `?${query}` : ''
@@ -294,16 +357,97 @@ export const fetchGPUFinOps = async (
   cluster: string,
   window?: string,
   utilThreshold?: number,
+  currency?: string,
+  hourlyRate?: number,
   signal?: AbortSignal
 ): Promise<FinOpsReport> => {
   if (!cluster) {
     throw new Error('a cluster must be selected')
   }
   return apiClient.get<FinOpsReport>(
-    `/gpu/finops${finOpsQueryParams(window, utilThreshold)}`,
+    `/gpu/finops${finOpsQueryParams(window, utilThreshold, currency, hourlyRate)}`,
     { signal }
   )
 }
+
+/** Options for GET /gpu/finops/export; cluster names the saved file. */
+export interface FinOpsExportOptions {
+  cluster: string
+  window?: string
+  utilThreshold?: number
+  currency?: string
+  hourlyRate?: number
+  signal?: AbortSignal
+}
+
+/** Builds the query string for /gpu/finops/export including format. */
+export const finOpsExportQueryParams = (
+  format: 'csv' | 'json',
+  window?: string,
+  utilThreshold?: number,
+  currency?: string,
+  hourlyRate?: number
+): string => {
+  const base = finOpsQueryParams(window, utilThreshold, currency, hourlyRate)
+  return `${base ? `${base}&` : '?'}format=${format}`
+}
+
+/**
+ * Reduces a cluster name to filename-safe characters, mirroring the backend's
+ * Content-Disposition filename (pkg/gpu exportFilename).
+ */
+export const finOpsExportFilename = (cluster: string): string =>
+  `gpu-finops-${cluster.replace(/[^a-zA-Z0-9-_.]/g, '_') || 'cluster'}`
+
+/**
+ * Downloads the FinOps report from GET /gpu/finops/export as a browser file
+ * (gpu-finops-<cluster>.csv|json). Uses apiClient.request so the X-Cluster
+ * header and cookie/token credentials travel with the blob fetch.
+ */
+export const exportGPUFinOps = async (
+  format: 'csv' | 'json',
+  options: FinOpsExportOptions
+): Promise<void> => {
+  const { cluster, signal, ...filters } = options
+  if (!cluster) {
+    throw new Error('a cluster must be selected')
+  }
+  if (format !== 'csv' && format !== 'json') {
+    throw new Error('format must be csv or json')
+  }
+  const response = await apiClient.request(
+    `/gpu/finops/export${finOpsExportQueryParams(
+      format,
+      filters.window,
+      filters.utilThreshold,
+      filters.currency,
+      filters.hourlyRate
+    )}`,
+    { signal }
+  )
+  if (!response.ok) {
+    const errorData = (await response.json().catch(() => ({}))) as {
+      error?: string
+    }
+    throw new Error(errorData.error || `HTTP error! status: ${response.status}`)
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${finOpsExportFilename(cluster)}.${format}`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** Formats a FinOps money field with its currency (e.g. $1,234.50 / ¥9,000).
+ * The backend only ever reports USD or CNY; anything else falls back to USD. */
+export const formatFinOpsMoney = (value: number, currency: string): string =>
+  new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: currency === 'CNY' ? 'CNY' : 'USD',
+    maximumFractionDigits: Math.abs(value) >= 1000 ? 0 : 2,
+  }).format(value)
 
 /**
  * Converts suggested-plan steps into change-plan steps, injecting the viewed

@@ -2309,8 +2309,17 @@
       "retry": "Run again",
       "windowLabel": "Window",
       "thresholdLabel": "SM idle threshold",
+      "currencyLabel": "Currency",
+      "rateLabel": "Hourly rate / card",
+      "ratePlaceholder": "Auto (per model)",
+      "rateHint": "Custom hourly rate per card; 0 or empty mixes per-model reference rates.",
       "error": "FinOps report is unavailable: {{message}}",
       "notes": "Some metric queries reported warnings; parts of the report may be incomplete:",
+      "export": {
+        "csv": "Export CSV",
+        "json": "Export JSON",
+        "failed": "FinOps export failed: {{message}}"
+      },
       "degraded": {
         "title": "Live GPU metrics unavailable",
         "body": "{{reason}} The static allocation table below is unaffected.",
@@ -2321,6 +2330,12 @@
         "waste": "Waste: {{idle}} idle · {{zombie}} zombie · {{skew}} skewed pod(s)",
         "threshold": "idle when SM util ≤ {{pct}} over {{window}}"
       },
+      "costs": {
+        "hourly": "Estimated hourly cost",
+        "monthly": "Estimated monthly cost",
+        "wastedMonthly": "Recoverable waste / month",
+        "hint": "Reference-rate estimate, {{hours}}h/month"
+      },
       "namespaces": {
         "title": "Namespace allocation",
         "empty": "No GPU allocations found in this cluster.",
@@ -2328,8 +2343,22 @@
         "requested": "GPUs",
         "pods": "Pods",
         "share": "Share of allocatable",
+        "hourlyCost": "Hourly cost",
+        "monthlyCost": "Monthly cost",
         "nodes": "Nodes",
         "models": "GPU models"
+      },
+      "teams": {
+        "title": "Team cost allocation",
+        "description": "GPU spend attributed to teams via pod labels (kube-osprey.io/team, team, owner, cost-center, app.kubernetes.io/part-of).",
+        "empty": "No team GPU allocations found in this cluster.",
+        "team": "Team",
+        "gpus": "GPUs",
+        "pods": "Pods",
+        "share": "Share of allocatable",
+        "waste": "Waste GPUs",
+        "namespaces": "Namespaces",
+        "unassigned": "no team label"
       },
       "waste": {
         "title": "Wasted compute",
@@ -2340,9 +2369,22 @@
         "idleGroup": "Fully idle cards ({{count}})",
         "avgUtil": "avg SM util {{util}}",
         "memUsed": "FB used {{mem}}",
+        "monthlyWaste": "≈ {{amount}} / month",
         "reasons": {
           "zombie_alloc": "zombie alloc",
           "fully_idle": "fully idle"
+        },
+        "release": {
+          "button": "Create Release Plan",
+          "dialogTitle": "Release wasted GPU",
+          "target": "Target",
+          "saving": "Estimated saving {{amount}} / month",
+          "stepsTitle": "Plan steps",
+          "clusterNote": "The plan will run on cluster {{cluster}} after approval.",
+          "confirm": "Create plan",
+          "creating": "Creating...",
+          "created": "Change plan {{id}} created",
+          "failed": "Failed to create change plan: {{message}}"
         }
       },
       "skew": {
@@ -2705,12 +2747,15 @@
     "deleteDescription": "This will permanently remove the notification channel.",
     "events": {
       "planPending": "Plan awaiting approval",
+      "planApproved": "Plan approved",
+      "planRejected": "Plan rejected",
       "planApplied": "Plan applied",
       "planFailed": "Plan failed",
       "alertFiring": "Alert firing",
       "eventWarning": "Warning event",
       "other": "other"
     },
+    "eventsHint": "With KUBE_OSPREY_EXTERNAL_URL configured, Feishu/Slack/DingTalk plan notifications include a direct approve/reject button and the blast-radius risk summary.",
     "types": {
       "dingtalk": "DingTalk",
       "wecom": "WeCom",
@@ -2865,6 +2910,7 @@
       "finops": {
         "loading": "Loading GPU efficiency summary...",
         "waste": "Wasted compute: {{idle}} idle · {{zombie}} zombie · {{skew}} skewed pod(s)",
+        "wasteCost": "≈ {{amount}} wasted / month",
         "review": "Review on GPU page",
         "clean": "No wasted GPU compute detected.",
         "dcgmOff": "{{count}} cards allocated across namespaces",

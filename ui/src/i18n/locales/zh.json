@@ -2367,8 +2367,17 @@
       "retry": "重新查询",
       "windowLabel": "时间窗",
       "thresholdLabel": "SM 空闲阈值",
+      "currencyLabel": "币种",
+      "rateLabel": "单卡小时单价",
+      "ratePlaceholder": "自动（按卡型）",
+      "rateHint": "自定义单卡小时单价；留空或 0 表示按卡型参考价混算。",
       "error": "FinOps 报告不可用：{{message}}",
       "notes": "部分指标查询返回警告，报告可能不完整：",
+      "export": {
+        "csv": "导出 CSV",
+        "json": "导出 JSON",
+        "failed": "FinOps 导出失败：{{message}}"
+      },
       "degraded": {
         "title": "实时 GPU 指标不可用",
         "body": "{{reason}} 下方的静态分配表不受影响。",
@@ -2379,6 +2388,12 @@
         "waste": "浪费：{{idle}} 空闲 · {{zombie}} 僵尸占卡 · {{skew}} 倾斜 Pod",
         "threshold": "{{window}} 内 SM 利用率 ≤ {{pct}} 视为空闲"
       },
+      "costs": {
+        "hourly": "估算小时成本",
+        "monthly": "估算月度成本",
+        "wastedMonthly": "月度可节省浪费",
+        "hint": "按参考单价估算，每月 {{hours}} 小时"
+      },
       "namespaces": {
         "title": "Namespace 分配",
         "empty": "该集群暂无 GPU 分配。",
@@ -2386,8 +2401,22 @@
         "requested": "GPU 卡数",
         "pods": "Pod 数",
         "share": "占可分配比例",
+        "hourlyCost": "小时成本",
+        "monthlyCost": "月度成本",
         "nodes": "节点",
         "models": "GPU 型号"
+      },
+      "teams": {
+        "title": "团队成本分摊",
+        "description": "按 Pod 标签（kube-osprey.io/team、team、owner、cost-center、app.kubernetes.io/part-of）把 GPU 花费归集到团队。",
+        "empty": "该集群暂无团队 GPU 分摊。",
+        "team": "团队",
+        "gpus": "GPU 卡数",
+        "pods": "Pod 数",
+        "share": "占可分配比例",
+        "waste": "浪费卡数",
+        "namespaces": "关联 Namespace",
+        "unassigned": "无团队标签"
       },
       "waste": {
         "title": "算力浪费",
@@ -2398,9 +2427,22 @@
         "idleGroup": "完全空闲（{{count}}）",
         "avgUtil": "平均 SM 利用率 {{util}}",
         "memUsed": "显存占用 {{mem}}",
+        "monthlyWaste": "≈ {{amount}} / 月",
         "reasons": {
           "zombie_alloc": "僵尸占卡",
           "fully_idle": "完全空闲"
+        },
+        "release": {
+          "button": "生成释放变更单",
+          "dialogTitle": "释放浪费的 GPU",
+          "target": "目标",
+          "saving": "预估每月节省 {{amount}}",
+          "stepsTitle": "变更步骤",
+          "clusterNote": "变更单审批通过后将在集群 {{cluster}} 上执行。",
+          "confirm": "生成变更单",
+          "creating": "正在生成...",
+          "created": "变更单 {{id}} 已创建",
+          "failed": "创建变更单失败：{{message}}"
         }
       },
       "skew": {
@@ -2763,12 +2805,15 @@
     "deleteDescription": "此操作将永久删除该通知渠道。",
     "events": {
       "planPending": "计划待审批",
+      "planApproved": "变更已批准",
+      "planRejected": "变更已驳回",
       "planApplied": "计划执行成功",
       "planFailed": "计划执行失败",
       "alertFiring": "告警触发",
       "eventWarning": "警告事件",
       "other": "其他"
     },
+    "eventsHint": "配置 KUBE_OSPREY_EXTERNAL_URL 后，飞书 / Slack / 钉钉的变更通知将附带直达审批按钮及 BlastRadius 风险摘要。",
     "types": {
       "dingtalk": "钉钉",
       "wecom": "企业微信",
@@ -2865,6 +2910,7 @@
       "finops": {
         "loading": "正在加载 GPU 效率摘要...",
         "waste": "算力浪费：{{idle}} 空闲 · {{zombie}} 僵尸占卡 · {{skew}} 倾斜 Pod",
+        "wasteCost": "月度浪费约 {{amount}}",
         "review": "去 GPU 页处理",
         "clean": "未发现浪费的 GPU 算力。",
         "dcgmOff": "各 Namespace 已申请 {{count}} 张卡",

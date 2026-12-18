@@ -17,7 +17,7 @@ import { Link } from 'react-router-dom'
 
 import { apiClient } from '@/lib/api-client'
 import { usePendingChangePlanCount } from '@/lib/api/changeplans'
-import { fetchGPUFinOps } from '@/lib/api/gpu'
+import { fetchGPUFinOps, formatFinOpsMoney } from '@/lib/api/gpu'
 import { useCluster } from '@/hooks/use-cluster'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { Badge } from '@/components/ui/badge'
@@ -57,7 +57,14 @@ function GpuHealthCard() {
   const finopsQuery = useQuery({
     queryKey: ['gpu', 'finops-summary', currentCluster],
     queryFn: ({ signal }) =>
-      fetchGPUFinOps(currentCluster ?? '', undefined, undefined, signal),
+      fetchGPUFinOps(
+        currentCluster ?? '',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        signal
+      ),
     enabled: !!currentCluster,
     refetchInterval: 60000,
     retry: false,
@@ -173,6 +180,17 @@ function GpuHealthCard() {
                     skew: finops.summary.skewPods,
                   })}
                 </span>
+                {wasteCount > 0 &&
+                finops.summary.estimatedWastedMonthlyCost > 0 ? (
+                  <span className="text-amber-600 tabular-nums">
+                    {t('aiSreHome.gpu.finops.wasteCost', {
+                      amount: formatFinOpsMoney(
+                        finops.summary.estimatedWastedMonthlyCost,
+                        finops.summary.currency
+                      ),
+                    })}
+                  </span>
+                ) : null}
                 {wasteCount > 0 ? (
                   <Button
                     asChild

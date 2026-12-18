@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { apiClient } from '../api-client'
 import {
   cardOwners,
+  exportGPUFinOps,
+  finOpsExportFilename,
+  finOpsExportQueryParams,
   finOpsQueryParams,
+  formatFinOpsMoney,
   gpuHistoryQueryParams,
   gpuNodesQueryParams,
   withClusterArg,
@@ -24,6 +29,162 @@ describe('finOpsQueryParams', () => {
     expect(finOpsQueryParams('6h', 101)).toBe('?window=6h')
     expect(finOpsQueryParams('6h', -1)).toBe('?window=6h')
     expect(finOpsQueryParams('6h', Number.NaN)).toBe('?window=6h')
+  })
+
+  it('appends currency and a positive hourlyRate override', () => {
+    expect(finOpsQueryParams('1h', 15, 'CNY', 2.5)).toBe(
+      '?window=1h&utilThreshold=15&currency=CNY&hourlyRate=2.5'
+    )
+    expect(finOpsQueryParams(undefined, undefined, 'USD')).toBe('?currency=USD')
+    expect(finOpsQueryParams(undefined, undefined, undefined, 3)).toBe(
+      '?hourlyRate=3'
+    )
+  })
+
+  it('canonicalizes currency and drops unsupported values', () => {
+    expect(finOpsQueryParams(undefined, undefined, 'cny')).toBe('?currency=CNY')
+    expect(finOpsQueryParams(undefined, undefined, ' USD ')).toBe(
+      '?currency=USD'
+    )
+    expect(finOpsQueryParams(undefined, undefined, 'EUR')).toBe('')
+    expect(finOpsQueryParams(undefined, undefined, '')).toBe('')
+  })
+
+  it('omits zero, negative and non-finite hourly rates (auto per-model)', () => {
+    expect(finOpsQueryParams(undefined, undefined, undefined, 0)).toBe('')
+    expect(finOpsQueryParams(undefined, undefined, undefined, -1)).toBe('')
+    expect(finOpsQueryParams(undefined, undefined, undefined, Number.NaN)).toBe(
+      ''
+    )
+    expect(finOpsQueryParams(undefined, undefined, undefined, Infinity)).toBe(
+      ''
+    )
+  })
+})
+
+describe('finOpsExportQueryParams', () => {
+  it('always carries the format and defaults to csv-style ordering', () => {
+    expect(finOpsExportQueryParams('csv')).toBe('?format=csv')
+    expect(finOpsExportQueryParams('json')).toBe('?format=json')
+  })
+
+  it('reuses the report filters before format', () => {
+    expect(finOpsExportQueryParams('csv', '6h', 20, 'CNY', 2.5)).toBe(
+      '?window=6h&utilThreshold=20&currency=CNY&hourlyRate=2.5&format=csv'
+    )
+    expect(finOpsExportQueryParams('json', '1h')).toBe('?window=1h&format=json')
+    // Invalid filter values degrade exactly like the report query (the client
+    // passes windows through; the backend whitelist rejects them with 400).
+    expect(finOpsExportQueryParams('csv', '4h', 101, 'EUR', -5)).toBe(
+      '?window=4h&format=csv'
+    )
+  })
+})
+
+describe('finOpsExportFilename', () => {
+  it('sanitizes cluster names like the backend Content-Disposition', () => {
+    expect(finOpsExportFilename('prod-gpu')).toBe('gpu-finops-prod-gpu')
+    expect(finOpsExportFilename('prod.gpu_01')).toBe('gpu-finops-prod.gpu_01')
+    expect(finOpsExportFilename('集群/a b')).toBe('gpu-finops-___a_b')
+  })
+
+  it('falls back to a generic name only for empty clusters', () => {
+    expect(finOpsExportFilename('')).toBe('gpu-finops-cluster')
+    expect(finOpsExportFilename('///')).toBe('gpu-finops-___')
+  })
+})
+
+describe('formatFinOpsMoney', () => {
+  it('formats USD and CNY amounts', () => {
+    expect(formatFinOpsMoney(1234.5, 'USD')).toMatch(/1,235/)
+    expect(formatFinOpsMoney(1234.5, 'CNY')).toMatch(/1,235/)
+    expect(formatFinOpsMoney(12.345, 'USD')).toMatch(/12(\.|,)35/)
+  })
+
+  it('falls back to USD for unknown currency codes', () => {
+    expect(formatFinOpsMoney(12.3, 'XXX')).toBe(formatFinOpsMoney(12.3, 'USD'))
+  })
+})
+
+describe('exportGPUFinOps', () => {
+  const okResponse = () =>
+    ({
+      ok: true,
+      status: 200,
+      blob: async () => new Blob(['data']),
+      json: async () => ({}),
+    }) as unknown as Response
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('downloads the export through apiClient with cluster credentials', async () => {
+    const request = vi
+      .spyOn(apiClient, 'request')
+      .mockResolvedValue(okResponse())
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:mock')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue()
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+
+    await exportGPUFinOps('csv', {
+      cluster: 'prod-gpu',
+      window: '6h',
+      currency: 'CNY',
+      hourlyRate: 2.5,
+    })
+
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request.mock.calls[0][0]).toBe(
+      '/gpu/finops/export?window=6h&currency=CNY&hourlyRate=2.5&format=csv'
+    )
+    expect(request.mock.calls[0][1]).toEqual({ signal: undefined })
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(click).toHaveBeenCalledTimes(1)
+    const anchor = click.mock.instances[0] as HTMLAnchorElement
+    expect(anchor.download).toBe('gpu-finops-prod-gpu.csv')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+  })
+
+  it('requests json format when asked', async () => {
+    const request = vi
+      .spyOn(apiClient, 'request')
+      .mockResolvedValue(okResponse())
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    await exportGPUFinOps('json', { cluster: 'dev' })
+    expect(request.mock.calls[0][0]).toBe('/gpu/finops/export?format=json')
+  })
+
+  it('rejects an unsupported format before any request', async () => {
+    const request = vi.spyOn(apiClient, 'request')
+    await expect(
+      exportGPUFinOps('xml' as 'csv', { cluster: 'dev' })
+    ).rejects.toThrow('format must be csv or json')
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('requires a cluster and surfaces backend errors', async () => {
+    await expect(exportGPUFinOps('csv', { cluster: '' })).rejects.toThrow(
+      'a cluster must be selected'
+    )
+
+    const request = vi.spyOn(apiClient, 'request').mockResolvedValue({
+      ok: false,
+      status: 400,
+      blob: async () => new Blob(),
+      json: async () => ({ error: 'currency must be USD or CNY' }),
+    } as unknown as Response)
+    await expect(
+      exportGPUFinOps('csv', { cluster: 'dev', currency: 'EUR' })
+    ).rejects.toThrow('currency must be USD or CNY')
+    expect(request).toHaveBeenCalledTimes(1)
   })
 })
 
