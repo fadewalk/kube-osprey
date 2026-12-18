@@ -13,8 +13,9 @@ import (
 type ChangePlanRouter interface {
 	// SubmitMutation creates a plan with the single mutation step, dry-runs
 	// it and finalizes the plan for human approval. It returns a message for
-	// the model; dry-run and validation failures come back as errors.
-	SubmitMutation(ctx context.Context, cs *cluster.ClientSet, user pkgmodel.User, toolName string, args map[string]interface{}, sessionID string) (string, error)
+	// the model plus a structured card for the frontend (nil when metadata
+	// cannot be read); dry-run and validation failures come back as errors.
+	SubmitMutation(ctx context.Context, cs *cluster.ClientSet, user pkgmodel.User, toolName string, args map[string]interface{}, sessionID string) (string, *ToolChangePlanMeta, error)
 }
 
 var changePlanRouter ChangePlanRouter

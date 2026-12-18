@@ -105,6 +105,7 @@ func registerAdminRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, cm *
 	adminAPI.Use(middleware.OperationAudit())
 
 	adminAPI.GET("/audit-logs", audit.ListAuditLogs)
+	adminAPI.GET("/mcp-audit-logs", mcpserver.ListMCPAuditLogs)
 	adminAPI.GET("/operation-logs", audit.ListOperationLogs)
 	adminAPI.GET("/plugins", plugins.ListInstalled)
 	adminAPI.GET("/plugin-catalog", plugins.ListCatalog)

@@ -328,13 +328,10 @@ func (a *Agent) ContinuePending(
 		return err
 	}
 	if executeMutation {
-		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
-		result = ToolResult{
-			ToolCallID: toolCall.ID,
-			ToolName:   toolCall.Name,
-			Content:    content,
-			IsError:    isError,
-		}
+		executed, _ := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		executed.ToolCallID = toolCall.ID
+		executed.ToolName = toolCall.Name
+		result = executed
 	}
 
 	sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
@@ -357,7 +354,7 @@ func (a *Agent) runConversation(
 ) {
 	tools := toolDefinitions(a.cs)
 	for iteration := startIteration; iteration < maxAgentIterations; iteration++ {
-		message, err := a.provider.Stream(c.Request.Context(), providerRequest{
+		message, err := a.streamWithRetry(c.Request.Context(), providerRequest{
 			SystemPrompt: systemPrompt,
 			Messages:     messages,
 			Tools:        tools,
@@ -470,13 +467,9 @@ func (a *Agent) processToolBatch(
 			// the plan approval is the single human gate, no in-chat
 			// confirmation on top.
 			if router := ChangePlanRouterIfEnabled(); router != nil {
-				content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
-				result := ToolResult{
-					ToolCallID: toolCall.ID,
-					ToolName:   toolCall.Name,
-					Content:    content,
-					IsError:    isError,
-				}
+				result, _ := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+				result.ToolCallID = toolCall.ID
+				result.ToolName = toolCall.Name
 				sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 				session.ToolResults = append(session.ToolResults, toolResultBlock(result))
 				session.NextToolIndex++
@@ -515,13 +508,9 @@ func (a *Agent) processToolBatch(
 			return session.Messages, true
 		}
 
-		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
-		result := ToolResult{
-			ToolCallID: toolCall.ID,
-			ToolName:   toolCall.Name,
-			Content:    content,
-			IsError:    isError,
-		}
+		result, _ := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		result.ToolCallID = toolCall.ID
+		result.ToolName = toolCall.Name
 		sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 		session.ToolResults = append(session.ToolResults, toolResultBlock(result))
 		session.NextToolIndex++

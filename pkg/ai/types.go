@@ -52,6 +52,24 @@ type ToolResult struct {
 	ToolName   string `json:"tool_name"`
 	Content    string `json:"content"`
 	IsError    bool   `json:"is_error"`
+	// ChangePlan is an optional structured card for the frontend when this
+	// result created a change plan. It rides the tool_result SSE payload only;
+	// it never enters the model's message history.
+	ChangePlan *ToolChangePlanMeta `json:"changePlan,omitempty"`
+}
+
+// ToolChangePlanMeta is the machine-parsable summary of a change plan created
+// by a mutation tool, so the UI can render a clickable card without parsing
+// the model-facing text.
+type ToolChangePlanMeta struct {
+	ID               uint     `json:"id"`
+	Description      string   `json:"description"`
+	Status           string   `json:"status"`
+	DangerLevel      string   `json:"dangerLevel"`
+	RiskLevel        string   `json:"riskLevel"`
+	AffectedGpuCount int64    `json:"affectedGpuCount"`
+	Namespaces       []string `json:"namespaces"`
+	URL              string   `json:"url"`
 }
 
 type ChatRequest struct {

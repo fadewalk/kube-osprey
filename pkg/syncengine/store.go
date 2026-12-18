@@ -3,6 +3,7 @@ package syncengine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -238,9 +239,14 @@ func SearchObjectRows(clusterName, resource, q string, limit int64) ([]model.Syn
 	return rows, nil
 }
 
+// topologyLimit caps the rows feeding the dependency graph in one response;
+// fetching one extra row detects truncation instead of silently cutting the
+// graph.
+const topologyLimit = 5000
+
 // TopologyObjects returns the mirrored rows feeding the dependency graph,
-// scoped to a namespace (or all).
-func TopologyObjects(clusterName, namespace string) ([]model.SyncObject, error) {
+// scoped to a namespace (or all), plus whether more rows existed past the cap.
+func TopologyObjects(clusterName, namespace string) ([]model.SyncObject, bool, error) {
 	query := model.DB.Model(&model.SyncObject{}).
 		Where("cluster_name = ? AND deleted_at IS NULL", clusterName).
 		Where("resource IN ?", []string{
@@ -251,16 +257,141 @@ func TopologyObjects(clusterName, namespace string) ([]model.SyncObject, error) 
 		query = query.Where("namespace = ?", namespace)
 	}
 	var rows []model.SyncObject
-	if err := query.Order("creation_timestamp DESC").Limit(5000).Find(&rows).Error; err != nil {
-		return nil, err
+	if err := query.Order("creation_timestamp DESC").Limit(topologyLimit + 1).Find(&rows).Error; err != nil {
+		return nil, false, err
 	}
-	return rows, nil
+	truncated := len(rows) > topologyLimit
+	if truncated {
+		rows = rows[:topologyLimit]
+	}
+	return rows, truncated, nil
+}
+
+// Health classifications attached to topology nodes so the graph can surface
+// troubleshooting signals without extra API calls.
+const (
+	HealthHealthy = "healthy"
+	HealthWarning = "warning"
+	HealthError   = "error"
+)
+
+// nodeHealth is the optional troubleshooting metadata extracted from the
+// mirrored object JSON. Zero fields mean "not applicable".
+type nodeHealth struct {
+	Status   string `json:"status"`
+	Restarts int32  `json:"restarts"`
+	Ready    string `json:"ready"`
+	Health   string `json:"health"`
+}
+
+// podWaitingErrorReasons mark a container stuck in a failure loop.
+var podWaitingErrorReasons = map[string]bool{
+	"CrashLoopBackOff":           true,
+	"ImagePullBackOff":           true,
+	"ErrImagePull":               true,
+	"CreateContainerConfigError": true,
+	"InvalidImageName":           true,
+}
+
+// podTerminatedErrorReasons mark a container that died abnormally.
+var podTerminatedErrorReasons = map[string]bool{
+	"OOMKilled": true,
+	"Error":     true,
+}
+
+func boolToString(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
+// extractNodeHealth lightly parses the mirrored object JSON for health
+// signals. It never issues Kubernetes API requests: pods contribute phase,
+// aggregated restart count and waiting/terminated reasons; deployments and
+// statefulsets contribute the ready/desired replica ratio.
+func extractNodeHealth(row model.SyncObject) (nodeHealth, bool) {
+	switch row.Resource {
+	case "pods":
+		var obj struct {
+			Status struct {
+				Phase             string `json:"phase"`
+				ContainerStatuses []struct {
+					Ready        bool  `json:"ready"`
+					RestartCount int32 `json:"restartCount"`
+					State        struct {
+						Waiting *struct {
+							Reason string `json:"reason"`
+						} `json:"waiting"`
+						Terminated *struct {
+							Reason string `json:"reason"`
+						} `json:"terminated"`
+					} `json:"state"`
+				} `json:"containerStatuses"`
+			} `json:"status"`
+		}
+		if row.ObjectJSON == "" || json.Unmarshal([]byte(row.ObjectJSON), &obj) != nil {
+			return nodeHealth{}, false
+		}
+		h := nodeHealth{Status: obj.Status.Phase, Ready: "true"}
+		for _, cs := range obj.Status.ContainerStatuses {
+			h.Restarts += cs.RestartCount
+			if !cs.Ready {
+				h.Ready = "false"
+			}
+			if cs.State.Waiting != nil && podWaitingErrorReasons[cs.State.Waiting.Reason] {
+				h.Health = HealthError
+			}
+			if cs.State.Terminated != nil && podTerminatedErrorReasons[cs.State.Terminated.Reason] {
+				h.Health = HealthError
+			}
+		}
+		switch {
+		case h.Health == HealthError:
+		case obj.Status.Phase == "Failed":
+			h.Health = HealthError
+		case obj.Status.Phase == "Pending" || obj.Status.Phase == "Unknown":
+			h.Health = HealthWarning
+		case h.Ready == "false":
+			// Running but a container is not ready yet.
+			h.Health = HealthWarning
+		default:
+			h.Health = HealthHealthy
+		}
+		return h, true
+	case "deployments", "statefulsets":
+		var obj struct {
+			Spec struct {
+				Replicas int32 `json:"replicas"`
+			} `json:"spec"`
+			Status struct {
+				ReadyReplicas int32 `json:"readyReplicas"`
+			} `json:"status"`
+		}
+		if row.ObjectJSON == "" || json.Unmarshal([]byte(row.ObjectJSON), &obj) != nil {
+			return nodeHealth{}, false
+		}
+		h := nodeHealth{
+			Status: fmt.Sprintf("%d/%d", obj.Status.ReadyReplicas, obj.Spec.Replicas),
+			Ready:  boolToString(obj.Status.ReadyReplicas >= obj.Spec.Replicas),
+		}
+		switch {
+		case obj.Spec.Replicas > 0 && obj.Status.ReadyReplicas == 0:
+			h.Health = HealthError
+		case obj.Status.ReadyReplicas < obj.Spec.Replicas:
+			h.Health = HealthWarning
+		default:
+			h.Health = HealthHealthy
+		}
+		return h, true
+	}
+	return nodeHealth{}, false
 }
 
 func topologyNode(row model.SyncObject) map[string]any {
 	var owners []string
 	_ = json.Unmarshal([]byte(row.OwnerUIDs), &owners)
-	return map[string]any{
+	node := map[string]any{
 		"uid":       row.UID,
 		"kind":      row.Kind,
 		"name":      row.Name,
@@ -269,6 +400,13 @@ func topologyNode(row model.SyncObject) map[string]any {
 		"ownerUids": owners,
 		"createdAt": row.CreationTimestamp,
 	}
+	if h, ok := extractNodeHealth(row); ok {
+		node["status"] = h.Status
+		node["restarts"] = h.Restarts
+		node["ready"] = h.Ready
+		node["health"] = h.Health
+	}
+	return node
 }
 
 // topologyRef identifies an edge target that may not exist as a synced node
@@ -517,8 +655,9 @@ func deriveTopologyRelations(rows []model.SyncObject) (edges []topologyEdge, ext
 }
 
 // HandleTopology serves the dependency graph (uid + owner chains) for a
-// cluster/namespace from the sync tables. It requires cluster-wide pod read
-// access, matching what drawing the graph exposes.
+// cluster/namespace from the sync tables. A concrete namespace only requires
+// pod read access within it; the all-namespaces view keeps requiring
+// cluster-wide pod read access, matching what drawing the graph exposes.
 func HandleTopology(c *gin.Context) {
 	user, ok := c.Get("user")
 	if !ok {
@@ -527,11 +666,17 @@ func HandleTopology(c *gin.Context) {
 	}
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
 	u := user.(model.User)
-	if !rbac.CanAccess(u, "pods", "get", cs.Name, "_all") {
+	ns := c.Query("namespace")
+	if ns != "" && ns != "_all" {
+		if !rbac.CanAccess(u, "pods", "get", cs.Name, ns) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "pod read access in namespace " + ns + " required"})
+			return
+		}
+	} else if !rbac.CanAccess(u, "pods", "get", cs.Name, "_all") {
 		c.JSON(http.StatusForbidden, gin.H{"error": "cluster-wide pod read access required"})
 		return
 	}
-	rows, err := TopologyObjects(cs.Name, c.Query("namespace"))
+	rows, truncated, err := TopologyObjects(cs.Name, ns)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -546,5 +691,7 @@ func HandleTopology(c *gin.Context) {
 		"objects":   nodes,
 		"edges":     edges,
 		"available": Active(cs.Name, "pods"),
+		"truncated": truncated,
+		"limit":     topologyLimit,
 	})
 }

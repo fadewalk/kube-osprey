@@ -2,6 +2,7 @@ package changeplan
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -23,8 +24,8 @@ func TestChatRouterSubmitAndAutoApply(t *testing.T) {
 	router := svc.ChatRouter()
 	creator := creatorUser(1)
 
-	msg, err := router.SubmitMutation(context.Background(), &cluster.ClientSet{Name: "test"}, creator,
-		"create_resource", map[string]any{"yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n"}, "sess-1")
+	msg, meta, err := router.SubmitMutation(context.Background(), &cluster.ClientSet{Name: "test"}, creator,
+		"create_resource", map[string]any{"yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n  namespace: default\n"}, "sess-1")
 	if err != nil {
 		t.Fatalf("SubmitMutation: %v", err)
 	}
@@ -43,8 +44,34 @@ func TestChatRouterSubmitAndAutoApply(t *testing.T) {
 		t.Fatalf("session id = %q", plan.AgentSessionID)
 	}
 
+	// The structured card mirrors the persisted plan and its blast radius.
+	if meta == nil {
+		t.Fatal("SubmitMutation must return plan card metadata")
+	}
+	if meta.ID != plan.ID {
+		t.Fatalf("card id = %d, want %d", meta.ID, plan.ID)
+	}
+	if meta.Status != model.ChangePlanPending {
+		t.Fatalf("card status = %q, want %q", meta.Status, model.ChangePlanPending)
+	}
+	if meta.RiskLevel != RiskLow {
+		t.Fatalf("card riskLevel = %q, want %q", meta.RiskLevel, RiskLow)
+	}
+	if meta.URL != fmt.Sprintf("/change-plans?planId=%d", plan.ID) {
+		t.Fatalf("card url = %q", meta.URL)
+	}
+	if len(meta.Namespaces) != 1 || meta.Namespaces[0] != "default" {
+		t.Fatalf("card namespaces = %v, want [default]", meta.Namespaces)
+	}
+	if meta.AffectedGpuCount != 0 {
+		t.Fatalf("card affectedGpuCount = %d, want 0", meta.AffectedGpuCount)
+	}
+	if meta.DangerLevel == "" {
+		t.Fatal("card dangerLevel must not be empty")
+	}
+
 	// Non-mutation tools are rejected and bury the plan as FAILED.
-	if _, err := router.SubmitMutation(context.Background(), &cluster.ClientSet{Name: "test"}, creator,
+	if _, _, err := router.SubmitMutation(context.Background(), &cluster.ClientSet{Name: "test"}, creator,
 		"get_pod_logs", map[string]any{}, "sess-2"); err == nil {
 		t.Fatal("non-mutation submission must surface as an error")
 	}
@@ -84,4 +111,33 @@ func TestChatRouterSubmitAndAutoApply(t *testing.T) {
 
 func timeAfter(d time.Duration) <-chan time.Time {
 	return time.After(d)
+}
+
+// TestChatRouterSubmitMetaCarriesBlastRadius verifies the card's risk fields
+// are projected from the persisted blast radius, using a high-risk delete.
+func TestChatRouterSubmitMetaCarriesBlastRadius(t *testing.T) {
+	setupPlanDB(t)
+	svc := newTestService()
+	router := svc.ChatRouter()
+
+	_, meta, err := router.SubmitMutation(context.Background(), &cluster.ClientSet{Name: "test"}, creatorUser(1),
+		"delete_resource", map[string]any{"kind": "Deployment", "name": "web", "namespace": "prod"}, "sess-risk")
+	if err != nil {
+		t.Fatalf("SubmitMutation: %v", err)
+	}
+	if meta == nil {
+		t.Fatal("card metadata missing")
+	}
+	if meta.RiskLevel != RiskHigh {
+		t.Fatalf("riskLevel = %q, want %q", meta.RiskLevel, RiskHigh)
+	}
+	if meta.DangerLevel != model.DangerLevelHigh {
+		t.Fatalf("dangerLevel = %q, want %q", meta.DangerLevel, model.DangerLevelHigh)
+	}
+	if len(meta.Namespaces) != 1 || meta.Namespaces[0] != "prod" {
+		t.Fatalf("namespaces = %v, want [prod]", meta.Namespaces)
+	}
+	if meta.Status != model.ChangePlanPending {
+		t.Fatalf("status = %q, want %q", meta.Status, model.ChangePlanPending)
+	}
 }

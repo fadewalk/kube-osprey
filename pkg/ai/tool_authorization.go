@@ -321,10 +321,12 @@ func ExecuteMutation(ctx context.Context, cs *cluster.ClientSet, user pkgmodel.U
 	return result, nil
 }
 
-// ExecuteTool runs a tool and returns the result as a string.
-func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (string, bool) {
-	if result, isError := AuthorizeTool(c, cs, toolName, args); isError {
-		return result, true
+// ExecuteTool runs a tool and returns its result. The result may carry a
+// structured ChangePlan card for the frontend; the model only ever sees
+// Content. The ToolCallID/ToolName fields are filled by the caller.
+func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (ToolResult, bool) {
+	if msg, isError := AuthorizeTool(c, cs, toolName, args); isError {
+		return ToolResult{Content: msg, IsError: true}, true
 	}
 
 	user, _ := currentUserFromGin(c)
@@ -332,14 +334,15 @@ func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, too
 	// Plan mode: chat mutations become approval-gated change plans instead
 	// of direct execution.
 	if changePlanRouter != nil && IsPlanMutationTool(toolName) && changePlanModeEnabled() {
-		msg, err := changePlanRouter.SubmitMutation(ctx, cs, user, toolName, args, c.GetString("ai_session_id"))
+		msg, meta, err := changePlanRouter.SubmitMutation(ctx, cs, user, toolName, args, c.GetString("ai_session_id"))
 		if err != nil {
-			return "Error: " + err.Error(), true
+			return ToolResult{Content: "Error: " + err.Error(), IsError: true}, true
 		}
-		return msg, false
+		return ToolResult{Content: msg, ChangePlan: meta}, false
 	}
 
-	return executeBuiltinTool(ctx, cs, user, toolName, args)
+	content, isError := executeBuiltinTool(ctx, cs, user, toolName, args)
+	return ToolResult{Content: content, IsError: isError}, isError
 }
 
 func executeBuiltinTool(ctx context.Context, cs *cluster.ClientSet, user pkgmodel.User, toolName string, args map[string]interface{}) (string, bool) {
