@@ -15,6 +15,8 @@ The Alert Center gives you a unified view of the alerts fired by [Alertmanager](
 - **Create silences** for an alert to stop notifications for a period of time.
 - **List and expire silences** when an outage window is over.
 - **Check Alertmanager status** to confirm the integration is healthy.
+- **Ask AI** — send an alert's labels, annotations, and state to the AI assistant from either the alert list or the detail drawer for a root-cause analysis; the assistant correlates events and logs and proposes remediation.
+- **View Logs** — when an alert carries namespace / pod labels that identify a target, jump straight to the Log Center with the filters pre-filled. Alerts that cannot be tied to a pod do not show this entry.
 
 Access follows the cluster's RBAC: a user who cannot access the cluster cannot see its alerts.
 

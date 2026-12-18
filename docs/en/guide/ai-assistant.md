@@ -55,6 +55,15 @@ This keeps the workflow inside the chat panel instead of requiring free-form bac
 
 ![AI](/screenshots/ai-form.png)
 
+## Change Plan Jump Card
+
+With `aiChangePlanMode` enabled, a change plan created by the assistant is more than a text blob in the chat: the stream renders a structured card showing the plan title, risk level, and blast-radius summary. Clicking it goes straight to the `/change-plans?planId=<id>` approval page — no need to copy a plan ID and search for it.
+
+## Output Truncation And Retries
+
+- **24KB output truncation** — read tools (YAML, resource lists, logs, …) truncate output beyond 24KB with a trailing notice, so an oversized result cannot derail the conversation. Narrow the namespace / selector scope or fetch a single resource to get the full content.
+- **Transient error retries** — when the provider returns a transient error (429 / 502 / 503 / 504, timeout, connection reset), the assistant retries automatically with backoff, so you usually do not have to resend anything. Once streaming to the UI has started, the request is not retried and the error is surfaced directly.
+
 ## Permissions And Safety
 
 The AI assistant works within KubeOsprey's existing access model.

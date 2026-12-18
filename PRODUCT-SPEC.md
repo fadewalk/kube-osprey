@@ -59,14 +59,21 @@ KubeOsprey 是一个**轻量、单二进制的 AI 原生运维工作台（AI-Nat
 - **MCP 只读工具 + GPU 工具**：`/api/v1/mcp` Streamable HTTP 端点，六组只读工具（核心资源、工作负载、Pod、访问性、指标、GPU 五件套）外加 ChangePlan 计划工具族；每用户每分钟限速（默认 60，设置可调），每次调用落 `MCPAuditLog`（`pkg/mcpserver`）。
 - **ChangePlan 审批状态机**：CREATED → PENDING → APPROVED → APPLYING → APPLIED / FAILED（另有 REJECTED / EXPIRED）；一次性审批 token 常时比对 + CAS 原子消费（重放必败）、创建者不得自批、每步服务端 dry-run 前后快照、TTL 过期、审批与执行事件推送通知渠道（`pkg/changeplan/service.go`）。
 - **BlastRadius 影响面分析**：步骤级与计划级量化（命名空间 / 工作负载 / 节点 / 受影响 GPU 请求数），low→critical 四级风险分级，破坏性步骤横跨多命名空间自动升一级（`pkg/changeplan/blast_radius.go`）。
-- **GPU FinOps 报告闭环（发现→建议→审批处置）**：Namespace 维度静态归属（含 MIG 切片与共享卡多 Owner）+ DCGM 浪费识别（`fully_idle` / `zombie_alloc`）+ 多卡单用（skew）+ vLLM/SGLang 推理指标；无 Prometheus/DCGM 时优雅降级为静态归属并明示原因（`pkg/gpu/finops.go`、`pkg/prometheus/gpu_metrics.go`）。浪费与诊断 Finding 附带 schema 合法的 `SuggestedChangePlan`，一键提交 ChangePlan 审批后释放——处置闭环即此，而非页内直改。
+- **GPU FinOps 报告闭环（发现→计价→建议→审批处置）**：Namespace 维度静态归属（含 MIG 切片与共享卡多 Owner）+ DCGM 浪费识别（`fully_idle` / `zombie_alloc`）+ 多卡单用（skew）+ vLLM/SGLang 推理指标；无 Prometheus/DCGM 时优雅降级为静态归属并明示原因（`pkg/gpu/finops.go`、`pkg/prometheus/gpu_metrics.go`）。浪费与诊断 Finding 附带 schema 合法的 `SuggestedChangePlan`，一键提交 ChangePlan 审批后释放——处置闭环即此，而非页内直改。
+- **GPU 计价与成本分摊（单集群）**：按卡型号参考时薪计价（H100/H800/GH200/B200/A100/A800/L40(S)/A40/V100/L4/A10/T4，未知型号回退默认价），`USD`/`CNY` 双币种，`?hourlyRate=` 可整体覆盖单价；按团队标签分摊成本与浪费（优先级 `kube-osprey.io/team` > `team` > `owner` > `cost-center` > `app.kubernetes.io/part-of`，无标签归 `unassigned`）；单集群 CSV/JSON 导出（`GET /gpu/finops/export?format=csv|json`）；全局「FinOps 金额显示」开关（`finopsCostDisplayEnabled`，默认开）关闭时成本字段清零、CSV 去掉计价列、释放计划仅描述卡与利用率，卡数与利用率不受影响（`pkg/gpu/finops_cost.go`、`pkg/gpu/finops_export.go`）。
+- **变更单全生命周期通知**：`plan_pending` / `plan_approved` / `plan_rejected` / `plan_applied` / `plan_failed` 五类事件推送通知渠道；飞书发交互卡片（风险着色标题 + 影响面字段 + 直达按钮）、Slack 发 Blocks、钉钉/企微发结构化 markdown；配置 `KUBE_OSPREY_EXTERNAL_URL` 后消息携带 `/change-plans?planId=` 绝对直达链接，未配置时降级为相对路径提示（`pkg/notify/notify.go`、`pkg/changeplan/service.go`）。审批动作仍在 UI 完成，IM 消息为单向通知。
 - **因果诊断引擎**：Xid 指纹分级（硬件/软件双向防误判）、NCCL 多 rank 聚合与头号嫌疑定位、推理引擎零侵入识别（镜像/命令/环境变量）、启动耗时五阶段分解（`pkg/gpu/causal.go`、`pkg/gpu/diagnosis.go`）；日志指纹按 Namespace 逐个校验 `pods/log`，无权限则零调用。
-- **离线 Snapshot Eval**：`pkg/gpu/eval_test.go` 13 场景（含健康集群零误报守门、RBAC 拒绝路径零日志调用断言、SuggestedPlan schema 全量校验），未全过即测试失败。
+- **通用 K8s 健康诊断**：`pod_oom_killed`（critical）、`service_no_endpoints` / `workload_degraded`（warning）等检查覆盖容器 OOMKilled、Service 无可用 Endpoints 与工作负载副本缺口（`pkg/system/health.go`）；风险项支持一键「AI 排查」（携带检查上下文启动 AI 助手）与「查看日志」（定位到 Pod 的检查项跳转日志中心并预置过滤）。
+- **拓扑视图**：基于同步引擎快照绘制 owner/selector/配置/存储关系；节点与 Pod 健康着色（healthy/warning/error）、容器重启角标（≥10 次高亮）、`_all` 全命名空间视图、超过 5000 对象截断并提示改选单命名空间、「仅看异常」过滤、点击对象打开排障抽屉并可继续发起 AI 排查（`pkg/syncengine/store.go`、`ui/src/pages/topology.tsx`）。
+- **AI Chat 体验与稳定性**：助手创建变更计划后聊天流内渲染结构化跳转卡片（计划标题、风险等级、影响面摘要，直达 `/change-plans?planId=`）；读类工具输出统一 24KB 截断保护并提示缩小范围（`pkg/ai/tool_resource_execution.go`）；Provider 瞬时错误（429/502/503/504、超时、连接重置）按退避自动重试，已开始流式输出则不重试（`pkg/changeplan/chat_router.go`、`pkg/ai/provider_retry.go`）。
+- **管理员 MCP 审计查询**：「系统设置 → 审计日志 → MCP 工具调用」面板分页检索全部 MCP 工具调用，按用户/工具名/集群/成功与否过滤，对应 `GET /api/v1/admin/mcp-audit-logs`（仅管理员，`pkg/mcpserver/audit_handler.go`）。
+- **离线 Snapshot Eval**：`pkg/gpu/eval_test.go` 14 场景（含健康集群零误报守门、RBAC 拒绝路径零日志调用断言、SuggestedPlan schema 全量校验、TGI 推理 TTFT 劣化），未全过即测试失败；`pkg/scheduler`、`pkg/notifypoller`、`pkg/alertmanager` 等关键路径配套单元测试。
+- **一键本地 GPU Demo**：`scripts/kind-gpu-demo.sh` 在 kind 集群注入模拟 GPU 机队与 mock Prometheus/DCGM 数据（无需真实 GPU/驱动），一键复现 Xid、NCCL、排队、浪费等演示场景。
 
 以下能力**尚未实现**，属于后续商业化深度扩展，禁止表述为现状：
 
-- GPU 计价（单价/时薪）、团队标签成本分摊、账单导出（CSV / 跨集群汇总报表）与闲置 GPU 自动回收策略引擎；
-- IM 内交互式审批卡片与多级审批 SLA（当前通知为单向事件推送：钉钉 / 飞书 / Slack / webhook 接收 PENDING / APPLIED / FAILED 事件，消息体由 `pkg/notify` 渲染，审批动作仍在 UI 完成）；
+- 跨集群汇总 FinOps 账单报表、预算基线与闲置 GPU 定时自动回收策略引擎（单集群计价、团队标签分摊、CSV/JSON 导出与浪费一键释放 ChangePlan 已实现，见上）；
+- IM 端内回调免登审批与多级审批 SLA（当前 IM 消息为单向富文本通知：飞书交互卡片 / Slack Blocks / 钉钉 / 企微 markdown，卡片按钮仅携带 `?planId=` 直达链接跳转 UI，审批动作仍在 KubeOsprey 界面完成）；
 - SIEM 审计外推、企业身份源（多 IdP / 组映射 / 账号生命周期）等（详见 3.2）。
 
 ## 3. Open-Core 商业化切分边界
@@ -76,8 +83,8 @@ KubeOsprey 是一个**轻量、单二进制的 AI 原生运维工作台（AI-Nat
 ### 3.1 社区开源版（Apache-2.0）
 
 - 标准 K8s 控制台基座：多集群接入、资源管理、日志/终端、Helm、全局搜索、Kube Proxy。
-- GPU 归属与基础洞察：卡级映射、GPU 拓扑、基础利用率与闲置识别。
-- AI 助手与 MCP 服务器（只读工具）、ChangePlan 基础审批流与基础通知渠道。
+- GPU 归属与基础洞察：卡级映射、GPU 拓扑、基础利用率与闲置识别；单集群型号参考计价（USD/CNY）、团队标签成本分摊、CSV/JSON 导出与全局金额显示开关。
+- AI 助手与 MCP 服务器（只读工具 + 管理员审计查询面板）、ChangePlan 基础审批流与全生命周期 IM 通知（富文本卡片 + 直达链接）。
 - 基础 RBAC（角色 × 集群/命名空间）、基础审计日志（本地存储与查询）。
 - OIDC / LDAP 登录（单 IdP），以及 OAuth、本地账户、MFA、Passkey。
 - 单集群 Prometheus/DCGM 接入与优雅降级。
@@ -91,7 +98,7 @@ KubeOsprey 是一个**轻量、单二进制的 AI 原生运维工作台（AI-Nat
 - **高级 RBAC 矩阵**：多维度策略即代码、审批联动、自定义维度与策略继承。
 - **审计增强**：长期留存、导出、外部 SIEM 推送。
 - **企业身份源**：OIDC/LDAP 多 IdP、组映射与账号生命周期管理、SSO 管理后台。
-- **审批流通知集成**：IM/工单系统深度集成、多级审批、审批 SLA 与升级策略。
+- **审批流深度集成**：IM 端内回调免登审批（在 IM 卡片内直接批准/拒绝）、工单系统对接、多级审批、审批 SLA 与升级策略。
 - **成本报表与自动回收策略**：跨集群汇总账单、预算基线、闲置 GPU 自动回收策略引擎（建议/自动执行均过审批）。
 - **诊断高级规则包与企业定制**：行业诊断模板、私有 Snapshot Eval 评测集定制。
 

@@ -23,8 +23,16 @@ Secrets are deliberately excluded from the default whitelist. If you add `secret
 
 - **Resource lists** for whitelisted types are served from the database (fast path). If the synced data is stale or the query fails, KubeOsprey falls back to the live API server automatically — behavior never breaks, it just slows back down.
 - **Global search** plain-name queries use the database index across all synced clusters, making cross-cluster search fast.
-- **Topology view** becomes available. It walks owner references (Pod ← ReplicaSet ← Deployment, etc.) from the synced data to draw workload relationships.
+- **Topology view** becomes available. It walks owner references (Pod ← ReplicaSet ← Deployment, etc.) from the synced data to draw workload relationships — see below for details.
 - Non-whitelisted resource types keep using the direct path, exactly as before.
+
+### Topology view details
+
+- **All-namespaces view**: the namespace selector offers an `_all` option that draws relationships across every namespace at once. Results are truncated with a notice beyond 5,000 objects; pick a single namespace to see the complete graph.
+- **Health coloring**: nodes and pods carry a health color (green healthy / amber warning / red error), so unhealthy objects stand out.
+- **Restart badges**: pods show a container-restart badge `↻ N`, highlighted in the alert color from 10 restarts on — the usual crash-loop signal.
+- **Unhealthy only**: toggle the "Unhealthy only" filter to reduce the graph to warning / error objects for fast incident focus.
+- **Troubleshooting drawer**: clicking an object opens a drawer with its status, health, restart count, and neighbor objects, plus an "Ask AI" action to continue investigating from there.
 
 ## Operating Notes
 

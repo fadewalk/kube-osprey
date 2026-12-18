@@ -9,7 +9,7 @@ Health Diagnostics runs a set of built-in checks against a cluster and turns the
 - **Health score** — an overall 0–100 score derived from the check results.
 - **Findings** — grouped into four categories, each with a severity (`critical`, `warning`, `info`), an occurrence count, and a sample:
   - `nodes` — NotReady nodes, resource pressure, and similar node-level issues.
-  - `workloads` — failing or restarted pods, unavailable replicas.
+  - `workloads` — failing or restarted pods, OOMKilled containers (`pod_oom_killed`, critical), Services without ready endpoints (`service_no_endpoints`), workloads whose ready replicas are below the desired count (`workload_degraded`).
   - `storage` — PVC binding and capacity problems.
   - `platform` — control plane and add-on health.
 - **Control plane components** — ready/total counts for API server, scheduler, controller manager, and etcd.
@@ -36,6 +36,13 @@ At the bottom of the page, Deployments, StatefulSets and DaemonSets are aggregat
 - Green = ready, amber = partially ready, red = zero ready; workloads with issues sort first.
 - Clicking a cluster chip switches to that cluster and opens the workload detail page.
 - This is a read-only view: no cross-cluster scheduling or migration is performed.
+
+## One-click troubleshooting
+
+Every finding in the list comes with shortcut actions:
+
+- **Ask AI** — starts a root-cause analysis in the AI assistant with the finding's category, severity, and sample as context. The assistant correlates related events and logs and proposes remediation, still under your own RBAC permissions.
+- **View Logs** — when the finding's sample points to a concrete pod, jumps to the Log Center with the namespace and pod filters pre-filled. Findings that cannot be tied to a pod (for example some node-level issues) do not show this entry.
 
 ## API
 

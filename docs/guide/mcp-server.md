@@ -82,3 +82,17 @@ http(s)://<your-kubeosprey-host>/api/v1/mcp
 - 每次工具调用都按 API Key 对应用户做 RBAC 校验，并写入审计日志。
 - 速率限制按用户计，可配置。
 - 在设置中打开 `MCP Server` 之前，端点处于禁用状态（调用会返回错误）。
+
+## 审计日志检索
+
+每次工具调用都会落一条 MCP 审计记录。管理员可以在 `Settings → Audit Logs → MCP Tool Calls` 面板中分页检索全部调用，按用户名（模糊匹配）、工具名、集群与调用结果（成功 / 失败）过滤，点开单条记录可查看请求参数与响应摘要。
+
+该面板由管理员接口 `GET /api/v1/admin/mcp-audit-logs` 支撑（仅管理员可访问），支持的查询参数：
+
+| 参数 | 说明 |
+| ---- | ---- |
+| `page` / `pageSize` | 分页（`pageSize` 有上限，防止一次拉全表） |
+| `username` | 按用户名模糊过滤 |
+| `toolName` | 按工具名精确过滤 |
+| `clusterName` | 按集群名精确过滤 |
+| `success` | 按调用结果过滤（`true` / `false`） |
